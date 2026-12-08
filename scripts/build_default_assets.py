@@ -280,6 +280,23 @@ def process_emoji_collection(emoji_collection_dir, assets_dir):
         return []
     
     emoji_list = []
+    aliases_path = os.path.join(emoji_collection_dir, "aliases.json")
+    if os.path.isfile(aliases_path):
+        with open(aliases_path, "r", encoding="utf-8") as f:
+            aliases = json.load(f)
+        copied_files = set()
+        for emotion_name, file in aliases.items():
+            if file not in copied_files:
+                src_file = os.path.join(emoji_collection_dir, file)
+                dst_file = os.path.join(assets_dir, file)
+                if not copy_file(src_file, dst_file):
+                    continue
+                copied_files.add(file)
+            emoji_list.append({
+                "name": emotion_name,
+                "file": file
+            })
+        return emoji_list
     
     # Copy each image from input directory to build/assets directory
     for root, dirs, files in os.walk(emoji_collection_dir):
@@ -874,6 +891,20 @@ def get_emoji_collection_path(default_emoji_collection, noto_fonts_path, project
                 return None
         else:
             print("Warning: project_root not provided, cannot locate otto-gif collection")
+            return None
+
+    # Special handling for gemini-neko-gif collection
+    if default_emoji_collection == 'gemini-neko-gif':
+        if project_root:
+            neko_gif_path = os.path.join(project_root, 'main', 'boards',
+                                         'bread-compact-wifi-lcd', 'neko_emojis')
+            if os.path.exists(neko_gif_path):
+                return neko_gif_path
+            else:
+                print(f"Warning: Gemini Neko GIF emoji directory not found: {neko_gif_path}")
+                return None
+        else:
+            print("Warning: project_root not provided, cannot locate gemini-neko-gif collection")
             return None
     
     # Try PNG emoji collections first.
