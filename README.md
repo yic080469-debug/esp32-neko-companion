@@ -42,6 +42,7 @@
 ## 目录与编译烧录
 
 - 板级源码：`main/boards/bread-compact-wifi-lcd/`（`config.h`、`compact_wifi_board_lcd.cc`、`neko_desk_display.h`、`neko_desk_state.h`）
+- 电脑端无线 MCP：`pc_mcp/`（基于 `xiaozhi.me` 云端 WebSocket MCP 接入点实现无线电脑切歌/音量/锁屏/定时关机，不改动 ESP32 固件，见 [pc_mcp/README.md](pc_mcp/README.md)）
 - 动图生成：`scripts/gen_neko_emojis.py`（可用环境变量 `NEKO_ASSETS_DIR` 指定素材目录）
 - 硬件与 PCB v2.0：`hardware/pcb/`（嘉立创 API 脚本与 Gerber）、`hardware/tests/`（MicroPython 硬件测试脚本）、`hardware/ESP32桌面AI语音伴侣采购与路线清单.md`
 
