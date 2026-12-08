@@ -253,6 +253,7 @@ class McpDispatcher:
                 if isinstance(requested_ver, str) and requested_ver in SUPPORTED_PROTOCOL_VERSIONS
                 else DEFAULT_PROTOCOL_VERSION
             )
+            self.logger.info("MCP initialize protocolVersion=%s", version)
             return _jsonrpc_result(
                 req_id,
                 {
@@ -266,6 +267,7 @@ class McpDispatcher:
             return _jsonrpc_result(req_id, {})
 
         if method == "tools/list":
+            self.logger.info("MCP tools/list -> %d tools", len(TOOLS))
             return _jsonrpc_result(req_id, {"tools": TOOLS})
 
         if method == "tools/call":
