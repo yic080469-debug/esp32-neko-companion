@@ -179,12 +179,12 @@ flowchart LR
 
 ## 六、GitHub 仓库与版本管理规范（强制要求）
 
-- **个人 GitHub 仓库**：[yic080469-debug/esp32-neko-companion](https://github.com/yic080469-debug/esp32-neko-companion)
+- **个人 GitHub 仓库（Private 私有）**：[yic080469-debug/esp32-neko-companion](https://github.com/yic080469-debug/esp32-neko-companion)
 - **本地仓库目录**：`D:\03_DevEnvironments\xiaozhi-esp32`（`origin` 指向个人仓库，`upstream` 保留官方 `78/xiaozhi-esp32`）
 - **仓库核心目录**：
   - `main/boards/bread-compact-wifi-lcd/`：板级配置、4 页桌搭 UI、猫娘桌宠引擎、19 个 MCP 工具与 NVS 闹钟/便签/养成
   - `scripts/gen_neko_emojis.py`：16 组大猫娘动作 GIF 与 6 色 Q 版小猫生成器
   - `hardware/pcb/`：PCB v2.0 嘉立创自动生成脚本（`build_easyeda_v1.py` / `build_easyeda_v2.py`）与打样 Gerber
   - `hardware/tests/`：MicroPython 屏幕与全硬件测试脚本
-  - `NEKO_COMPANION.md`：项目功能与编译烧录说明
+  - `README.md`：项目主页说明文档（原上游文档归档为 `README_UPSTREAM.md`）
 - **强制 Git 更新规范**：**以后每次更新固件代码、猫娘动图资源、PCB/硬件脚本或本清单/交接文档，都必须同步到仓库并执行 `git add` → `git commit` → `git push origin main` 推送至 GitHub！**（严禁上传购买截图、订单 Excel、Wi-Fi 密码或 API Token 等隐私文件。）
