@@ -3,7 +3,7 @@
 为 `ESP32-S3 Gemini Neko` 提供的**无线 Windows 电脑遥控端**。通过 `xiaozhi.me` 云端 MCP WebSocket 接入点与小智联动：
 
 - **ESP32 无需插在电脑上**：ESP32 正常插充电头即可，笔记本开机联网自动上线，关机或合盖时自动离线降级，**不改动也不影响 ESP32 原有固件和 19 个板端工具**。
-- **零额外依赖 & 低 Token 占用**：纯 `ctypes` Win32/Core Audio COM + `websockets` + `python-dotenv`，仅暴露 3 个精简工具。
+- **零额外依赖 & 低 Token 占用**：纯 `ctypes` Win32/Core Audio COM + `websockets` + `python-dotenv`，仅暴露 4 个精简工具。
 
 ## 工具清单
 
@@ -12,6 +12,12 @@
 | `pc_media_control` | “下一首歌 / 上一首 / 暂停音乐 / 播放音乐” | 发送 Windows 全局媒体键，兼容网易云、QQ 音乐、B 站等 |
 | `pc_volume` | “电脑音量调到 40 / 电脑声音大一点 / 电脑静音 / 取消静音” | 读写 Windows 主音量与静音状态（与 ESP32 喇叭互不干扰） |
 | `pc_power` | “电脑锁屏 / 关掉电脑屏幕 / 30 分钟后定时关机 / 取消定时关机” | 锁屏、熄屏、安全定时关机（1～720 分钟，禁止 0 秒直接关机） |
+| `pc_open` | “打开微信 / 帮我开音乐 / 打开 B 站 / 打开嘉立创 / 打开计算器” | 扫描开始菜单/桌面快捷方式并匹配 `apps.json` 别名，安全屏蔽卸载项 |
+
+### 自定义常用软件 / 网站别名
+
+- 默认别名与常用网址配置在同目录 [apps.json](apps.json)（热加载，改完无需重启即可生效）。
+- 如需添加个人私有路径或快捷方式，可在同目录新建 `apps.local.json`（格式同 `apps.json`，已在 `.gitignore` 中忽略，不会上传 GitHub）。
 
 ## 快速上手
 

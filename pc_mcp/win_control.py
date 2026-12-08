@@ -1,12 +1,16 @@
-"""Windows PC media, master volume, and power control helpers using Win32/COM APIs."""
+"""Windows PC media, master volume, power, and safe app/URL launch helpers."""
 
 from __future__ import annotations
 
 import ctypes
+import json
+import os
+import shutil
 import subprocess
 import uuid
 from contextlib import contextmanager
 from ctypes import wintypes
+from pathlib import Path
 from typing import Iterator
 
 # Virtual-Key codes for Windows media keys
@@ -362,3 +366,209 @@ def control_power(action: str, minutes: int = 30) -> dict:
         return {"ok": True, "action": action, "message": "当前没有待执行的定时关机"}
     detail = (proc.stderr or proc.stdout).strip() or f"exit code {proc.returncode}"
     return {"ok": False, "action": action, "error": f"取消定时关机失败: {detail}"}
+
+
+_BASE_DIR = Path(__file__).resolve().parent
+_APPS_CONFIG_PATH = _BASE_DIR / "apps.json"
+_APPS_LOCAL_CONFIG_PATH = _BASE_DIR / "apps.local.json"
+
+_EXCLUDED_SHORTCUT_KEYWORDS = (
+    "卸载",
+    "uninstall",
+    "remove",
+    "reset",
+    "error reporter",
+    "updater",
+    "更新工具",
+    "日志",
+    "readme",
+    "manual",
+    "documentation",
+)
+
+_BUILTIN_ALLOWLIST = {
+    "calc": ("计算器", "calc.exe"),
+    "notepad": ("记事本", "notepad.exe"),
+    "mspaint": ("画图", "mspaint.exe"),
+    "explorer": ("文件资源管理器", "explorer.exe"),
+    "taskmgr": ("任务管理器", "taskmgr.exe"),
+    "ms-settings:": ("系统设置", "ms-settings:"),
+}
+
+
+def _norm_key(text: str) -> str:
+    return " ".join(text.strip().lower().split())
+
+
+def _load_app_config() -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
+    websites: dict[str, str] = {}
+    app_aliases: dict[str, str] = {}
+    custom_paths: dict[str, str] = {}
+
+    for path in (_APPS_CONFIG_PATH, _APPS_LOCAL_CONFIG_PATH):
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        for k, v in (data.get("websites") or {}).items():
+            if isinstance(k, str) and isinstance(v, str) and k.strip() and v.strip():
+                websites[_norm_key(k)] = v.strip()
+        for k, v in (data.get("app_aliases") or {}).items():
+            if isinstance(k, str) and isinstance(v, str) and k.strip() and v.strip():
+                app_aliases[_norm_key(k)] = v.strip()
+        for k, v in (data.get("custom_paths") or {}).items():
+            if isinstance(k, str) and isinstance(v, str) and k.strip() and v.strip():
+                custom_paths[_norm_key(k)] = v.strip()
+
+    return websites, app_aliases, custom_paths
+
+
+def _scan_shortcuts() -> list[tuple[str, Path]]:
+    roots = [
+        os.environ.get("APPDATA", "") and str(Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs"),
+        os.environ.get("USERPROFILE", "") and str(Path(os.environ["USERPROFILE"]) / "Desktop"),
+        os.environ.get("ProgramData", "") and str(Path(os.environ["ProgramData"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs"),
+        os.environ.get("PUBLIC", "") and str(Path(os.environ["PUBLIC"]) / "Desktop"),
+    ]
+    seen: set[str] = set()
+    shortcuts: list[tuple[str, Path]] = []
+
+    for root in roots:
+        if not root:
+            continue
+        root_path = Path(root)
+        if not root_path.is_dir():
+            continue
+        for lnk in root_path.rglob("*.lnk"):
+            stem = lnk.stem.strip()
+            if not stem:
+                continue
+            stem_l = stem.lower()
+            if any(bad in stem_l for bad in _EXCLUDED_SHORTCUT_KEYWORDS):
+                continue
+            if stem_l in seen:
+                continue
+            seen.add(stem_l)
+            shortcuts.append((stem, lnk))
+
+    return shortcuts
+
+
+def _resolve_builtin(builtin_key: str) -> tuple[str, str] | None:
+    if builtin_key == "wt":
+        exe = shutil.which("wt.exe") or "powershell.exe"
+        return ("Windows 终端", exe)
+    return _BUILTIN_ALLOWLIST.get(builtin_key)
+
+
+def _match_shortcut(query: str, shortcuts: list[tuple[str, Path]]) -> tuple[str, Path] | None:
+    q = _norm_key(query)
+    if not q:
+        return None
+
+    exact: list[tuple[str, Path]] = []
+    prefix: list[tuple[str, Path]] = []
+    substr: list[tuple[str, Path]] = []
+
+    for stem, path in shortcuts:
+        stem_l = stem.lower()
+        if stem_l == q:
+            exact.append((stem, path))
+        elif stem_l.startswith(q):
+            prefix.append((stem, path))
+        elif q in stem_l:
+            substr.append((stem, path))
+
+    if exact:
+        return exact[0]
+    if prefix:
+        prefix.sort(key=lambda item: len(item[0]))
+        return prefix[0]
+    if substr:
+        substr.sort(key=lambda item: len(item[0]))
+        return substr[0]
+    return None
+
+
+def resolve_open_target(target: str) -> dict:
+    """Resolve an app name, alias, or URL safely without launching it."""
+    raw = (target or "").strip()
+    if not raw:
+        return {"ok": False, "error": "target 不能为空"}
+
+    if raw.lower().startswith(("http://", "https://")):
+        return {"ok": True, "kind": "url", "label": raw, "launch": raw}
+
+    websites, app_aliases, custom_paths = _load_app_config()
+    shortcuts = _scan_shortcuts()
+
+    def _resolve_query(q_raw: str) -> dict | None:
+        q = _norm_key(q_raw)
+        if not q:
+            return None
+
+        if q in websites:
+            url = websites[q]
+            return {"ok": True, "kind": "url", "label": url, "launch": url}
+
+        if q in custom_paths:
+            custom_val = custom_paths[q]
+            if custom_val.lower().startswith(("http://", "https://")):
+                return {"ok": True, "kind": "url", "label": custom_val, "launch": custom_val}
+            custom_path = Path(custom_val)
+            if custom_path.exists():
+                return {"ok": True, "kind": "path", "label": custom_path.stem or custom_val, "launch": str(custom_path)}
+            return {"ok": False, "error": f"自定义路径不存在: {custom_val}"}
+
+        search_term = q
+        if q in app_aliases:
+            alias_target = app_aliases[q]
+            if alias_target.startswith("builtin:"):
+                builtin_key = alias_target[len("builtin:") :]
+                resolved_builtin = _resolve_builtin(builtin_key)
+                if resolved_builtin:
+                    label, launch_exe = resolved_builtin
+                    return {"ok": True, "kind": "builtin", "label": label, "launch": launch_exe}
+            else:
+                search_term = alias_target
+
+        matched = _match_shortcut(search_term, shortcuts)
+        if matched:
+            stem, path = matched
+            return {"ok": True, "kind": "shortcut", "label": stem, "launch": str(path)}
+        return None
+
+    resolved = _resolve_query(raw)
+    if resolved is not None:
+        return resolved
+
+    if raw.startswith("打开") and len(raw) > 2:
+        fallback = _resolve_query(raw[2:].strip())
+        if fallback is not None:
+            return fallback
+
+    return {"ok": False, "error": f"未找到已安装的软件或常用网站: {raw}"}
+
+
+def open_target(target: str) -> dict:
+    """Safely launch a resolved Windows application shortcut, allowlisted tool, or URL."""
+    resolved = resolve_open_target(target)
+    if not resolved.get("ok"):
+        return resolved
+
+    try:
+        os.startfile(resolved["launch"])
+    except Exception as exc:
+        return {"ok": False, "target": target, "error": f"启动失败: {exc}"}
+
+    return {
+        "ok": True,
+        "target": target,
+        "kind": resolved["kind"],
+        "opened": resolved["label"],
+        "message": f"已打开 {resolved['label']}",
+    }

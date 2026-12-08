@@ -21,4 +21,5 @@ mmap_generate_*.h
 **/.env
 pc_mcp/*.log
 pc_mcp/*.log.*
+pc_mcp/apps.local.json
 __pycache__/

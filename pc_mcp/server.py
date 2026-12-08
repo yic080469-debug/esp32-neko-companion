@@ -101,6 +101,21 @@ TOOLS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "pc_open",
+        "description": "Open an installed app (by name/nickname) or website on the user's Windows PC.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target": {
+                    "type": "string",
+                    "description": "App name, nickname, or website (e.g. '微信', '音乐', 'Chrome', 'b站', '计算器', '嘉立创EDA').",
+                }
+            },
+            "required": ["target"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -186,6 +201,12 @@ def _execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         if "minutes" in args and args["minutes"] is not None:
             minutes = _require_int(args["minutes"], "minutes", 1, 720)
         return win_control.control_power(action, minutes=minutes)
+
+    if name == "pc_open":
+        target = args.get("target")
+        if not isinstance(target, str) or not target.strip():
+            raise ValueError("参数 'target' 必须是非空字符串")
+        return win_control.open_target(target)
 
     raise KeyError(f"Unknown tool: {name}")
 
@@ -402,8 +423,27 @@ async def run_self_test() -> int:
     assert list_raw is not None
     list_resp = json.loads(list_raw)
     tool_names = [t["name"] for t in list_resp["result"]["tools"]]
-    assert tool_names == ["pc_media_control", "pc_volume", "pc_power"], tool_names
+    assert tool_names == ["pc_media_control", "pc_volume", "pc_power", "pc_open"], tool_names
     schema_bytes = len(list_raw.encode("utf-8"))
+
+    # Non-destructive pc_open resolution checks (never launches GUI windows)
+    open_checks = [
+        ("微信", True, "shortcut", "微信"),
+        ("音乐", True, "shortcut", "网易云音乐"),
+        ("画板子", True, "shortcut", "嘉立创EDA(专业版)"),
+        ("b站", True, "url", "https://www.bilibili.com"),
+        ("计算器", True, "builtin", "计算器"),
+        ("卸载微信", False, None, None),
+        ("不存在的随机软件xyz123", False, None, None),
+    ]
+    resolved_summary = {}
+    for query, exp_ok, exp_kind, exp_label in open_checks:
+        res = win_control.resolve_open_target(query)
+        assert res["ok"] is exp_ok, (query, res)
+        if exp_ok:
+            assert res["kind"] == exp_kind, (query, res)
+            assert res["label"] == exp_label, (query, res)
+            resolved_summary[query] = res["label"]
 
     vol_resp = json.loads(
         await dispatcher.handle_raw(
@@ -455,6 +495,7 @@ async def run_self_test() -> int:
     print(f"sizeof(INPUT)={input_size}")
     print(f"redacted={redacted}")
     print(f"tools={tool_names}, tools/list_bytes={schema_bytes}")
+    print(f"open_resolved={json.dumps(resolved_summary, ensure_ascii=False)}")
     print(f"current_volume={vol_payload['volume']}%, muted={vol_payload['muted']}")
     print("ALL SELF-TESTS PASSED")
     return 0
