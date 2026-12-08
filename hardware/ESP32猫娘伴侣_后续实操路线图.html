@@ -53,123 +53,72 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--sans);
-    line-height: 1.65;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
   }
 
-  .wrap {
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 20px 18px 80px;
+  /* Two-column workbench shell */
+  .app-shell {
+    display: grid;
+    grid-template-columns: 264px minmax(0, 1fr);
+    min-height: 100vh;
   }
 
-  /* Header & Dashboard */
-  .hero {
+  /* Sticky Sidebar */
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--bg-elev);
+    border-right: 1px solid var(--border);
+    padding: 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    z-index: 20;
+  }
+
+  .brand {
     background: linear-gradient(135deg, rgba(255, 126, 182, 0.14), rgba(122, 162, 247, 0.14));
     border: 1px solid var(--border);
-    border-radius: 18px;
-    padding: 22px 24px;
-    box-shadow: var(--shadow);
-    margin-bottom: 18px;
+    border-radius: 12px;
+    padding: 12px 13px;
   }
 
-  .hero-top {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 14px;
-  }
-
-  .hero h1 {
-    margin: 0 0 6px;
-    font-size: 1.55rem;
-    letter-spacing: 0.2px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .badge-pill {
-    font-size: 0.74rem;
-    font-weight: 600;
-    padding: 3px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-soft);
-    color: var(--accent);
-  }
-
-  .subtitle {
+  .brand h1 {
     margin: 0;
+    font-size: 1.06rem;
+    line-height: 1.35;
+  }
+
+  .brand-sub {
+    margin: 4px 0 0;
+    font-size: 0.76rem;
     color: var(--text-dim);
-    font-size: 0.92rem;
   }
 
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-  }
-
-  button, .btn {
-    font-family: inherit;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--text);
+  .side-progress {
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 7px 12px;
-    cursor: pointer;
-    transition: all 0.16s ease;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-
-  button:hover {
-    border-color: var(--accent-2);
-    transform: translateY(-1px);
-  }
-
-  button.active {
-    background: var(--accent-2);
-    color: #fff;
-    border-color: var(--accent-2);
-  }
-
-  button.danger-btn:hover {
-    border-color: var(--danger);
-    color: var(--danger);
-  }
-
-  /* Progress panel */
-  .progress-box {
-    margin-top: 18px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
-    display: grid;
-    grid-template-columns: 1.4fr 1fr;
-    gap: 16px;
-    align-items: center;
-  }
-
-  @media (max-width: 820px) {
-    .progress-box { grid-template-columns: 1fr; }
+    border-radius: 11px;
+    padding: 11px 12px;
   }
 
   .progress-meta {
     display: flex;
     justify-content: space-between;
-    font-size: 0.88rem;
-    margin-bottom: 8px;
+    font-size: 0.78rem;
+    margin-bottom: 7px;
+    color: var(--text-dim);
+  }
+
+  .progress-meta strong {
+    color: var(--text);
   }
 
   .progress-track {
-    height: 12px;
+    height: 9px;
     background: var(--bg-soft);
     border-radius: 999px;
     overflow: hidden;
@@ -184,76 +133,214 @@
     transition: width 0.3s ease;
   }
 
-  .next-up {
+  .next-up-btn {
+    width: 100%;
+    text-align: left;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-left: 4px solid var(--accent);
     border-radius: 10px;
-    padding: 10px 14px;
-    font-size: 0.86rem;
+    padding: 9px 11px;
+    cursor: pointer;
+    color: var(--text);
+    transition: all 0.15s ease;
+  }
+
+  .next-up-btn:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
   }
 
   .next-up-label {
-    font-size: 0.74rem;
-    text-transform: uppercase;
+    font-size: 0.7rem;
     color: var(--accent);
     font-weight: 700;
     margin-bottom: 2px;
   }
 
-  /* Filter & Nav bars */
-  .controls-bar {
+  .next-up-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .side-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+  }
+
+  .tab-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    background: var(--bg-soft);
+    color: var(--text);
+  }
+
+  .tab-btn.active {
+    background: linear-gradient(90deg, rgba(122, 162, 247, 0.2), rgba(255, 126, 182, 0.12));
+    color: var(--text);
+    border-color: var(--accent-2);
+  }
+
+  .tab-btn-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .tab-sub {
+    font-size: 0.71rem;
+    font-weight: 500;
+    color: var(--text-faint);
+    margin-top: 1px;
+  }
+
+  .tab-btn.active .tab-sub {
+    color: var(--text-dim);
+  }
+
+  .tab-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--bg-soft);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .tab-badge.must {
+    background: rgba(255, 107, 107, 0.16);
+    color: var(--danger);
+    border-color: rgba(255, 107, 107, 0.35);
+  }
+
+  .tab-badge.done {
+    background: rgba(61, 214, 140, 0.16);
+    color: var(--ok);
+    border-color: rgba(61, 214, 140, 0.35);
+  }
+
+  .side-footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .side-footer .full-span {
+    grid-column: 1 / -1;
+  }
+
+  button, .btn {
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 10px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  button:hover {
+    border-color: var(--accent-2);
+  }
+
+  button.active {
+    background: var(--accent-2);
+    color: #fff;
+    border-color: var(--accent-2);
+  }
+
+  button.danger-btn:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  /* Main pane */
+  .main-pane {
+    padding: 22px 26px 50px;
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .task-toolbar {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 18px;
-    position: sticky;
-    top: 8px;
-    z-index: 30;
-    background: rgba(15, 19, 26, 0.86);
-    backdrop-filter: blur(10px);
+    gap: 10px;
+    margin-bottom: 16px;
     padding: 10px 14px;
+    background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 12px;
   }
 
-  [data-theme="light"] .controls-bar {
-    background: rgba(255, 255, 255, 0.9);
+  .task-toolbar.hidden {
+    display: none;
   }
 
-  .nav-pills, .filter-pills {
+  .filter-pills, .page-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     align-items: center;
   }
 
-  .nav-pill {
-    text-decoration: none;
-    color: var(--text-dim);
-    font-size: 0.8rem;
-    font-weight: 600;
-    padding: 5px 10px;
-    border-radius: 999px;
-    background: var(--bg-soft);
-    border: 1px solid transparent;
-    transition: 0.15s;
+  .tab-panel {
+    display: none;
+    animation: fadeIn 0.16s ease;
   }
 
-  .nav-pill:hover {
-    color: var(--text);
-    border-color: var(--accent-2);
+  .tab-panel.active {
+    display: block;
   }
 
-  /* Card & Sections */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Cards & Sections */
   .card {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 20px;
-    margin-bottom: 20px;
     box-shadow: var(--shadow);
   }
 
@@ -268,9 +355,10 @@
 
   .section-title {
     margin: 0;
-    font-size: 1.16rem;
+    font-size: 1.18rem;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 9px;
   }
 
@@ -290,12 +378,12 @@
   /* Interactive PCB Map */
   .pcb-grid {
     display: grid;
-    grid-template-columns: 1.45fr 1fr;
+    grid-template-columns: 1.4fr 1fr;
     gap: 18px;
     align-items: start;
   }
 
-  @media (max-width: 920px) {
+  @media (max-width: 1060px) {
     .pcb-grid { grid-template-columns: 1fr; }
   }
 
@@ -334,7 +422,7 @@
 
   .inspector h3 {
     margin: 0 0 6px;
-    font-size: 1.05rem;
+    font-size: 1.02rem;
     color: var(--accent);
   }
 
@@ -347,14 +435,14 @@
     color: var(--text-dim);
     font-weight: 700;
     display: inline-block;
-    min-width: 82px;
+    min-width: 78px;
   }
 
   .legend-pills {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin-top: 10px;
+    margin-top: 12px;
   }
 
   .legend-btn {
@@ -371,31 +459,6 @@
   }
 
   /* Task items */
-  .phase-header-btn {
-    width: 100%;
-    background: transparent;
-    border: none;
-    padding: 0;
-    text-align: left;
-    color: inherit;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    cursor: pointer;
-  }
-
-  .phase-header-btn:hover { transform: none; }
-
-  .phase-body { margin-top: 14px; }
-  .phase-body.collapsed { display: none; }
-
-  .phase-count {
-    font-size: 0.82rem;
-    color: var(--text-dim);
-    font-weight: 600;
-  }
-
   .task-list {
     display: flex;
     flex-direction: column;
@@ -411,7 +474,7 @@
   }
 
   .task-item.is-done {
-    opacity: 0.76;
+    opacity: 0.78;
     border-color: rgba(61, 214, 140, 0.35);
   }
 
@@ -485,6 +548,20 @@
 
   .task-detail li { margin: 5px 0; }
 
+  .empty-filter {
+    display: none;
+    padding: 26px 16px;
+    text-align: center;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+  }
+
+  .empty-filter.show {
+    display: block;
+  }
+
   .callout {
     border-left: 3px solid var(--warn);
     background: rgba(246, 185, 59, 0.1);
@@ -516,7 +593,7 @@
   /* Command & Tables */
   .cmd-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
     gap: 12px;
   }
 
@@ -592,242 +669,306 @@
     opacity: 1;
     transform: translateY(0);
   }
+
+  /* Mobile / Narrow screen fallback */
+  @media (max-width: 920px) {
+    .app-shell {
+      grid-template-columns: 1fr;
+    }
+    .sidebar {
+      position: static;
+      height: auto;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .side-nav {
+      flex-direction: row;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .tab-btn {
+      width: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .main-pane {
+      padding: 16px 14px 50px;
+    }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <!-- Hero Dashboard -->
-  <header class="hero">
-    <div class="hero-top">
-      <div>
-        <h1>
-          ESP32-S3 Gemini 猫娘桌宠 · 后续实操路线图
-          <span class="badge-pill">N16R8 + xiaozhi v2.6.0 + PCB v2.0</span>
-        </h1>
-        <p class="subtitle">
-          离线单页总控台：含 5 阶段勾选清单（自动存本地）、交互式 PCB v2.0 焊装速查图、GPIO 红线与烧录/Git 命令一键复制。
-        </p>
+<div class="app-shell">
+  <!-- Left Sidebar Navigation -->
+  <aside class="sidebar" aria-label="路线图侧边切换栏">
+    <div class="brand">
+      <h1>ESP32-S3 猫娘桌宠</h1>
+      <p class="brand-sub">N16R8 · xiaozhi v2.6.0 · PCB v2.0</p>
+    </div>
+
+    <div class="side-progress">
+      <div class="progress-meta">
+        <span><strong>总推进度</strong></span>
+        <span id="progressText">0 / 0 (0%)</span>
       </div>
-      <div class="toolbar">
-        <button id="themeBtn" type="button">切换浅色</button>
-        <button id="expandAllBtn" type="button">全部展开</button>
-        <button id="collapseAllBtn" type="button">全部折叠</button>
-        <button id="exportBtn" type="button">导出进度 JSON</button>
-        <button id="resetBtn" class="danger-btn" type="button">重置进度</button>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill"></div>
       </div>
     </div>
 
-    <div class="progress-box">
-      <div>
-        <div class="progress-meta">
-          <span><strong>总体推进进度</strong>（含已完成基线 + 后续动作）</span>
-          <span id="progressText">0 / 0 (0%)</span>
-        </div>
-        <div class="progress-track">
-          <div id="progressFill" class="progress-fill"></div>
-        </div>
-      </div>
-      <div class="next-up">
-        <div class="next-up-label">当前建议优先动作</div>
-        <div id="nextUpText">正在计算下一步...</div>
-      </div>
-    </div>
-  </header>
-
-  <!-- Sticky Nav & Filter Bar -->
-  <nav class="controls-bar" aria-label="路线图筛选与导航">
-    <div class="filter-pills">
-      <button type="button" class="filter-btn active" data-filter="all">全部</button>
-      <button type="button" class="filter-btn" data-filter="todo">待办</button>
-      <button type="button" class="filter-btn" data-filter="done">已完成</button>
-      <button type="button" class="filter-btn" data-filter="must">必做优先</button>
-    </div>
-    <div class="nav-pills">
-      <a class="nav-pill" href="#sec-pcb">PCB v2.0 速查图</a>
-      <a class="nav-pill" href="#phase-0">0. 基线</a>
-      <a class="nav-pill" href="#phase-1">1. 到货焊装</a>
-      <a class="nav-pill" href="#phase-2">2. 板载预留</a>
-      <a class="nav-pill" href="#phase-3">3. 小爱/PC联动</a>
-      <a class="nav-pill" href="#phase-4">4. 趣味外设</a>
-      <a class="nav-pill" href="#sec-ref">命令&amp;引脚红线</a>
-    </div>
-  </nav>
-
-  <!-- Interactive PCB v2.0 Layout -->
-  <section id="sec-pcb" class="card">
-    <div class="section-head">
-      <h2 class="section-title">交互式 PCB v2.0 顶视布局与焊装速查图 <span class="tag tag-must">90×75mm · 24 器件</span></h2>
-      <span style="font-size:0.82rem;color:var(--text-dim);">点击绿色电路板上的任意模块，右侧实时显示引脚线序、方向与防坑提示</span>
-    </div>
-
-    <div class="pcb-grid">
-      <div class="pcb-svg-wrap">
-        <!-- EasyEDA coords: W=3543, H=2953 (mil). SVG Y = 2953 - edaY -->
-        <svg id="pcbSvg" viewBox="-80 -80 3703 3113" role="img" aria-label="ESP32-S3 AI Companion PCB v2.0 顶视交互图">
-          <defs>
-            <pattern id="gridPat" width="200" height="200" patternUnits="userSpaceOnUse">
-              <path d="M 200 0 L 0 0 0 200" fill="none" stroke="#184d31" stroke-width="4" opacity="0.45"/>
-            </pattern>
-          </defs>
-          <!-- Board outline -->
-          <rect x="0" y="0" width="3543" height="2953" rx="60" fill="#105936" stroke="#e8c36a" stroke-width="18"/>
-          <rect x="20" y="20" width="3503" height="2913" rx="45" fill="url(#gridPat)"/>
-
-          <!-- Antenna Keepout region: X 2740..3523, Y_eda 980..1920 -> Y_svg 1033..1973 -->
-          <g class="pcb-comp" data-comp="KEEP_ANT">
-            <rect class="comp-shape" x="2740" y="1033" width="783" height="940" rx="24" fill="rgba(255,107,107,0.16)" stroke="#ff7676" stroke-width="10" stroke-dasharray="36 22"/>
-            <text x="3131" y="1470" fill="#ffd2d2" font-size="78" font-weight="700" text-anchor="middle" font-family="monospace">ANTENNA</text>
-            <text x="3131" y="1575" fill="#ffd2d2" font-size="78" font-weight="700" text-anchor="middle" font-family="monospace">KEEPOUT</text>
-          </g>
-
-          <!-- M3 Mounting Holes -->
-          <g class="pcb-comp" data-comp="M3_HOLES">
-            <circle class="comp-shape" cx="197" cy="197" r="78" fill="#0b1116" stroke="#e8c36a" stroke-width="24"/>
-            <circle class="comp-shape" cx="3346" cy="197" r="78" fill="#0b1116" stroke="#e8c36a" stroke-width="24"/>
-            <circle class="comp-shape" cx="197" cy="2756" r="78" fill="#0b1116" stroke="#e8c36a" stroke-width="24"/>
-            <circle class="comp-shape" cx="3346" cy="2756" r="78" fill="#0b1116" stroke="#e8c36a" stroke-width="24"/>
-            <text x="197" y="330" fill="#f5e7b2" font-size="56" text-anchor="middle" font-family="monospace">M3</text>
-            <text x="3346" y="330" fill="#f5e7b2" font-size="56" text-anchor="middle" font-family="monospace">M3</text>
-          </g>
-
-          <!-- Silkscreen board title -->
-          <text x="1770" y="175" fill="#f2f6f4" font-size="95" font-weight="700" text-anchor="middle" font-family="monospace">ESP32-S3 AI Companion v2.0 (90x75mm)</text>
-
-          <!-- Top area: Phase-B Servo & DC5V & LCD & MIC -->
-          <g class="pcb-comp" data-comp="J_DC5V">
-            <rect class="comp-shape" x="280" y="550" width="360" height="290" rx="18" fill="#232832" stroke="#b9c6d8" stroke-width="10"/>
-            <text x="460" y="685" fill="#fff" font-size="68" font-weight="700" text-anchor="middle" font-family="monospace">J_DC5V</text>
-            <text x="460" y="765" fill="#ffd27d" font-size="52" text-anchor="middle" font-family="monospace">DC 5V IN</text>
-          </g>
-
-          <g class="pcb-comp" data-comp="C_SERVO">
-            <circle class="comp-shape" cx="900" cy="373" r="145" fill="#1e3557" stroke="#b9c6d8" stroke-width="10"/>
-            <path d="M 900 228 A 145 145 0 0 1 900 518 Z" fill="#cfd8e3" opacity="0.35"/>
-            <text x="900" y="365" fill="#fff" font-size="58" font-weight="700" text-anchor="middle" font-family="monospace">C_SERVO</text>
-            <text x="900" y="435" fill="#ffd27d" font-size="48" text-anchor="middle" font-family="monospace">470uF</text>
-          </g>
-
-          <g class="pcb-comp" data-comp="D1">
-            <rect class="comp-shape" x="1290" y="295" width="320" height="155" rx="18" fill="#1d2129" stroke="#b9c6d8" stroke-width="10"/>
-            <rect x="1520" y="300" width="45" height="145" fill="#d9e1ec"/>
-            <text x="1420" y="395" fill="#fff" font-size="58" font-weight="700" text-anchor="middle" font-family="monospace">D1</text>
-            <text x="1450" y="510" fill="#d9e1ec" font-size="48" text-anchor="middle" font-family="monospace">1N5822</text>
-          </g>
-
-          <g class="pcb-comp" data-comp="J_PWR_SEL">
-            <rect class="comp-shape" x="1820" y="295" width="260" height="155" rx="16" fill="#2c3442" stroke="#ffd27d" stroke-width="10"/>
-            <text x="1950" y="392" fill="#fff" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">5V SEL</text>
-          </g>
-
-          <g class="pcb-comp" data-comp="J_SERVO_PAN">
-            <rect class="comp-shape" x="2200" y="295" width="360" height="155" rx="16" fill="#2c3442" stroke="#7aa2f7" stroke-width="10"/>
-            <text x="2380" y="392" fill="#fff" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">PAN(17)</text>
-          </g>
-
-          <g class="pcb-comp" data-comp="J_SERVO_TILT">
-            <rect class="comp-shape" x="2650" y="295" width="360" height="155" rx="16" fill="#2c3442" stroke="#7aa2f7" stroke-width="10"/>
-            <text x="2830" y="392" fill="#fff" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">TILT(18)</text>
-          </g>
-
-          <!-- MIC1 / MIC2 -->
-          <g class="pcb-comp" data-comp="J_MIC">
-            <rect class="comp-shape" x="980" y="600" width="480" height="230" rx="16" fill="#253041" stroke="#56ccf2" stroke-width="10"/>
-            <text x="1220" y="695" fill="#fff" font-size="58" font-weight="700" text-anchor="middle" font-family="monospace">INMP441</text>
-            <text x="1220" y="775" fill="#9fe3ff" font-size="46" text-anchor="middle" font-family="monospace">M1:SD/3V/G · M2:CK/WS/G</text>
-          </g>
-
-          <!-- LCD -->
-          <g class="pcb-comp" data-comp="J_LCD">
-            <rect class="comp-shape" x="1930" y="615" width="840" height="190" rx="16" fill="#253041" stroke="#3dd68c" stroke-width="10"/>
-            <text x="2350" y="700" fill="#fff" font-size="58" font-weight="700" text-anchor="middle" font-family="monospace">J_LCD (ST7789 8P)</text>
-            <text x="2350" y="772" fill="#a8f5ce" font-size="46" text-anchor="middle" font-family="monospace">G 3V SC DA RS DC CS BL</text>
-          </g>
-
-          <!-- ESP32-S3 Left & Right 22P Female Headers -->
-          <g class="pcb-comp" data-comp="J_S3">
-            <rect class="comp-shape" x="550" y="920" width="2190" height="1170" rx="26" fill="rgba(16, 26, 40, 0.72)" stroke="#e8c36a" stroke-width="12"/>
-            <rect x="610" y="965" width="2070" height="115" rx="10" fill="#1b222e" stroke="#f0d27a" stroke-width="6"/>
-            <rect x="610" y="1925" width="2070" height="115" rx="10" fill="#1b222e" stroke="#f0d27a" stroke-width="6"/>
-            <text x="1645" y="1042" fill="#f7e7aa" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">J_S3_R (22P 排母 · 间距 25.4mm / 1000mil)</text>
-            <text x="1645" y="2002" fill="#f7e7aa" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">J_S3_L (22P 排母 · USB-C 朝左)</text>
-            <text x="1645" y="1465" fill="#ffffff" font-size="84" font-weight="700" text-anchor="middle" font-family="monospace">ESP32-S3-N16R8</text>
-            <text x="1645" y="1560" fill="#9aa7bd" font-size="54" text-anchor="middle" font-family="monospace">插在排母上 · 严禁直接焊死！</text>
-            <text x="290" y="1505" fill="#ff7eb6" font-size="68" font-weight="700" text-anchor="middle" font-family="monospace">USB-C &lt;--</text>
-          </g>
-
-          <!-- Decoupling caps C1..C4 -->
-          <g class="pcb-comp" data-comp="CAPS_104">
-            <rect class="comp-shape" x="770" y="1430" width="160" height="120" rx="16" fill="#9b5c22" stroke="#f3c677" stroke-width="8"/>
-            <rect class="comp-shape" x="1270" y="1430" width="160" height="120" rx="16" fill="#9b5c22" stroke="#f3c677" stroke-width="8"/>
-            <rect class="comp-shape" x="1770" y="1430" width="160" height="120" rx="16" fill="#9b5c22" stroke="#f3c677" stroke-width="8"/>
-            <rect class="comp-shape" x="1640" y="655" width="160" height="120" rx="16" fill="#9b5c22" stroke="#f3c677" stroke-width="8"/>
-            <text x="850" y="1508" fill="#fff" font-size="46" font-weight="700" text-anchor="middle" font-family="monospace">C1</text>
-            <text x="1350" y="1508" fill="#fff" font-size="46" font-weight="700" text-anchor="middle" font-family="monospace">C3</text>
-            <text x="1850" y="1508" fill="#fff" font-size="46" font-weight="700" text-anchor="middle" font-family="monospace">C4</text>
-            <text x="1720" y="733" fill="#fff" font-size="46" font-weight="700" text-anchor="middle" font-family="monospace">C2</text>
-          </g>
-
-          <!-- Bottom area: AMP_PWR, AMP, SW1, SW2, EC11, LED -->
-          <g class="pcb-comp" data-comp="J_AMP_PWR">
-            <rect class="comp-shape" x="170" y="2100" width="210" height="290" rx="16" fill="#2c3442" stroke="#ffd27d" stroke-width="10"/>
-            <text x="275" y="2205" fill="#fff" font-size="48" font-weight="700" text-anchor="middle" font-family="monospace">AMP</text>
-            <text x="275" y="2265" fill="#ffd27d" font-size="46" text-anchor="middle" font-family="monospace">PWR</text>
-            <text x="275" y="2335" fill="#a8f5ce" font-size="42" text-anchor="middle" font-family="monospace">3V3/5V</text>
-          </g>
-
-          <g class="pcb-comp" data-comp="J_AMP">
-            <rect class="comp-shape" x="450" y="2110" width="600" height="230" rx="16" fill="#253041" stroke="#ff7eb6" stroke-width="10"/>
-            <text x="750" y="2205" fill="#fff" font-size="56" font-weight="700" text-anchor="middle" font-family="monospace">MAX98357A</text>
-            <text x="750" y="2285" fill="#ffc2df" font-size="44" text-anchor="middle" font-family="monospace">VIN G SD GN DI BC LR</text>
-          </g>
-
-          <g class="pcb-comp" data-comp="SW_KEYS">
-            <rect class="comp-shape" x="1350" y="2420" width="340" height="310" rx="22" fill="#2a303d" stroke="#7aa2f7" stroke-width="10"/>
-            <text x="1520" y="2560" fill="#fff" font-size="56" font-weight="700" text-anchor="middle" font-family="monospace">SW1</text>
-            <text x="1520" y="2640" fill="#b4ccff" font-size="46" text-anchor="middle" font-family="monospace">GPIO13</text>
-            <rect class="comp-shape" x="1950" y="2420" width="340" height="310" rx="22" fill="#2a303d" stroke="#7aa2f7" stroke-width="10"/>
-            <text x="2120" y="2560" fill="#fff" font-size="56" font-weight="700" text-anchor="middle" font-family="monospace">SW2</text>
-            <text x="2120" y="2640" fill="#b4ccff" font-size="46" text-anchor="middle" font-family="monospace">GPIO14</text>
-          </g>
-
-          <g class="pcb-comp" data-comp="J_EC11">
-            <rect class="comp-shape" x="2470" y="2460" width="580" height="260" rx="18" fill="#253041" stroke="#56ccf2" stroke-width="10"/>
-            <text x="2760" y="2570" fill="#fff" font-size="56" font-weight="700" text-anchor="middle" font-family="monospace">J_EC11 (5P)</text>
-            <text x="2760" y="2650" fill="#9fe3ff" font-size="46" text-anchor="middle" font-family="monospace">G / A / B / SW / 3V3</text>
-          </g>
-
-          <g class="pcb-comp" data-comp="J_LED">
-            <rect class="comp-shape" x="2820" y="2110" width="560" height="270" rx="18" fill="#253041" stroke="#3dd68c" stroke-width="10"/>
-            <text x="3100" y="2215" fill="#fff" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">WS2812B + R_LED</text>
-            <text x="3100" y="2295" fill="#a8f5ce" font-size="44" text-anchor="middle" font-family="monospace">DI(330Ω) / 5V / GND</text>
-          </g>
-        </svg>
-      </div>
-
-      <div>
-        <div id="pcbInspector" class="inspector">
-          <h3 id="inspTitle">点击左侧 PCB 模块查看焊装详情</h3>
-          <div id="inspBody" style="font-size:0.88rem;color:var(--text-dim);">
-            <p style="margin-top:4px;">这里展示了基于 <code>build_easyeda_v2.py</code> 真实坐标的 <code>90×75mm</code> 底板布局。</p>
-            <ul>
-              <li>绿色区域：双面 <code>GND</code> 实心铺铜。</li>
-              <li>右侧红框：<code>ANTENNA KEEPOUT</code>（无铜区），S3 的 Wi-Fi 天线朝右放。</li>
-              <li>黄色框线：全走 <strong>2.54mm 排母座</strong>，严禁直接把开发板焊死！</li>
-            </ul>
-          </div>
-          <div class="legend-pills" id="legendPills"></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Phase 0: Completed Baseline -->
-  <section id="phase-0" class="card phase-section">
-    <button class="phase-header-btn" type="button" data-phase-toggle="phase0Body">
-      <span class="section-title">阶段 0：已完成基线（可折叠核对） <span class="tag tag-done">已落地</span></span>
-      <span class="phase-count" data-phase-count="phase-0">0 / 0</span>
+    <button id="nextUpBtn" class="next-up-btn" type="button" title="点击跳到下一项待办">
+      <div class="next-up-label">下一项建议优先动作（点击跳转）</div>
+      <div id="nextUpText" class="next-up-title">正在计算...</div>
     </button>
-    <div id="phase0Body" class="phase-body collapsed">
+
+    <nav class="side-nav" aria-label="功能面板切换">
+      <button class="tab-btn active" type="button" data-tab="sec-pcb">
+        <span class="tab-btn-main">
+          <span>PCB v2.0 速查图</span>
+          <span class="tab-sub">24 器件 · 113 焊点</span>
+        </span>
+        <span class="tab-badge">图解</span>
+      </button>
+
+      <button class="tab-btn" type="button" data-tab="phase-0">
+        <span class="tab-btn-main">
+          <span>0. 已完成基线</span>
+          <span class="tab-sub">软硬件/GitHub基线</span>
+        </span>
+        <span class="tab-badge done" data-phase-count="phase-0">0/3</span>
+      </button>
+
+      <button class="tab-btn" type="button" data-tab="phase-1">
+        <span class="tab-btn-main">
+          <span>1. 到货焊装与验收</span>
+          <span class="tab-sub">从低到高 · 保命通断</span>
+        </span>
+        <span class="tab-badge must" data-phase-count="phase-1">0/5</span>
+      </button>
+
+      <button class="tab-btn" type="button" data-tab="phase-2">
+        <span class="tab-btn-main">
+          <span>2. 板载预留直插</span>
+          <span class="tab-sub">灯环 / 按键 / 舵机</span>
+        </span>
+        <span class="tab-badge" data-phase-count="phase-2">0/3</span>
+      </button>
+
+      <button class="tab-btn" type="button" data-tab="phase-3">
+        <span class="tab-btn-main">
+          <span>3. 小爱 / PC 联动</span>
+          <span class="tab-sub">4060 / 阿里云 / 旧安卓</span>
+        </span>
+        <span class="tab-badge" data-phase-count="phase-3">0/4</span>
+      </button>
+
+      <button class="tab-btn" type="button" data-tab="phase-4">
+        <span class="tab-btn-main">
+          <span>4. 趣味外设选配</span>
+          <span class="tab-sub">摸头 / 关灯神器 / I2C</span>
+        </span>
+        <span class="tab-badge" data-phase-count="phase-4">0/4</span>
+      </button>
+
+      <button class="tab-btn" type="button" data-tab="sec-ref">
+        <span class="tab-btn-main">
+          <span>命令 &amp; 引脚红线</span>
+          <span class="tab-sub">一键复制 / GPIO 表</span>
+        </span>
+        <span class="tab-badge">速查</span>
+      </button>
+    </nav>
+
+    <div class="side-footer">
+      <button id="themeBtn" type="button">切换浅色</button>
+      <button id="exportBtn" type="button">导出 JSON</button>
+      <button id="resetBtn" class="danger-btn full-span" type="button">重置所有进度</button>
+    </div>
+  </aside>
+
+  <!-- Right Main Content Area -->
+  <main class="main-pane">
+    <!-- Task-only Filter & Expand Bar -->
+    <div id="taskToolbar" class="task-toolbar hidden">
+      <div class="filter-pills">
+        <button type="button" class="filter-btn active" data-filter="all">全部</button>
+        <button type="button" class="filter-btn" data-filter="todo">只看待办</button>
+        <button type="button" class="filter-btn" data-filter="done">只看已完成</button>
+        <button type="button" class="filter-btn" data-filter="must">必做优先</button>
+      </div>
+      <div class="page-actions">
+        <button id="expandPageBtn" type="button">展开本页详情</button>
+        <button id="collapsePageBtn" type="button">收起本页详情</button>
+      </div>
+    </div>
+
+    <!-- Panel 1: Interactive PCB v2.0 Layout -->
+    <section id="sec-pcb" class="card tab-panel active">
+      <div class="section-head">
+        <h2 class="section-title">交互式 PCB v2.0 顶视布局与焊装速查图 <span class="tag tag-must">90×75mm · 24 器件 · 113 个直插焊点</span></h2>
+        <span style="font-size:0.82rem;color:var(--text-dim);">点击绿色电路板上的任意模块，右侧实时显示引脚线序、焊接顺序与避坑提示</span>
+      </div>
+
+      <div class="pcb-grid">
+        <div class="pcb-svg-wrap">
+          <!-- EasyEDA coords: W=3543, H=2953 (mil). SVG Y = 2953 - edaY -->
+          <svg id="pcbSvg" viewBox="-80 -80 3703 3113" role="img" aria-label="ESP32-S3 AI Companion PCB v2.0 顶视交互图">
+            <defs>
+              <pattern id="gridPat" width="200" height="200" patternUnits="userSpaceOnUse">
+                <path d="M 200 0 L 0 0 0 200" fill="none" stroke="#184d31" stroke-width="4" opacity="0.45"/>
+              </pattern>
+            </defs>
+            <!-- Board outline -->
+            <rect x="0" y="0" width="3543" height="2953" rx="60" fill="#105936" stroke="#e8c36a" stroke-width="18"/>
+            <rect x="20" y="20" width="3503" height="2913" rx="45" fill="url(#gridPat)"/>
+
+            <!-- Antenna Keepout region -->
+            <g class="pcb-comp" data-comp="KEEP_ANT">
+              <rect class="comp-shape" x="2740" y="1033" width="783" height="940" rx="24" fill="rgba(255,107,107,0.16)" stroke="#ff7676" stroke-width="10" stroke-dasharray="36 22"/>
+              <text x="3131" y="1470" fill="#ffd2d2" font-size="78" font-weight="700" text-anchor="middle" font-family="monospace">ANTENNA</text>
+              <text x="3131" y="1575" fill="#ffd2d2" font-size="78" font-weight="700" text-anchor="middle" font-family="monospace">KEEPOUT</text>
+            </g>
+
+            <!-- M3 Mounting Holes -->
+            <g class="pcb-comp" data-comp="M3_HOLES">
+              <circle class="comp-shape" cx="197" cy="197" r="78" fill="#0b1116" stroke="#e8c36a" stroke-width="24"/>
+              <circle class="comp-shape" cx="3346" cy="197" r="78" fill="#0b1116" stroke="#e8c36a" stroke-width="24"/>
+              <circle class="comp-shape" cx="197" cy="2756" r="78" fill="#0b1116" stroke="#e8c36a" stroke-width="24"/>
+              <circle class="comp-shape" cx="3346" cy="2756" r="78" fill="#0b1116" stroke="#e8c36a" stroke-width="24"/>
+              <text x="197" y="330" fill="#f5e7b2" font-size="56" text-anchor="middle" font-family="monospace">M3</text>
+              <text x="3346" y="330" fill="#f5e7b2" font-size="56" text-anchor="middle" font-family="monospace">M3</text>
+            </g>
+
+            <!-- Silkscreen board title -->
+            <text x="1770" y="175" fill="#f2f6f4" font-size="95" font-weight="700" text-anchor="middle" font-family="monospace">ESP32-S3 AI Companion v2.0 (90x75mm)</text>
+
+            <!-- Top area: Phase-B Servo & DC5V & LCD & MIC -->
+            <g class="pcb-comp" data-comp="J_DC5V">
+              <rect class="comp-shape" x="280" y="550" width="360" height="290" rx="18" fill="#232832" stroke="#b9c6d8" stroke-width="10"/>
+              <text x="460" y="685" fill="#fff" font-size="68" font-weight="700" text-anchor="middle" font-family="monospace">J_DC5V</text>
+              <text x="460" y="765" fill="#ffd27d" font-size="52" text-anchor="middle" font-family="monospace">DC 5V IN</text>
+            </g>
+
+            <g class="pcb-comp" data-comp="C_SERVO">
+              <circle class="comp-shape" cx="900" cy="373" r="145" fill="#1e3557" stroke="#b9c6d8" stroke-width="10"/>
+              <path d="M 900 228 A 145 145 0 0 1 900 518 Z" fill="#cfd8e3" opacity="0.35"/>
+              <text x="900" y="365" fill="#fff" font-size="58" font-weight="700" text-anchor="middle" font-family="monospace">C_SERVO</text>
+              <text x="900" y="435" fill="#ffd27d" font-size="48" text-anchor="middle" font-family="monospace">470uF</text>
+            </g>
+
+            <g class="pcb-comp" data-comp="D1">
+              <rect class="comp-shape" x="1290" y="295" width="320" height="155" rx="18" fill="#1d2129" stroke="#b9c6d8" stroke-width="10"/>
+              <rect x="1520" y="300" width="45" height="145" fill="#d9e1ec"/>
+              <text x="1420" y="395" fill="#fff" font-size="58" font-weight="700" text-anchor="middle" font-family="monospace">D1</text>
+              <text x="1450" y="510" fill="#d9e1ec" font-size="48" text-anchor="middle" font-family="monospace">1N5822</text>
+            </g>
+
+            <g class="pcb-comp" data-comp="J_PWR_SEL">
+              <rect class="comp-shape" x="1820" y="295" width="260" height="155" rx="16" fill="#2c3442" stroke="#ffd27d" stroke-width="10"/>
+              <text x="1950" y="392" fill="#fff" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">5V SEL</text>
+            </g>
+
+            <g class="pcb-comp" data-comp="J_SERVO_PAN">
+              <rect class="comp-shape" x="2200" y="295" width="360" height="155" rx="16" fill="#2c3442" stroke="#7aa2f7" stroke-width="10"/>
+              <text x="2380" y="392" fill="#fff" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">PAN(17)</text>
+            </g>
+
+            <g class="pcb-comp" data-comp="J_SERVO_TILT">
+              <rect class="comp-shape" x="2650" y="295" width="360" height="155" rx="16" fill="#2c3442" stroke="#7aa2f7" stroke-width="10"/>
+              <text x="2830" y="392" fill="#fff" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">TILT(18)</text>
+            </g>
+
+            <!-- MIC1 / MIC2 -->
+            <g class="pcb-comp" data-comp="J_MIC">
+              <rect class="comp-shape" x="980" y="600" width="480" height="230" rx="16" fill="#253041" stroke="#56ccf2" stroke-width="10"/>
+              <text x="1220" y="695" fill="#fff" font-size="58" font-weight="700" text-anchor="middle" font-family="monospace">INMP441</text>
+              <text x="1220" y="775" fill="#9fe3ff" font-size="46" text-anchor="middle" font-family="monospace">M1:SD/3V/G · M2:CK/WS/G</text>
+            </g>
+
+            <!-- LCD -->
+            <g class="pcb-comp" data-comp="J_LCD">
+              <rect class="comp-shape" x="1930" y="615" width="840" height="190" rx="16" fill="#253041" stroke="#3dd68c" stroke-width="10"/>
+              <text x="2350" y="700" fill="#fff" font-size="58" font-weight="700" text-anchor="middle" font-family="monospace">J_LCD (ST7789 8P)</text>
+              <text x="2350" y="772" fill="#a8f5ce" font-size="46" text-anchor="middle" font-family="monospace">G 3V SC DA RS DC CS BL</text>
+            </g>
+
+            <!-- ESP32-S3 Left & Right 22P Female Headers (text moved above C1/C3/C4 to avoid overlap) -->
+            <g class="pcb-comp" data-comp="J_S3">
+              <rect class="comp-shape" x="550" y="920" width="2190" height="1170" rx="26" fill="rgba(16, 26, 40, 0.72)" stroke="#e8c36a" stroke-width="12"/>
+              <rect x="610" y="965" width="2070" height="115" rx="10" fill="#1b222e" stroke="#f0d27a" stroke-width="6"/>
+              <rect x="610" y="1925" width="2070" height="115" rx="10" fill="#1b222e" stroke="#f0d27a" stroke-width="6"/>
+              <text x="1645" y="1042" fill="#f7e7aa" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">J_S3_R (22P 排母 · 间距 25.4mm / 1000mil)</text>
+              <text x="1645" y="2002" fill="#f7e7aa" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">J_S3_L (22P 排母 · USB-C 朝左)</text>
+              <text x="1645" y="1245" fill="#ffffff" font-size="84" font-weight="700" text-anchor="middle" font-family="monospace">ESP32-S3-N16R8</text>
+              <text x="1645" y="1335" fill="#9aa7bd" font-size="54" text-anchor="middle" font-family="monospace">插在排母上 · 严禁直接焊死！</text>
+              <text x="290" y="1505" fill="#ff7eb6" font-size="68" font-weight="700" text-anchor="middle" font-family="monospace">USB-C &lt;--</text>
+            </g>
+
+            <!-- Decoupling caps C1..C4 -->
+            <g class="pcb-comp" data-comp="CAPS_104">
+              <rect class="comp-shape" x="770" y="1460" width="160" height="120" rx="16" fill="#9b5c22" stroke="#f3c677" stroke-width="8"/>
+              <rect class="comp-shape" x="1270" y="1460" width="160" height="120" rx="16" fill="#9b5c22" stroke="#f3c677" stroke-width="8"/>
+              <rect class="comp-shape" x="1770" y="1460" width="160" height="120" rx="16" fill="#9b5c22" stroke="#f3c677" stroke-width="8"/>
+              <rect class="comp-shape" x="1640" y="655" width="160" height="120" rx="16" fill="#9b5c22" stroke="#f3c677" stroke-width="8"/>
+              <text x="850" y="1538" fill="#fff" font-size="46" font-weight="700" text-anchor="middle" font-family="monospace">C1</text>
+              <text x="1350" y="1538" fill="#fff" font-size="46" font-weight="700" text-anchor="middle" font-family="monospace">C3</text>
+              <text x="1850" y="1538" fill="#fff" font-size="46" font-weight="700" text-anchor="middle" font-family="monospace">C4</text>
+              <text x="1720" y="733" fill="#fff" font-size="46" font-weight="700" text-anchor="middle" font-family="monospace">C2</text>
+            </g>
+
+            <!-- Bottom area: AMP_PWR, AMP, SW1, SW2, EC11, LED -->
+            <g class="pcb-comp" data-comp="J_AMP_PWR">
+              <rect class="comp-shape" x="170" y="2100" width="210" height="290" rx="16" fill="#2c3442" stroke="#ffd27d" stroke-width="10"/>
+              <text x="275" y="2205" fill="#fff" font-size="48" font-weight="700" text-anchor="middle" font-family="monospace">AMP</text>
+              <text x="275" y="2265" fill="#ffd27d" font-size="46" text-anchor="middle" font-family="monospace">PWR</text>
+              <text x="275" y="2335" fill="#a8f5ce" font-size="42" text-anchor="middle" font-family="monospace">3V3/5V</text>
+            </g>
+
+            <g class="pcb-comp" data-comp="J_AMP">
+              <rect class="comp-shape" x="450" y="2110" width="600" height="230" rx="16" fill="#253041" stroke="#ff7eb6" stroke-width="10"/>
+              <text x="750" y="2205" fill="#fff" font-size="56" font-weight="700" text-anchor="middle" font-family="monospace">MAX98357A</text>
+              <text x="750" y="2285" fill="#ffc2df" font-size="44" text-anchor="middle" font-family="monospace">VIN G SD GN DI BC LR</text>
+            </g>
+
+            <g class="pcb-comp" data-comp="SW_KEYS">
+              <rect class="comp-shape" x="1350" y="2420" width="340" height="310" rx="22" fill="#2a303d" stroke="#7aa2f7" stroke-width="10"/>
+              <text x="1520" y="2560" fill="#fff" font-size="56" font-weight="700" text-anchor="middle" font-family="monospace">SW1</text>
+              <text x="1520" y="2640" fill="#b4ccff" font-size="46" text-anchor="middle" font-family="monospace">GPIO13</text>
+              <rect class="comp-shape" x="1950" y="2420" width="340" height="310" rx="22" fill="#2a303d" stroke="#7aa2f7" stroke-width="10"/>
+              <text x="2120" y="2560" fill="#fff" font-size="56" font-weight="700" text-anchor="middle" font-family="monospace">SW2</text>
+              <text x="2120" y="2640" fill="#b4ccff" font-size="46" text-anchor="middle" font-family="monospace">GPIO14</text>
+            </g>
+
+            <g class="pcb-comp" data-comp="J_EC11">
+              <rect class="comp-shape" x="2470" y="2460" width="580" height="260" rx="18" fill="#253041" stroke="#56ccf2" stroke-width="10"/>
+              <text x="2760" y="2570" fill="#fff" font-size="56" font-weight="700" text-anchor="middle" font-family="monospace">J_EC11 (5P)</text>
+              <text x="2760" y="2650" fill="#9fe3ff" font-size="46" text-anchor="middle" font-family="monospace">G / A / B / SW / 3V3</text>
+            </g>
+
+            <g class="pcb-comp" data-comp="J_LED">
+              <rect class="comp-shape" x="2820" y="2110" width="560" height="270" rx="18" fill="#253041" stroke="#3dd68c" stroke-width="10"/>
+              <text x="3100" y="2215" fill="#fff" font-size="54" font-weight="700" text-anchor="middle" font-family="monospace">WS2812B + R_LED</text>
+              <text x="3100" y="2295" fill="#a8f5ce" font-size="44" text-anchor="middle" font-family="monospace">DI(330Ω) / 5V / GND</text>
+            </g>
+          </svg>
+        </div>
+
+        <div>
+          <div id="pcbInspector" class="inspector">
+            <h3 id="inspTitle">点击左侧 PCB 模块查看焊装详情</h3>
+            <div id="inspBody" style="font-size:0.88rem;color:var(--text-dim);"></div>
+            <div class="legend-pills" id="legendPills"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 2: Phase 0 Completed Baseline -->
+    <section id="phase-0" class="card tab-panel phase-section">
+      <div class="section-head">
+        <h2 class="section-title">阶段 0：已完成基线（可随时核对） <span class="tag tag-done">已落地</span></h2>
+        <span style="font-size:0.84rem;color:var(--text-dim);" data-phase-label="phase-0"></span>
+      </div>
       <div class="task-list">
         <article class="task-item" data-id="p0-1" data-prio="done" data-default-done="true">
           <div class="task-head">
@@ -889,16 +1030,15 @@
           </div>
         </article>
       </div>
-    </div>
-  </section>
+      <div class="empty-filter">当前筛选条件下暂无任务，可点击上方「全部」查看。</div>
+    </section>
 
-  <!-- Phase 1: PCB v2.0 Soldering & Bring-up -->
-  <section id="phase-1" class="card phase-section">
-    <button class="phase-header-btn" type="button" data-phase-toggle="phase1Body">
-      <span class="section-title">阶段 1：【当下立刻执行】PCB v2.0 到货焊装、通电验收与桌搭成品 <span class="tag tag-must">必做优先</span></span>
-      <span class="phase-count" data-phase-count="phase-1">0 / 0</span>
-    </button>
-    <div id="phase1Body" class="phase-body">
+    <!-- Panel 3: Phase 1 PCB v2.0 Soldering & Bring-up -->
+    <section id="phase-1" class="card tab-panel phase-section">
+      <div class="section-head">
+        <h2 class="section-title">阶段 1：【当下立刻执行】PCB v2.0 到货焊装、通电验收与桌搭成品 <span class="tag tag-must">必做优先 · 113 焊点</span></h2>
+        <span style="font-size:0.84rem;color:var(--text-dim);" data-phase-label="phase-1"></span>
+      </div>
       <div class="task-list">
         <article class="task-item" data-id="p1-1" data-prio="must">
           <div class="task-head">
@@ -908,13 +1048,13 @@
                 <span class="task-title">1.1 拆袋检查 &amp; 无铅 OSP 焊前准备</span>
                 <span class="tag tag-must">必做</span>
               </div>
-              <p class="task-summary">真空袋拆封后尽快一次焊完，防 OSP 表面氧化难上锡；备齐 63/37 有铅锡丝与工具。</p>
+              <p class="task-summary">真空袋拆封后尽快一次焊完（约 25～40 分钟），防 OSP 表面氧化难上锡。</p>
             </div>
             <button class="task-toggle" type="button">详情</button>
           </div>
           <div class="task-detail">
             <ul>
-              <li>嘉立创 <code>绿油 + 无铅 OSP</code> 拆袋久放会氧化，建议抽连续 40～60 分钟一次性焊完底板。</li>
+              <li>嘉立创 <code>绿油 + 无铅 OSP</code> 拆袋久放会氧化，建议抽连续 40～60 分钟一次性焊完底板全部 113 个直插焊点。</li>
               <li>烙铁设 <strong>330～350°C</strong>（刀头/马蹄头最佳），用 <strong>63/37 含松香有铅焊锡丝（0.8mm）</strong> + 铜丝球。</li>
               <li>准备斜口钳（水口钳）、弯头镊子、数字万用表（蜂鸣档 + 直流电压档）。</li>
             </ul>
@@ -939,7 +1079,7 @@
               <li><strong>第 2 批（二极管 + 104 去耦）</strong>：<code>D1 (1N5822)</code> <strong>注意银环（阴极）对准 PCB 丝印横杠端</strong>；焊上 <code>C1~C4</code> 四颗 <code>0.1uF (104)</code> 瓷片电容（无极性）。</li>
               <li><strong>第 3 批（电解电容 + 按键 + DC座）</strong>：<code>C_SERVO (470uF)</code> <strong>长脚为正、壳体白条侧为负</strong>；焊 <code>SW1/SW2</code>、<code>J_DC5V (DC-005)</code>（大脚多加点锡防插拔松动）。</li>
               <li><strong>第 4 批（排针）</strong>：<code>J_AMP_PWR</code>（3P）、<code>J_PWR_SEL</code>（2P）、<code>J_LED</code>（3P）、<code>J_SERVO_PAN</code>（3P）、<code>J_SERVO_TILT</code>（3P）。</li>
-              <li><strong>第 5 批（排母 · 最关键）</strong>：
+              <li><strong>第 5 批（排母 · 最关键，70 个点）</strong>：
                 <ul>
                   <li>剪 40P 排母时，<strong>每一刀必须牺牲 1 个金属弹片空位</strong>（斜口钳剪在多余那一格中心），再用锉刀/指甲剪修平边缘！</li>
                   <li><strong>焊 2×22P 排母（<code>J_S3_L / J_S3_R</code>）防歪法</strong>：先把 ESP32-S3 插进两根排母当定位模具一起放入 PCB，<strong>只点焊每排两端的 4 个脚定型</strong> → <strong>立刻拔下 ESP32</strong> → 再放心把剩下 40 个脚满焊！（<strong>绝对不要把 ESP32 直接焊死在 PCB 上</strong>）</li>
@@ -1024,16 +1164,15 @@
           </div>
         </article>
       </div>
-    </div>
-  </section>
+      <div class="empty-filter">当前筛选条件下暂无任务，可点击上方「全部」查看。</div>
+    </section>
 
-  <!-- Phase 2: Onboard Reserved Features -->
-  <section id="phase-2" class="card phase-section">
-    <button class="phase-header-btn" type="button" data-phase-toggle="phase2Body">
-      <span class="section-title">阶段 2：【零改板直插】PCB v2.0 预留接口功能点亮 <span class="tag tag-rec">推荐拓展</span></span>
-      <span class="phase-count" data-phase-count="phase-2">0 / 0</span>
-    </button>
-    <div id="phase2Body" class="phase-body">
+    <!-- Panel 4: Phase 2 Onboard Reserved Features -->
+    <section id="phase-2" class="card tab-panel phase-section">
+      <div class="section-head">
+        <h2 class="section-title">阶段 2：【零改板直插】PCB v2.0 预留接口功能点亮 <span class="tag tag-rec">推荐拓展</span></h2>
+        <span style="font-size:0.84rem;color:var(--text-dim);" data-phase-label="phase-2"></span>
+      </div>
       <div class="task-list">
         <article class="task-item" data-id="p2-1" data-prio="rec">
           <div class="task-head">
@@ -1097,16 +1236,15 @@
           </div>
         </article>
       </div>
-    </div>
-  </section>
+      <div class="empty-filter">当前筛选条件下暂无任务，可点击上方「全部」查看。</div>
+    </section>
 
-  <!-- Phase 3: Xiaoai / Mijia / PC / Private Backend -->
-  <section id="phase-3" class="card phase-section">
-    <button class="phase-header-btn" type="button" data-phase-toggle="phase3Body">
-      <span class="section-title">阶段 3：【0 硬件成本软件联动】小爱音箱 / 米家 / 4060 电脑扩展 <span class="tag tag-rec">高实用</span></span>
-      <span class="phase-count" data-phase-count="phase-3">0 / 0</span>
-    </button>
-    <div id="phase3Body" class="phase-body">
+    <!-- Panel 5: Phase 3 Xiaoai / Mijia / PC / Private Backend -->
+    <section id="phase-3" class="card tab-panel phase-section">
+      <div class="section-head">
+        <h2 class="section-title">阶段 3：【0 硬件成本软件联动】小爱音箱 / 米家 / 4060 电脑扩展 <span class="tag tag-rec">高实用</span></h2>
+        <span style="font-size:0.84rem;color:var(--text-dim);" data-phase-label="phase-3"></span>
+      </div>
       <div class="task-list">
         <article class="task-item" data-id="p3-1" data-prio="rec">
           <div class="task-head">
@@ -1195,16 +1333,15 @@
           </div>
         </article>
       </div>
-    </div>
-  </section>
+      <div class="empty-filter">当前筛选条件下暂无任务，可点击上方「全部」查看。</div>
+    </section>
 
-  <!-- Phase 4: Fun Add-on Hardware -->
-  <section id="phase-4" class="card phase-section">
-    <button class="phase-header-btn" type="button" data-phase-toggle="phase4Body">
-      <span class="section-title">阶段 4：【趣味硬件外设选配】物理摸头、懒人关灯神器与 I2C 传感器 <span class="tag tag-opt">自由搭配</span></span>
-      <span class="phase-count" data-phase-count="phase-4">0 / 0</span>
-    </button>
-    <div id="phase4Body" class="phase-body">
+    <!-- Panel 6: Phase 4 Fun Add-on Hardware -->
+    <section id="phase-4" class="card tab-panel phase-section">
+      <div class="section-head">
+        <h2 class="section-title">阶段 4：【趣味硬件外设选配】物理摸头、懒人关灯神器与 I2C 传感器 <span class="tag tag-opt">自由搭配</span></h2>
+        <span style="font-size:0.84rem;color:var(--text-dim);" data-phase-label="phase-4"></span>
+      </div>
       <div class="callout ok" style="margin-bottom:12px;">
         <strong>免改板扩展技巧：</strong>ESP32-S3 仍保留干净空闲脚 <code>GPIO 1、2、8</code>（支持原生电容触摸 + ADC）、<code>GPIO 38、39</code>（I2C 最佳脚位）；若不上舵机，PCB 顶部已引出的 <code>J_SERVO_PAN/TILT (GPIO 17/18 + 电源 + 地)</code> 也能直接复用！想加传感器又不影响正面上拔 ESP32，只需从 <strong>PCB 背面对应排母焊盘</strong>引出细线即可。
       </div>
@@ -1293,116 +1430,117 @@
           </div>
         </article>
       </div>
-    </div>
-  </section>
+      <div class="empty-filter">当前筛选条件下暂无任务，可点击上方「全部」查看。</div>
+    </section>
 
-  <!-- Reference: Dev Commands, GPIO Table & Hard Rules -->
-  <section id="sec-ref" class="card">
-    <div class="section-head">
-      <h2 class="section-title">常用开发命令 &amp; GPIO 引脚/避坑速查</h2>
-      <span style="font-size:0.82rem;color:var(--text-dim);">环境全在 D 盘，严禁往 C 盘下载大文件/SDK</span>
-    </div>
-
-    <div class="cmd-grid" style="margin-bottom:18px;">
-      <div class="cmd-box">
-        <div class="cmd-head">
-          <span>1. 激活 ESP-IDF v6.1.1（PowerShell）</span>
-          <button class="copy-btn" type="button" data-copy='Invoke-Expression (Get-Content -Raw "D:\03_DevEnvironments\esp_idf_env.ps1")'>复制</button>
-        </div>
-        <pre class="cmd-code">Invoke-Expression (Get-Content -Raw "D:\03_DevEnvironments\esp_idf_env.ps1")</pre>
+    <!-- Panel 7: Reference Dev Commands, GPIO Table & Hard Rules -->
+    <section id="sec-ref" class="card tab-panel">
+      <div class="section-head">
+        <h2 class="section-title">常用开发命令 &amp; GPIO 引脚/避坑速查</h2>
+        <span style="font-size:0.82rem;color:var(--text-dim);">环境全在 D 盘，严禁往 C 盘下载大文件/SDK</span>
       </div>
 
-      <div class="cmd-box">
-        <div class="cmd-head">
-          <span>2. 仅改代码时增量编译烧录（app-flash）</span>
-          <button class="copy-btn" type="button" data-copy='cd "D:\03_DevEnvironments\xiaozhi-esp32"; idf.py -p COM7 app-flash monitor'>复制</button>
+      <div class="cmd-grid" style="margin-bottom:18px;">
+        <div class="cmd-box">
+          <div class="cmd-head">
+            <span>1. 激活 ESP-IDF v6.1.1（PowerShell）</span>
+            <button class="copy-btn" type="button" data-copy='Invoke-Expression (Get-Content -Raw "D:\03_DevEnvironments\esp_idf_env.ps1")'>复制</button>
+          </div>
+          <pre class="cmd-code">Invoke-Expression (Get-Content -Raw "D:\03_DevEnvironments\esp_idf_env.ps1")</pre>
         </div>
-        <pre class="cmd-code">cd "D:\03_DevEnvironments\xiaozhi-esp32"; idf.py -p COM7 app-flash monitor</pre>
-      </div>
 
-      <div class="cmd-box">
-        <div class="cmd-head">
-          <span>3. 改 GIF/assets 资源时全量烧录（flash）</span>
-          <button class="copy-btn" type="button" data-copy='cd "D:\03_DevEnvironments\xiaozhi-esp32"; idf.py -p COM7 flash monitor'>复制</button>
+        <div class="cmd-box">
+          <div class="cmd-head">
+            <span>2. 仅改代码时增量编译烧录（app-flash）</span>
+            <button class="copy-btn" type="button" data-copy='cd "D:\03_DevEnvironments\xiaozhi-esp32"; idf.py -p COM7 app-flash monitor'>复制</button>
+          </div>
+          <pre class="cmd-code">cd "D:\03_DevEnvironments\xiaozhi-esp32"; idf.py -p COM7 app-flash monitor</pre>
         </div>
-        <pre class="cmd-code">cd "D:\03_DevEnvironments\xiaozhi-esp32"; idf.py -p COM7 flash monitor</pre>
-      </div>
 
-      <div class="cmd-box">
-        <div class="cmd-head">
-          <span>4. 每次改完代码/文档强制同步 GitHub</span>
-          <button class="copy-btn" type="button" data-copy='&amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" status; &amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" add -A; &amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" commit -m "chore: update" ; &amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" push origin main'>复制</button>
+        <div class="cmd-box">
+          <div class="cmd-head">
+            <span>3. 改 GIF/assets 资源时全量烧录（flash）</span>
+            <button class="copy-btn" type="button" data-copy='cd "D:\03_DevEnvironments\xiaozhi-esp32"; idf.py -p COM7 flash monitor'>复制</button>
+          </div>
+          <pre class="cmd-code">cd "D:\03_DevEnvironments\xiaozhi-esp32"; idf.py -p COM7 flash monitor</pre>
         </div>
-        <pre class="cmd-code">&amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" add -A
+
+        <div class="cmd-box">
+          <div class="cmd-head">
+            <span>4. 每次改完代码/文档强制同步 GitHub</span>
+            <button class="copy-btn" type="button" data-copy='&amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" status; &amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" add -A; &amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" commit -m "chore: update" ; &amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" push origin main'>复制</button>
+          </div>
+          <pre class="cmd-code">&amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" add -A
 &amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" commit -m "chore: update"
 &amp; "C:\Users\11450\.qoder\bin\git\cmd\git.exe" -C "D:\03_DevEnvironments\xiaozhi-esp32" push origin main</pre>
+        </div>
       </div>
-    </div>
 
-    <div class="table-wrap" style="margin-bottom:14px;">
-      <table>
-        <thead>
-          <tr>
-            <th>类别 / 模块</th>
-            <th>占用 GPIO</th>
-            <th>电平 / 约束</th>
-            <th>状态与扩展说明</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>ST7789 240×240 彩屏</strong></td>
-            <td><code>SCK=21, MOSI=47, RST=45, DC=40, CS=41, BL=42</code></td>
-            <td><code>3V3</code>（SPI3 / INVON）</td>
-            <td>已占（PCB <code>J_LCD</code>）</td>
-          </tr>
-          <tr>
-            <td><strong>INMP441 麦克风</strong></td>
-            <td><code>WS=4, SCK=5, SD=6</code></td>
-            <td><strong>仅 <code>3V3</code></strong>，<code>L/R→GND</code></td>
-            <td>已占（PCB <code>J_MIC1/2</code>）</td>
-          </tr>
-          <tr>
-            <td><strong>MAX98357A 功放</strong></td>
-            <td><code>DIN=7, BCLK=15, LRC=16</code></td>
-            <td><code>3V3 / 5V</code> 跳线可选，双槽位</td>
-            <td>已占（PCB <code>J_AMP</code>）</td>
-          </tr>
-          <tr>
-            <td><strong>EC11 旋转编码器</strong></td>
-            <td><code>S1=10, S2=11, KEY=12</code></td>
-            <td><strong>丝印 <code>5V</code> 接 <code>3V3</code></strong></td>
-            <td>已占（PCB <code>J_EC11</code>）</td>
-          </tr>
-          <tr>
-            <td><strong>PCB 预留功能口</strong></td>
-            <td><code>LED=9</code>（串 330Ω）、<code>SW1=13, SW2=14</code>、<code>SERVO=17/18</code></td>
-            <td>WS2812B/舵机走 <code>5V</code></td>
-            <td>直插即用；不上舵机时 17/18 可挪作他用</td>
-          </tr>
-          <tr>
-            <td><strong>干净空闲可扩展 GPIO</strong></td>
-            <td><code>GPIO 1, 2, 8</code>（原生 Touch/ADC）、<code>GPIO 38, 39</code>（适合 I2C）</td>
-            <td><code>3V3</code> 逻辑电平</td>
-            <td>可从 PCB 背面排母焊盘引线，不挡拔插</td>
-          </tr>
-          <tr>
-            <td><strong>禁区 / 特殊引脚红线</strong></td>
-            <td><code>GPIO 35/36/37</code>（Octal PSRAM）、<code>19/20</code>（原生 USB）、<code>0/3/45/46</code>（Strapping）</td>
-            <td>严禁接强上/下拉或外设</td>
-            <td><code>35/36/37</code> 接外设必花屏或重启</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <div class="table-wrap" style="margin-bottom:14px;">
+        <table>
+          <thead>
+            <tr>
+              <th>类别 / 模块</th>
+              <th>占用 GPIO</th>
+              <th>电平 / 约束</th>
+              <th>状态与扩展说明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>ST7789 240×240 彩屏</strong></td>
+              <td><code>SCK=21, MOSI=47, RST=45, DC=40, CS=41, BL=42</code></td>
+              <td><code>3V3</code>（SPI3 / INVON）</td>
+              <td>已占（PCB <code>J_LCD</code>）</td>
+            </tr>
+            <tr>
+              <td><strong>INMP441 麦克风</strong></td>
+              <td><code>WS=4, SCK=5, SD=6</code></td>
+              <td><strong>仅 <code>3V3</code></strong>，<code>L/R→GND</code></td>
+              <td>已占（PCB <code>J_MIC1/2</code>）</td>
+            </tr>
+            <tr>
+              <td><strong>MAX98357A 功放</strong></td>
+              <td><code>DIN=7, BCLK=15, LRC=16</code></td>
+              <td><code>3V3 / 5V</code> 跳线可选，双槽位</td>
+              <td>已占（PCB <code>J_AMP</code>）</td>
+            </tr>
+            <tr>
+              <td><strong>EC11 旋转编码器</strong></td>
+              <td><code>S1=10, S2=11, KEY=12</code></td>
+              <td><strong>丝印 <code>5V</code> 接 <code>3V3</code></strong></td>
+              <td>已占（PCB <code>J_EC11</code>）</td>
+            </tr>
+            <tr>
+              <td><strong>PCB 预留功能口</strong></td>
+              <td><code>LED=9</code>（串 330Ω）、<code>SW1=13, SW2=14</code>、<code>SERVO=17/18</code></td>
+              <td>WS2812B/舵机走 <code>5V</code></td>
+              <td>直插即用；不上舵机时 17/18 可挪作他用</td>
+            </tr>
+            <tr>
+              <td><strong>干净空闲可扩展 GPIO</strong></td>
+              <td><code>GPIO 1, 2, 8</code>（原生 Touch/ADC）、<code>GPIO 38, 39</code>（适合 I2C）</td>
+              <td><code>3V3</code> 逻辑电平</td>
+              <td>可从 PCB 背面排母焊盘引线，不挡拔插</td>
+            </tr>
+            <tr>
+              <td><strong>禁区 / 特殊引脚红线</strong></td>
+              <td><code>GPIO 35/36/37</code>（Octal PSRAM）、<code>19/20</code>（原生 USB）、<code>0/3/45/46</code>（Strapping）</td>
+              <td>严禁接强上/下拉或外设</td>
+              <td><code>35/36/37</code> 接外设必花屏或重启</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-    <div class="callout danger">
-      <strong>固件与硬件保命红线：</strong>
-      ① <code>Tick1Hz</code> / <code>TickMotionLocked</code> 在 LVGL 锁内执行，严禁直接调 <code>DisplayLockGuard</code> / <code>SetEmotion</code> / <code>ShowNotification</code> / 写 NVS（一律走 <code>app.Schedule</code>）；
-      ② 销毁小猫须按 <code>gif.reset()</code> → <code>lv_obj_del(img)</code> → <code>raw_img.reset()</code>；
-      ③ 仅连 2.4GHz Wi-Fi；④ 严禁同时插两个电源防 5V 倒灌；⑤ PowerShell 用 <code>npm.cmd</code> 代替 <code>npm</code>，严禁修改 <code>cn-ecommerce-mcp\</code>。
-    </div>
-  </section>
+      <div class="callout danger">
+        <strong>固件与硬件保命红线：</strong>
+        ① <code>Tick1Hz</code> / <code>TickMotionLocked</code> 在 LVGL 锁内执行，严禁直接调 <code>DisplayLockGuard</code> / <code>SetEmotion</code> / <code>ShowNotification</code> / 写 NVS（一律走 <code>app.Schedule</code>）；
+        ② 销毁小猫须按 <code>gif.reset()</code> → <code>lv_obj_del(img)</code> → <code>raw_img.reset()</code>；
+        ③ 仅连 2.4GHz Wi-Fi；④ 严禁同时插两个电源防 5V 倒灌；⑤ PowerShell 用 <code>npm.cmd</code> 代替 <code>npm</code>，严禁修改 <code>cn-ecommerce-mcp\</code>。
+      </div>
+    </section>
+  </main>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -1535,10 +1673,13 @@
 
   let state = {
     theme: 'dark',
+    activeTab: 'sec-pcb',
     filter: 'all',
     checked: {},
     openTasks: {}
   };
+
+  let nextTodoTarget = null;
 
   function loadState() {
     try {
@@ -1548,6 +1689,7 @@
         if (parsed && typeof parsed === 'object') {
           state = {
             theme: parsed.theme === 'light' ? 'light' : 'dark',
+            activeTab: parsed.activeTab || 'sec-pcb',
             filter: parsed.filter || 'all',
             checked: parsed.checked || {},
             openTasks: parsed.openTasks || {}
@@ -1556,7 +1698,10 @@
       }
     } catch (_) {}
 
-    // Initialize default done tasks if user hasn't explicitly toggled them yet
+    if (!document.getElementById(state.activeTab)) {
+      state.activeTab = 'sec-pcb';
+    }
+
     document.querySelectorAll('.task-item').forEach(item => {
       const id = item.dataset.id;
       if (!(id in state.checked)) {
@@ -1585,10 +1730,27 @@
     btn.textContent = state.theme === 'dark' ? '切换浅色' : '切换深色';
   }
 
+  function switchTab(tabId) {
+    if (!document.getElementById(tabId)) return;
+    state.activeTab = tabId;
+    saveState();
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tabId);
+    });
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+      panel.classList.toggle('active', panel.id === tabId);
+    });
+
+    const isPhase = tabId.startsWith('phase-');
+    document.getElementById('taskToolbar').classList.toggle('hidden', !isPhase);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
   function renderTasks() {
     const items = Array.from(document.querySelectorAll('.task-item'));
     let doneCount = 0;
-    let firstTodoTitle = null;
+    nextTodoTarget = null;
 
     items.forEach(item => {
       const id = item.dataset.id;
@@ -1604,8 +1766,13 @@
 
       if (isDone) {
         doneCount++;
-      } else if (!firstTodoTitle) {
-        firstTodoTitle = item.querySelector('.task-title').textContent;
+      } else if (!nextTodoTarget) {
+        const sec = item.closest('.phase-section');
+        nextTodoTarget = {
+          tabId: sec ? sec.id : 'phase-1',
+          taskId: id,
+          title: item.querySelector('.task-title').textContent
+        };
       }
 
       let visible = true;
@@ -1619,20 +1786,26 @@
     const pct = total ? Math.round((doneCount / total) * 100) : 0;
     document.getElementById('progressText').textContent = `${doneCount} / ${total} (${pct}%)`;
     document.getElementById('progressFill').style.width = `${pct}%`;
-    document.getElementById('nextUpText').textContent = firstTodoTitle
-      ? firstTodoTitle
+    document.getElementById('nextUpText').textContent = nextTodoTarget
+      ? nextTodoTarget.title
       : '全部路线动作均已打勾完成！';
 
-    // Update per-phase counters
     document.querySelectorAll('.phase-section').forEach(sec => {
       const pid = sec.id;
-      const pItems = sec.querySelectorAll('.task-item');
-      const pDone = Array.from(pItems).filter(i => state.checked[i.dataset.id]).length;
-      const counter = sec.querySelector(`[data-phase-count="${pid}"]`);
-      if (counter) counter.textContent = `${pDone} / ${pItems.length} 完成`;
+      const pItems = Array.from(sec.querySelectorAll('.task-item'));
+      const pDone = pItems.filter(i => state.checked[i.dataset.id]).length;
+      const visibleCount = pItems.filter(i => !i.classList.contains('hidden-by-filter')).length;
+
+      const badge = document.querySelector(`[data-phase-count="${pid}"]`);
+      if (badge) badge.textContent = `${pDone}/${pItems.length}`;
+
+      const lbl = sec.querySelector(`[data-phase-label="${pid}"]`);
+      if (lbl) lbl.textContent = `已完成 ${pDone} / ${pItems.length} 项`;
+
+      const empty = sec.querySelector('.empty-filter');
+      if (empty) empty.classList.toggle('show', visibleCount === 0);
     });
 
-    // Update filter pills active state
     document.querySelectorAll('.filter-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.filter === state.filter);
     });
@@ -1701,6 +1874,22 @@
   }
 
   function bindEvents() {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('nextUpBtn').addEventListener('click', () => {
+      if (!nextTodoTarget) {
+        switchTab('phase-1');
+        return;
+      }
+      state.filter = 'all';
+      state.openTasks[nextTodoTarget.taskId] = true;
+      saveState();
+      switchTab(nextTodoTarget.tabId);
+      renderTasks();
+    });
+
     document.getElementById('themeBtn').addEventListener('click', () => {
       state.theme = state.theme === 'dark' ? 'light' : 'dark';
       applyTheme();
@@ -1715,17 +1904,20 @@
       });
     });
 
-    document.getElementById('expandAllBtn').addEventListener('click', () => {
-      document.querySelectorAll('.phase-body').forEach(b => b.classList.remove('collapsed'));
-      document.querySelectorAll('.task-item').forEach(item => {
+    document.getElementById('expandPageBtn').addEventListener('click', () => {
+      const activePanel = document.querySelector('.tab-panel.active');
+      if (!activePanel) return;
+      activePanel.querySelectorAll('.task-item').forEach(item => {
         state.openTasks[item.dataset.id] = true;
       });
       saveState();
       renderTasks();
     });
 
-    document.getElementById('collapseAllBtn').addEventListener('click', () => {
-      document.querySelectorAll('.task-item').forEach(item => {
+    document.getElementById('collapsePageBtn').addEventListener('click', () => {
+      const activePanel = document.querySelector('.tab-panel.active');
+      if (!activePanel) return;
+      activePanel.querySelectorAll('.task-item').forEach(item => {
         state.openTasks[item.dataset.id] = false;
       });
       saveState();
@@ -1757,13 +1949,6 @@
       saveState();
       renderTasks();
       showToast('进度已重置为初始基线');
-    });
-
-    document.querySelectorAll('[data-phase-toggle]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const target = document.getElementById(btn.dataset.phaseToggle);
-        if (target) target.classList.toggle('collapsed');
-      });
     });
 
     document.querySelectorAll('.task-item').forEach(item => {
@@ -1800,6 +1985,7 @@
   initPcbMap();
   bindEvents();
   renderTasks();
+  switchTab(state.activeTab);
 })();
 </script>
 </body>
