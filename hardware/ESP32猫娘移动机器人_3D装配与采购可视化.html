@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ESP32-S3 猫娘移动机器人 · 3D 装配透视 &amp; 可充电增购清单</title>
+<title>ESP32-S3 猫娘移动机器人 · 交互式 3D 组装工作台 &amp; 可充电采购清单</title>
 <style>
   :root {
     --bg: #0f131a;
@@ -53,13 +53,13 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--sans);
-    line-height: 1.58;
+    line-height: 1.56;
     -webkit-font-smoothing: antialiased;
   }
 
   .app-shell {
     display: grid;
-    grid-template-columns: 274px minmax(0, 1fr);
+    grid-template-columns: 266px minmax(0, 1fr);
     min-height: 100vh;
   }
 
@@ -187,39 +187,33 @@
 
   /* Main */
   .main {
-    padding: 22px 28px 60px;
-    max-width: 1460px;
+    padding: 20px 26px 60px;
+    max-width: 1520px;
     width: 100%;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 26px;
   }
 
   .hero {
     background: linear-gradient(135deg, rgba(255, 126, 182, 0.13), rgba(122, 162, 247, 0.13), rgba(61, 214, 140, 0.08));
     border: 1px solid var(--border);
-    border-radius: 18px;
-    padding: 20px 24px;
+    border-radius: 16px;
+    padding: 16px 22px;
     box-shadow: var(--shadow);
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
   }
 
   .hero h2 {
     margin: 0 0 6px;
-    font-size: 1.42rem;
+    font-size: 1.36rem;
     letter-spacing: -0.01em;
   }
 
   .hero p {
     margin: 0;
     color: var(--text-dim);
-    font-size: 0.9rem;
-    max-width: 780px;
+    font-size: 0.87rem;
   }
 
   .pill-row {
@@ -235,7 +229,7 @@
     gap: 5px;
     padding: 4px 10px;
     border-radius: 99px;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     font-weight: 600;
     border: 1px solid var(--border);
     background: var(--bg-elev);
@@ -249,10 +243,10 @@
 
   /* Section & Card */
   .section {
-    scroll-margin-top: 18px;
+    scroll-margin-top: 16px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 13px;
   }
 
   .section-head {
@@ -265,7 +259,7 @@
 
   .section-head h3 {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.18rem;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -273,7 +267,7 @@
 
   .section-desc {
     margin: 3px 0 0;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     color: var(--text-dim);
   }
 
@@ -281,11 +275,11 @@
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 16px;
+    padding: 15px;
     box-shadow: var(--shadow);
   }
 
-  /* Buttons & Inputs */
+  /* Buttons */
   .btn {
     appearance: none;
     border: 1px solid var(--border);
@@ -311,15 +305,21 @@
   }
 
   .btn.active, .btn.primary {
-    background: linear-gradient(135deg, rgba(255, 126, 182, 0.22), rgba(122, 162, 247, 0.24));
+    background: linear-gradient(135deg, rgba(255, 126, 182, 0.24), rgba(122, 162, 247, 0.26));
     border-color: var(--accent);
     color: var(--text);
   }
 
   .btn.ok {
     background: rgba(61, 214, 140, 0.15);
-    border-color: rgba(61, 214, 140, 0.5);
+    border-color: rgba(61, 214, 140, 0.55);
     color: var(--ok);
+  }
+
+  .btn.ok.active {
+    background: rgba(61, 214, 140, 0.28);
+    border-color: var(--ok);
+    color: #fff;
   }
 
   .btn.sm {
@@ -328,36 +328,136 @@
     border-radius: 7px;
   }
 
+  .btn.mode-btn {
+    padding: 9px 14px;
+    font-size: 0.84rem;
+    border-radius: 10px;
+  }
+
   .btn-group {
     display: flex;
     flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  /* Studio Toolbar & Stepper Strip */
+  .mode-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 14px;
+    box-shadow: var(--shadow);
+  }
+
+  .stepper-bar {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .stepper-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .step-pills {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
     gap: 6px;
   }
 
-  /* 3D Workbench Grid */
-  .workbench-grid {
+  .step-pill {
+    appearance: none;
+    text-align: left;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text-dim);
+    border-radius: 9px;
+    padding: 6px 8px;
+    cursor: pointer;
+    font-family: var(--sans);
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .step-pill:hover {
+    border-color: var(--accent-2);
+    color: var(--text);
+  }
+
+  .step-pill.done {
+    border-color: rgba(61, 214, 140, 0.42);
+    background: rgba(61, 214, 140, 0.08);
+    color: var(--text);
+  }
+
+  .step-pill.active {
+    border-color: var(--accent);
+    background: linear-gradient(135deg, rgba(255, 126, 182, 0.22), rgba(122, 162, 247, 0.2));
+    color: var(--text);
+    box-shadow: 0 0 0 1px rgba(255, 126, 182, 0.35);
+  }
+
+  .step-pill .sp-num {
+    font-family: var(--mono);
+    font-size: 0.71rem;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .step-pill.done .sp-num { color: var(--ok); }
+  .step-pill.active .sp-num { color: var(--accent); }
+
+  .step-pill .sp-name {
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Unified Side-by-Side 3D Studio */
+  .studio-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.38fr) minmax(320px, 0.92fr);
-    gap: 16px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1.32fr) 440px;
+    gap: 15px;
+    align-items: stretch;
   }
 
   .viewport-wrap {
     position: relative;
-    background: radial-gradient(circle at 50% 35%, rgba(122, 162, 247, 0.12), rgba(15, 19, 26, 0.92));
+    background: radial-gradient(circle at 50% 35%, rgba(122, 162, 247, 0.14), rgba(13, 17, 24, 0.96));
     border: 1px solid var(--border);
     border-radius: var(--radius);
     overflow: hidden;
+    min-height: 590px;
+    display: flex;
+    flex-direction: column;
   }
 
   [data-theme="light"] .viewport-wrap {
-    background: radial-gradient(circle at 50% 35%, rgba(122, 162, 247, 0.14), #e7ecf5);
+    background: radial-gradient(circle at 50% 35%, rgba(122, 162, 247, 0.16), #e7ecf5);
   }
 
   #robot3dCanvas {
     display: block;
     width: 100%;
-    height: 540px;
+    height: 590px;
     cursor: grab;
     touch-action: none;
   }
@@ -366,9 +466,9 @@
 
   .hud-top {
     position: absolute;
-    top: 12px;
-    left: 12px;
-    right: 12px;
+    top: 10px;
+    left: 10px;
+    right: 10px;
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -379,7 +479,7 @@
   .hud-top > * { pointer-events: auto; }
 
   .hud-badge {
-    background: rgba(15, 19, 26, 0.78);
+    background: rgba(15, 19, 26, 0.82);
     backdrop-filter: blur(8px);
     border: 1px solid var(--border);
     border-radius: 10px;
@@ -388,19 +488,19 @@
     color: #e6ecf5;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
   }
 
   [data-theme="light"] .hud-badge {
-    background: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.9);
     color: #1c2433;
   }
 
   .hud-bottom {
     position: absolute;
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -411,23 +511,130 @@
 
   .hud-bottom > * { pointer-events: auto; }
 
-  .ctrl-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 13px;
+  .hover-tip {
+    position: absolute;
+    pointer-events: none;
+    z-index: 15;
+    background: rgba(15, 19, 26, 0.92);
+    border: 1px solid var(--accent);
+    color: #fff;
+    padding: 5px 9px;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    display: none;
   }
 
+  /* Right Tabbed Inspector */
+  .inspector-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    max-height: 590px;
+    overflow-y: auto;
+  }
+
+  .tab-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: var(--bg-soft);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    padding: 7px 8px;
+    border-radius: 7px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: var(--sans);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn.active {
+    background: var(--bg-card);
+    color: var(--accent);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  .tab-pane { display: none; flex-direction: column; gap: 10px; }
+  .tab-pane.active { display: flex; }
+
+  .part-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .part-header h4 {
+    margin: 0;
+    font-size: 0.98rem;
+    line-height: 1.35;
+  }
+
+  .svg-stage {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 8px;
+    overflow: hidden;
+  }
+
+  .svg-stage svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .spec-box {
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 0.79rem;
+  }
+
+  .spec-box h5 {
+    margin: 0 0 4px;
+    font-size: 0.79rem;
+    color: var(--accent-2);
+  }
+
+  .spec-box.warn h5 { color: var(--warn); }
+  .spec-box.ok h5 { color: var(--ok); }
+
+  .spec-box ul {
+    margin: 0;
+    padding-left: 16px;
+    color: var(--text-dim);
+  }
+
+  .spec-box li { margin: 2px 0; }
+
+  /* Controls inside Tab B */
   .ctrl-box {
     background: var(--bg-soft);
     border: 1px solid var(--border);
-    border-radius: 11px;
-    padding: 11px 12px;
+    border-radius: 10px;
+    padding: 10px 11px;
   }
 
   .ctrl-title {
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    margin-bottom: 8px;
+    margin-bottom: 7px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -436,7 +643,7 @@
   .slider-row {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
     margin-bottom: 8px;
   }
 
@@ -445,7 +652,7 @@
   .slider-label {
     display: flex;
     justify-content: space-between;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     color: var(--text-dim);
   }
 
@@ -461,102 +668,50 @@
     cursor: pointer;
   }
 
-  .layer-legend {
+  /* 13-Part Visual Directory Grid */
+  .parts-catalog {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 7px;
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+    gap: 9px;
   }
 
-  .legend-chip {
-    background: var(--bg-elev);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 7px 9px;
-    font-size: 0.74rem;
-  }
-
-  .legend-chip strong { display: block; font-size: 0.78rem; }
-
-  /* Step-by-Step Assembly Inspector */
-  .install-grid {
-    display: grid;
-    grid-template-columns: 350px minmax(0, 1fr);
-    gap: 16px;
-    align-items: start;
-  }
-
-  .step-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 640px;
-    overflow-y: auto;
-    padding-right: 4px;
-  }
-
-  .step-item {
-    width: 100%;
+  .part-card {
+    appearance: none;
     text-align: left;
-    background: var(--bg-soft);
+    background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 9px 11px;
+    border-radius: 11px;
+    padding: 10px 11px;
     color: var(--text);
     cursor: pointer;
-    display: flex;
-    align-items: flex-start;
-    gap: 9px;
-    transition: all 0.16s ease;
     font-family: var(--sans);
-  }
-
-  .step-item:hover {
-    border-color: var(--accent-2);
-  }
-
-  .step-item.active {
-    background: linear-gradient(135deg, rgba(255, 126, 182, 0.17), rgba(122, 162, 247, 0.14));
-    border-color: var(--accent);
-  }
-
-  .step-item.installed .step-num {
-    background: rgba(61, 214, 140, 0.2);
-    color: var(--ok);
-    border-color: rgba(61, 214, 140, 0.5);
-  }
-
-  .step-num {
-    flex: 0 0 26px;
-    height: 26px;
-    border-radius: 8px;
-    background: var(--bg-elev);
-    border: 1px solid var(--border);
     display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--mono);
-    font-size: 0.76rem;
-    font-weight: 700;
-  }
-
-  .step-meta {
-    min-width: 0;
-    flex: 1;
-  }
-
-  .step-name {
-    font-size: 0.83rem;
-    font-weight: 700;
-    line-height: 1.3;
-  }
-
-  .step-sub {
-    margin-top: 3px;
-    display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 5px;
-    font-size: 0.7rem;
-    color: var(--text-dim);
+    transition: all 0.15s ease;
+  }
+
+  .part-card:hover {
+    border-color: var(--accent-2);
+    transform: translateY(-2px);
+  }
+
+  .part-card.active {
+    border-color: var(--accent);
+    background: linear-gradient(135deg, rgba(255, 126, 182, 0.16), rgba(122, 162, 247, 0.12));
+  }
+
+  .part-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .part-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.32;
   }
 
   .tag {
@@ -569,93 +724,22 @@
 
   .tag.buy { background: rgba(255, 126, 182, 0.16); color: var(--accent); }
   .tag.have { background: rgba(61, 214, 140, 0.16); color: var(--ok); }
-  .tag.layer { background: rgba(122, 162, 247, 0.16); color: var(--accent-2); }
-
-  .inspector-detail {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-
-  .detail-top {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .detail-top h4 {
-    margin: 0;
-    font-size: 1.08rem;
-  }
-
-  .svg-stage {
-    background: var(--code-bg);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px;
-    overflow: hidden;
-  }
-
-  .svg-stage svg {
-    width: 100%;
-    height: auto;
-    display: block;
-  }
-
-  .spec-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .spec-box {
-    background: var(--bg-soft);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 12px;
-    font-size: 0.82rem;
-  }
-
-  .spec-box h5 {
-    margin: 0 0 5px;
-    font-size: 0.8rem;
-    color: var(--accent-2);
-  }
-
-  .spec-box.warn h5 { color: var(--warn); }
-  .spec-box.ok h5 { color: var(--ok); }
-
-  .spec-box ul {
-    margin: 0;
-    padding-left: 16px;
-    color: var(--text-dim);
-  }
-
-  .spec-box li { margin: 2px 0; }
+  .tag.layer-l1 { background: rgba(61, 214, 140, 0.16); color: var(--ok); }
+  .tag.layer-l2 { background: rgba(122, 162, 247, 0.16); color: var(--accent-2); }
+  .tag.layer-l3 { background: rgba(255, 126, 182, 0.16); color: var(--accent); }
 
   /* Rechargeable Power Callout */
   .callout {
     border-radius: 12px;
-    padding: 13px 15px;
+    padding: 12px 15px;
     border: 1px solid;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
   }
 
   .callout.green {
     background: rgba(61, 214, 140, 0.1);
     border-color: rgba(61, 214, 140, 0.42);
   }
-
-  .callout.warn {
-    background: rgba(246, 185, 59, 0.1);
-    border-color: rgba(246, 185, 59, 0.42);
-  }
-
-  .callout strong { color: var(--text); }
 
   /* BOM Table */
   .bom-toolbar {
@@ -824,12 +908,12 @@
     font-size: 0.78em;
   }
 
-  @media (max-width: 1120px) {
+  @media (max-width: 1180px) {
     .app-shell { grid-template-columns: 1fr; }
     .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
-    .workbench-grid, .install-grid, .remote-grid { grid-template-columns: 1fr; }
+    .studio-grid, .remote-grid { grid-template-columns: 1fr; }
+    .inspector-panel { max-height: none; }
     .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .spec-grid { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -839,7 +923,7 @@
   <aside class="sidebar">
     <div class="brand">
       <h1>🐾 猫娘移动机器人 3D 蓝图</h1>
-      <div class="brand-sub">形态 1+2（二自由度云台 + 履带底盘）<br>方案 A（离线人脸识别追人）· 2S 可充锂电</div>
+      <div class="brand-sub">可直接点选 3D 零件 · 第 1~13 步组装<br>方案 A 离线追脸 · 2S 可充电锂电</div>
     </div>
 
     <div class="side-stat">
@@ -853,16 +937,15 @@
         <span class="stat-val" id="sideBudget">¥0</span>
       </div>
       <div class="stat-row">
-        <span>当前装机步骤</span>
-        <span class="stat-val" id="sideInstallStep">第 1 / 13 件</span>
+        <span>当前组装步骤</span>
+        <span class="stat-val" id="sideInstallStep">第 1 / 13 步</span>
       </div>
     </div>
 
     <nav class="nav-list" id="sideNav">
-      <a class="nav-link active" href="#section-3d"><span>🧊 3D 成品 &amp; 爆炸图</span><span class="nav-badge">交互</span></a>
-      <a class="nav-link" href="#section-install"><span>🔧 逐件安装透视台</span><span class="nav-badge">13件</span></a>
+      <a class="nav-link active" href="#section-studio"><span>🧊 3D 装机工作台 &amp; 13步</span><span class="nav-badge">可点选</span></a>
       <a class="nav-link" href="#section-power"><span>🔋 可充电架构 &amp; 接线</span><span class="nav-badge">2S锂电</span></a>
-      <a class="nav-link" href="#section-bom"><span>🛒 还需要买的清单</span><span class="nav-badge">可打卡</span></a>
+      <a class="nav-link" href="#section-bom"><span>🛒 还需要买的清单</span><span class="nav-badge">12项</span></a>
       <a class="nav-link" href="#section-remote"><span>🎮 蓝牙手柄 &amp; 遥控</span><span class="nav-badge">3合1</span></a>
     </nav>
 
@@ -875,169 +958,183 @@
   <!-- Main Content -->
   <main class="main">
     <section class="hero">
-      <div>
-        <h2>ESP32-S3 星瞳猫娘桌面移动机器人 · 3D 装配与增购可视化</h2>
-        <p>完全复用你已下单的 <strong>PCB v2.0（90×75mm）+ ESP32-S3-N16R8 + 1.54" 彩屏 + 麦克风功放</strong>，零改板直插扩展：底部加装 <strong>可充电 2S 18650 履带底盘</strong>，顶部加装 <strong>双数字舵机云台 + XIAO ESP32S3 Sense 离线人脸识别头壳</strong>。拖动下方 3D 模型、拉动爆炸图或点击任一硬件，即可看清每个零件怎么装上去。</p>
-        <div class="pill-row">
-          <span class="pill green">🔋 2S 7.4V 可充电 18650 + Type-C 直充（非一次性电池）</span>
-          <span class="pill pink">👁️ 离线人脸检测(15fps)+认主人(1.5s)</span>
-          <span class="pill blue">🎮 蓝牙手柄全兼容 + 手机网页 + AI语音MCP</span>
-          <span class="pill warn">🧱 三层模块化外壳（PCB v2.0 80×65mm 零改板）</span>
-        </div>
+      <h2>ESP32-S3 星瞳猫娘桌面移动机器人 · 3D 零件拆装 &amp; 可充电增购工作台</h2>
+      <p>完全复用你已下单的 <strong>PCB v2.0（90×75mm）+ ESP32-S3-N16R8 + 1.54" 彩屏 + 麦克风功放</strong>。下面 3D 画面里<strong>直接点击任意零件或编号圆点 ①~⑬</strong>，或按 <strong>第 1 步 → 第 13 步</strong> 依次点选，右侧立刻同步展示该零件怎么固定、怎么接线、以及 2D 剖面装配图！</p>
+      <div class="pill-row">
+        <span class="pill pink">👆 3D 零件直接可点选（点哪看哪）</span>
+        <span class="pill blue">🪜 第 1 步 → 第 13 步 乐高式逐步装机</span>
+        <span class="pill green">🔋 2S 7.4V 可充 18650 + Type-C 直充（非一次性电池）</span>
+        <span class="pill warn">👁️ 方案 A 离线人脸追人 + 蓝牙手柄全兼容</span>
       </div>
     </section>
 
-    <!-- Section 1: 3D Preview & Exploded View -->
-    <section class="section" id="section-3d">
+    <!-- Section 1: Unified 3D Interactive Assembly Studio -->
+    <section class="section" id="section-studio">
       <div class="section-head">
         <div>
-          <h3>🧊 一、3D 成品预览 · 一键爆炸图 · 实时动作演示</h3>
-          <p class="section-desc">鼠标左键拖拽 360° 旋转视角，滚轮缩放；拉动「爆炸拆解」和「X 光透视」可以直接看透外壳内部结构。在下面「逐件安装透视台」选任意硬件也会同步在这里高亮与滑入演示！</p>
+          <h3>🧊 一、3D 交互装机工作台（点选任意零件 · 第 1～13 步逐件组装）</h3>
+          <p class="section-desc">4 种模式随时切换：想看封闭成品点「完整成品」，想看清里面每个零件点「零件爆炸全览」，想照着一步步装机点「一步步组装」，想 360° 看单个零件点「单零件特写」。</p>
         </div>
         <div class="btn-group">
-          <button class="btn sm active" data-view="iso">45° 成品视角</button>
-          <button class="btn sm" data-view="front">正面脸部</button>
-          <button class="btn sm" data-view="side">右侧剖面</button>
-          <button class="btn sm" data-view="back">背面 Type-C 充电口</button>
-          <button class="btn sm" data-view="top">俯视布局</button>
+          <button class="btn sm" data-view="iso" type="button">45° 视角</button>
+          <button class="btn sm" data-view="front" type="button">正面</button>
+          <button class="btn sm" data-view="side" type="button">侧面</button>
+          <button class="btn sm" data-view="back" type="button">背面Type-C口</button>
+          <button class="btn sm" data-view="top" type="button">俯视</button>
         </div>
       </div>
 
-      <div class="workbench-grid">
+      <!-- 4 Modes Switcher -->
+      <div class="mode-bar">
+        <div class="btn-group">
+          <button class="btn mode-btn" data-studio-mode="finished" type="button">🤖 完整成品预览</button>
+          <button class="btn mode-btn active" data-studio-mode="exploded" type="button">🧩 零件爆炸全览（全零件可见可点）</button>
+          <button class="btn mode-btn" data-studio-mode="step" type="button">🪜 一步步组装（第1步→第13步）</button>
+          <button class="btn mode-btn" data-studio-mode="solo" type="button">🔎 单零件特写（360°独看该件）</button>
+        </div>
+        <div class="btn-group">
+          <button class="btn sm active" id="btnTogglePins" type="button">🏷️ 编号圆点 ①~⑬: 开</button>
+          <button class="btn sm ok" id="btnAutoAssemble" type="button">▶ 自动从第1步装到第13步</button>
+        </div>
+      </div>
+
+      <!-- LEGO-style 1..13 Stepper Bar -->
+      <div class="stepper-bar">
+        <div class="stepper-top">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <strong style="font-size:0.9rem;">🪜 装机步骤条：</strong>
+            <span id="stepperHeadline" style="font-size:0.84rem;color:var(--accent);font-weight:700;">第 1 步 / 共 13 步</span>
+          </div>
+          <div class="btn-group">
+            <button class="btn sm" id="btnPrevStep" type="button">⬅ 上一步</button>
+            <button class="btn sm primary" id="btnReplaySlide" type="button">↺ 重播本步滑入动画</button>
+            <button class="btn sm" id="btnNextStep" type="button">下一步 ➡</button>
+          </div>
+        </div>
+        <div class="step-pills" id="stepPills"></div>
+      </div>
+
+      <!-- Side-by-Side 3D Canvas + Live Inspector -->
+      <div class="studio-grid">
         <div class="viewport-wrap">
           <canvas id="robot3dCanvas"></canvas>
+          <div class="hover-tip" id="hoverTip"></div>
+
           <div class="hud-top">
-            <div class="hud-badge" id="hudHighlightBadge">
-              <span>当前焦点：</span><strong id="hudFocusName" style="color:var(--accent)">整机成品预览</strong>
+            <div class="hud-badge">
+              <span>当前选中：</span><strong id="hudFocusName" style="color:var(--accent)">1. 履带底盘 + 双 N20 电机</strong>
             </div>
-            <div class="hud-badge" id="hudBatteryBadge">
+            <div class="hud-badge">
               <span>🔋 2S 锂电 7.8V</span>
-              <span id="hudChargeTag" style="color:var(--ok)">可Type-C直充</span>
+              <span id="hudChargeTag" style="color:var(--ok)">可 Type-C 直充</span>
             </div>
           </div>
+
           <div class="hud-bottom">
-            <div class="hud-badge" id="hudHint">💡 拖拽旋转 · 滚轮缩放 · 悬停「模拟追脸」看头身联动</div>
+            <div class="hud-badge">👆 左键点击 3D 零件/编号直接查看装法 · 拖拽旋转 · 滚轮缩放</div>
             <div class="btn-group">
-              <button class="btn sm" id="btnAutoSpin" type="button">🔄 自动缓慢旋转</button>
+              <button class="btn sm" id="btnAutoSpin" type="button">🔄 自动旋转</button>
               <button class="btn sm" id="btnResetView" type="button">🎯 视角复位</button>
             </div>
           </div>
         </div>
 
-        <div class="ctrl-panel card">
-          <div class="ctrl-box">
-            <div class="ctrl-title"><span>💥 外壳拆解与透视控制</span><button class="btn sm" id="btnQuickExplode" type="button">一键半爆炸</button></div>
-            <div class="slider-row">
-              <div class="slider-label"><span>爆炸拆解程度（三层分离）</span><span class="val" id="valExplode">0%</span></div>
-              <input type="range" id="rngExplode" min="0" max="100" value="0">
-            </div>
-            <div class="slider-row">
-              <div class="slider-label"><span>外壳 X 光透视（看清内部安装）</span><span class="val" id="valXray">12%</span></div>
-              <input type="range" id="rngXray" min="0" max="100" value="12">
-            </div>
+        <!-- Right Tabbed Inspector (Always visible alongside 3D) -->
+        <div class="card inspector-panel">
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="install" type="button">🔧 当前零件装法</button>
+            <button class="tab-btn" data-tab="controls" type="button">🎛️ 3D 视角与动作测试</button>
           </div>
 
-          <div class="ctrl-box">
-            <div class="ctrl-title">
-              <span>🤖 实时动作与追脸测试</span>
-              <button class="btn sm" id="btnFaceFollow" type="button">👁️ 模拟追脸: 关</button>
+          <!-- Tab A: Part Installation Guide -->
+          <div class="tab-pane active" id="tab-install">
+            <div class="part-header">
+              <div>
+                <h4 id="detailTitle">第 1 步：履带底盘 + 双 N20 金属减速电机</h4>
+                <div style="font-size:0.76rem;color:var(--text-dim);margin-top:3px;" id="detailSubtitle"></div>
+              </div>
+              <button class="btn sm primary" id="btnSoloToggle" type="button">🔎 单独看这件</button>
             </div>
-            <div class="slider-row">
-              <div class="slider-label"><span>Pan 水平摇头 (GPIO 17)</span><span class="val" id="valPan">0°</span></div>
-              <input type="range" id="rngPan" min="-70" max="70" value="0">
-            </div>
-            <div class="slider-row">
-              <div class="slider-label"><span>Tilt 俯仰点头 (GPIO 18)</span><span class="val" id="valTilt">4°</span></div>
-              <input type="range" id="rngTilt" min="-30" max="32" value="4">
-            </div>
-            <div class="btn-group" style="margin-top:8px;">
-              <button class="btn sm active" data-drive="stop" type="button">⏹ 履带停止</button>
-              <button class="btn sm" data-drive="fwd" type="button">⬆ 前进跟随</button>
-              <button class="btn sm" data-drive="left" type="button">↺ 原地左转</button>
-              <button class="btn sm" data-drive="right" type="button">↻ 原地右转</button>
-            </div>
-          </div>
 
-          <div class="ctrl-box">
-            <div class="ctrl-title"><span>⚡ 供电 &amp; 传感器可视化</span></div>
-            <div class="btn-group">
-              <button class="btn sm" id="btnCharging" type="button">🔌 模拟 Type-C 充电中</button>
-              <button class="btn sm active" id="btnFovCone" type="button">📷 视野与防跌落锥</button>
-              <button class="btn sm" id="btnEarGlow" type="button">🌈 猫耳灯效切换</button>
-            </div>
-          </div>
+            <div class="svg-stage" id="detailSvgBox"></div>
 
-          <div class="layer-legend">
-            <div class="legend-chip"><strong style="color:var(--accent)">第3层 · 头部</strong>58×58×30mm<br>屏+视觉板+猫耳</div>
-            <div class="legend-chip"><strong style="color:var(--accent-2)">第2层 · 机身</strong>102×88×40mm<br>PCB v2.0 + 音频</div>
-            <div class="legend-chip"><strong style="color:var(--ok)">第1层 · 底盘</strong>124×112×40mm<br>2S锂电+履带电机</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Section 2: Step-by-Step Hardware Installation Inspector -->
-    <section class="section" id="section-install">
-      <div class="section-head">
-        <div>
-          <h3>🔧 二、逐件硬件安装透视台（共 13 个硬件 · 看清每一颗怎么装上去）</h3>
-          <p class="section-desc">点击左边任意硬件，上面的 3D 视口会自动转到最佳角度、让该零件从安装方向滑入到位，下方同时展示 2D 工程装配剖面图、螺丝孔位、接线与避坑要点。</p>
-        </div>
-        <div class="btn-group">
-          <button class="btn sm" id="modeStepBtn" type="button">🪜 逐步装机模式（1→N 显形）</button>
-          <button class="btn sm active" id="modeXrayBtn" type="button">🔍 整机透视高亮模式</button>
-          <button class="btn sm ok" id="btnAutoAssemble" type="button">▶ 自动逐步装机动画</button>
-        </div>
-      </div>
-
-      <div class="install-grid">
-        <div class="card" style="padding:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;">
-            <strong style="font-size:0.86rem;">装配顺序清单（由底盘到头顶）</strong>
-            <span style="font-size:0.74rem;color:var(--text-dim);" id="installStepLabel">1 / 13</span>
-          </div>
-          <div class="step-list" id="stepList"></div>
-        </div>
-
-        <div class="card inspector-detail">
-          <div class="detail-top">
-            <div>
-              <h4 id="detailTitle">加载中...</h4>
-              <div style="font-size:0.79rem;color:var(--text-dim);margin-top:3px;" id="detailSubtitle"></div>
-            </div>
-            <div class="btn-group">
-              <button class="btn sm" id="btnPrevStep" type="button">⬅ 上一步</button>
-              <button class="btn sm primary" id="btnReplaySlide" type="button">↺ 重播滑入动画</button>
-              <button class="btn sm" id="btnNextStep" type="button">下一步 ➡</button>
-            </div>
-          </div>
-
-          <div class="svg-stage" id="detailSvgBox"></div>
-
-          <div class="spec-grid">
             <div class="spec-box ok">
-              <h5>🔩 机械固定与装机位置</h5>
+              <h5>🔩 怎么固定安装（螺丝 / 卡槽 / 位置）</h5>
               <ul id="detailMountList"></ul>
             </div>
             <div class="spec-box">
-              <h5>🔌 电气接线与线材规格</h5>
+              <h5>🔌 怎么接线（引脚本号 / 线材规格）</h5>
               <ul id="detailWireList"></ul>
             </div>
+            <div class="spec-box warn">
+              <h5>⚠️ 防翻车要点</h5>
+              <ul id="detailPitfallList"></ul>
+            </div>
           </div>
-          <div class="spec-box warn">
-            <h5>⚠️ 防翻车避坑要点</h5>
-            <ul id="detailPitfallList"></ul>
+
+          <!-- Tab B: 3D View & Motion Controls -->
+          <div class="tab-pane" id="tab-controls">
+            <div class="ctrl-box">
+              <div class="ctrl-title"><span>💥 爆炸拆解与外壳透明度</span><button class="btn sm" id="btnQuickExplode" type="button">归零/展开</button></div>
+              <div class="slider-row">
+                <div class="slider-label"><span>爆炸拆解程度（三层分离）</span><span class="val" id="valExplode">58%</span></div>
+                <input type="range" id="rngExplode" min="0" max="100" value="58">
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><span>外壳透明度（100%=完全透视外壳）</span><span class="val" id="valXray">65%</span></div>
+                <input type="range" id="rngXray" min="0" max="100" value="65">
+              </div>
+            </div>
+
+            <div class="ctrl-box">
+              <div class="ctrl-title">
+                <span>🤖 实时动作与离线追脸模拟</span>
+                <button class="btn sm" id="btnFaceFollow" type="button">👁️ 模拟追脸: 关</button>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><span>Pan 水平摇头 (GPIO 17)</span><span class="val" id="valPan">0°</span></div>
+                <input type="range" id="rngPan" min="-70" max="70" value="0">
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><span>Tilt 俯仰点头 (GPIO 18)</span><span class="val" id="valTilt">4°</span></div>
+                <input type="range" id="rngTilt" min="-30" max="32" value="4">
+              </div>
+              <div class="btn-group" style="margin-top:6px;">
+                <button class="btn sm active" data-drive="stop" type="button">⏹ 停止</button>
+                <button class="btn sm" data-drive="fwd" type="button">⬆ 前进</button>
+                <button class="btn sm" data-drive="left" type="button">↺ 左转</button>
+                <button class="btn sm" data-drive="right" type="button">↻ 右转</button>
+              </div>
+            </div>
+
+            <div class="ctrl-box">
+              <div class="ctrl-title"><span>⚡ 充电 &amp; 传感器灯效</span></div>
+              <div class="btn-group">
+                <button class="btn sm" id="btnCharging" type="button">🔌 模拟 Type-C 充电中</button>
+                <button class="btn sm active" id="btnFovCone" type="button">📷 视野与防跌落锥</button>
+                <button class="btn sm" id="btnEarGlow" type="button">🌈 切换猫耳灯效</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
+
+      <!-- Visual 13-Part Clickable Directory -->
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <strong style="font-size:0.9rem;">📦 全部 13 个零件一览（点哪个零件，上面 3D 就立刻高亮并显示它的装法）</strong>
+          <span style="font-size:0.76rem;color:var(--text-dim);">绿色=第1层底盘 · 蓝色=第2层机身 · 粉色=第3层头部</span>
+        </div>
+        <div class="parts-catalog" id="partsCatalog"></div>
+      </div>
     </section>
 
-    <!-- Section 3: Rechargeable Power & Wiring Topology -->
+    <!-- Section 2: Rechargeable Power & Wiring Topology -->
     <section class="section" id="section-power">
       <div class="section-head">
         <div>
-          <h3>🔋 三、可充电 2S 锂电架构 &amp; 整机接线总图</h3>
-          <p class="section-desc">电池明确采用可循环充电的 2S 18650 锂电池组，屁股后面留 Type-C 充电口，拿手机充电器就能直充；动力电和逻辑电物理分离，彻底杜绝电机/舵机启动拉重启。</p>
+          <h3>🔋 二、可充电 2S 锂电架构 &amp; 整机接线总图</h3>
+          <p class="section-desc">电池采用可循环充电的 2S 18650 锂电池组，车尾留 Type-C 充电口，拿手机充电器就能直充；动力电和逻辑电物理分离，彻底杜绝电机/舵机启动拉重启。</p>
         </div>
         <div class="btn-group" id="wireFilterGroup">
           <button class="btn sm active" data-wire="all" type="button">全部连线</button>
@@ -1057,12 +1154,12 @@
       <div class="card svg-stage" id="wiringTopologyBox"></div>
     </section>
 
-    <!-- Section 4: Incremental Shopping List -->
+    <!-- Section 3: Incremental Shopping List -->
     <section class="section" id="section-bom">
       <div class="section-head">
         <div>
-          <h3>🛒 四、还需要买的增量采购清单（可充电版 · 自动保存打卡）</h3>
-          <p class="section-desc">已经精准剔除你现有清单里的 ESP32-S3、ST7789 屏幕、双 INMP441、MAX98357A、3020 喇叭、EC11、WS2812B、PCB v2.0、M3 铜柱和焊接工具，只列新增部分！点击任意一行「3D看怎么装」可直达演示。</p>
+          <h3>🛒 三、还需要买的增量采购清单（可充电版 · 自动保存打卡）</h3>
+          <p class="section-desc">已剔除你现有清单里的 ESP32-S3、ST7789 屏幕、双 INMP441、MAX98357A、3020 喇叭、EC11、WS2812B、PCB v2.0、M3 铜柱和焊接工具，只列新增部分！点任意一行「🔍 3D看怎么装」直接跳回工作台拆看该件。</p>
         </div>
         <div class="btn-group">
           <button class="btn sm active" id="tierBudgetBtn" type="button">💰 省钱性价比档</button>
@@ -1126,11 +1223,11 @@
       </div>
     </section>
 
-    <!-- Section 5: 3-in-1 Remote Control & Bluetooth Gamepad -->
+    <!-- Section 4: 3-in-1 Remote Control & Bluetooth Gamepad -->
     <section class="section" id="section-remote">
       <div class="section-head">
         <div>
-          <h3>🎮 五、三合一遥控方案 &amp; 蓝牙手柄键位可视化</h3>
+          <h3>🎮 四、三合一遥控方案 &amp; 蓝牙手柄键位可视化</h3>
           <p class="section-desc">明确规避 ESP32-S3 硬件「仅支持低功耗 BLE、不支持经典蓝牙」的隐藏大坑，让你的 Xbox / PS4 / PS5 / Switch / 国产蓝牙手柄 100% 即连即用！</p>
         </div>
       </div>
@@ -1138,8 +1235,6 @@
       <div class="remote-grid">
         <div class="card svg-stage">
           <svg viewBox="0 0 680 390" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0" y="0" width="680" height="390" rx="12" fill="none"/>
-            <!-- Shoulder Labels -->
             <rect x="75" y="20" width="175" height="36" rx="8" fill="rgba(255,126,182,0.16)" stroke="#ff7eb6"/>
             <text x="162" y="42" text-anchor="middle" fill="#ff7eb6" font-size="13" font-weight="700">LB：开/关 离线人脸追人</text>
             <rect x="430" y="20" width="175" height="36" rx="8" fill="rgba(122,162,247,0.16)" stroke="#7aa2f7"/>
@@ -1147,36 +1242,28 @@
             <line x1="162" y1="56" x2="195" y2="92" stroke="#ff7eb6" stroke-dasharray="4 3"/>
             <line x1="517" y1="56" x2="485" y2="92" stroke="#7aa2f7" stroke-dasharray="4 3"/>
 
-            <!-- Gamepad Silhouette -->
             <path d="M165,105 C195,90 485,90 515,105 C565,125 605,220 578,285 C558,332 510,322 480,268 L442,235 L238,235 L200,268 C170,322 122,332 102,285 C75,220 115,125 165,105 Z" fill="#1e2636" stroke="#47556e" stroke-width="3"/>
-            <!-- Bumpers -->
             <path d="M168,100 Q215,82 255,96 L245,112 Q205,102 165,113 Z" fill="#2d374d" stroke="#ff7eb6"/>
             <path d="M512,100 Q465,82 425,96 L435,112 Q475,102 515,113 Z" fill="#2d374d" stroke="#7aa2f7"/>
 
-            <!-- Left Stick -->
             <circle cx="210" cy="162" r="32" fill="#131822" stroke="#3dd68c" stroke-width="2.5"/>
             <circle cx="210" cy="162" r="19" fill="#2a354b" stroke="#3dd68c" stroke-width="1.5"/>
             <text x="210" y="166" text-anchor="middle" fill="#3dd68c" font-size="12" font-weight="700">左摇杆</text>
 
-            <!-- D-pad -->
             <path d="M262,202 h18 v-18 h18 v18 h18 v18 h-18 v18 h-18 v-18 h-18 z" fill="#2b3448" stroke="#6c7991"/>
 
-            <!-- Right Stick -->
             <circle cx="408" cy="210" r="30" fill="#131822" stroke="#f6b93b" stroke-width="2.5"/>
             <circle cx="408" cy="210" r="18" fill="#2a354b" stroke="#f6b93b" stroke-width="1.5"/>
             <text x="408" y="214" text-anchor="middle" fill="#f6b93b" font-size="11.5" font-weight="700">右摇杆</text>
 
-            <!-- ABXY -->
             <circle cx="485" cy="133" r="13" fill="#2a354b" stroke="#f6b93b"/><text x="485" y="138" text-anchor="middle" fill="#f6b93b" font-size="12" font-weight="700">Y</text>
             <circle cx="515" cy="160" r="13" fill="#2a354b" stroke="#ff6b6b"/><text x="515" y="165" text-anchor="middle" fill="#ff6b6b" font-size="12" font-weight="700">B</text>
             <circle cx="485" cy="187" r="13" fill="#2a354b" stroke="#3dd68c"/><text x="485" y="192" text-anchor="middle" fill="#3dd68c" font-size="12" font-weight="700">A</text>
             <circle cx="455" cy="160" r="13" fill="#2a354b" stroke="#7aa2f7"/><text x="455" y="165" text-anchor="middle" fill="#7aa2f7" font-size="12" font-weight="700">X</text>
 
-            <!-- Center Start/Select -->
             <rect x="315" y="146" width="50" height="22" rx="11" fill="#283246" stroke="#ff7eb6"/>
             <text x="340" y="161" text-anchor="middle" fill="#e6ecf5" font-size="10">🎙 唤醒</text>
 
-            <!-- Bottom Callouts -->
             <rect x="16" y="318" width="205" height="58" rx="9" fill="rgba(61,214,140,0.12)" stroke="#3dd68c"/>
             <text x="26" y="340" fill="#3dd68c" font-size="12" font-weight="700">左摇杆：履带底盘行走</text>
             <text x="26" y="360" fill="#9aa7bd" font-size="11">前后推=直行/倒车 · 左右=原地差速转向</text>
@@ -1221,20 +1308,24 @@
     {
       id: "chassis",
       step: 1,
+      short: "履带电机",
       name: "履带底盘 + 双 N20 金属减速电机 (6V 150RPM)",
       layer: "第1层 · 动力底盘",
+      layerKey: "l1",
       buyTag: "本次新买",
-      cam: { yaw: -0.62, pitch: 0.42, zoom: 1.08, explode: 24 },
-      slideVec: [0, 55, 0],
+      cam: { yaw: -0.62, pitch: 0.42, zoom: 1.08, explode: 42 },
+      slideVec: [0, 52, 0],
+      soloCenter: [0, -50, 0],
+      pinAnchor: [-58, -46, 26],
       mount: [
-        "作为最底层承重底座（约 124×112mm），两侧安装双路金属/塑料履带，前端主动轮、后端张紧轮。",
+        "作为最底层承重底座（约 124×112mm），两侧安装双路履带，前端主动轮、后端张紧轮。",
         "左右各 1 颗 N20 6V 150RPM 金属减速电机卡入底盘电机抱座并用 M2.5/M3 螺丝锁紧。",
         "⚠️ 电机转速严格选 100~200RPM，太快在桌面上刹不住车。"
       ],
       wire: [
         "左电机红黑线 (22AWG) → 电机驱动板 M1+/M1- 端子。",
         "右电机红黑线 (22AWG) → 电机驱动板 M2+/M2- 端子。",
-        "若测试时前进变倒车，直接把对应电机两根线对调即可（也可软件反转）。"
+        "若测试时前进变倒车，直接把对应电机两根线对调即可。"
       ],
       pitfall: [
         "千万别买 500RPM+ 的高速 N20 电机，转弯暴冲且推力不足。",
@@ -1245,13 +1336,17 @@
     {
       id: "battery",
       step: 2,
+      short: "2S可充锂电",
       name: "2S 可充电 18650 锂电池组 + Type-C 充放保护板",
       layer: "第1层 · 动力底盘",
+      layerKey: "l1",
       buyTag: "本次新买",
-      cam: { yaw: 2.55, pitch: 0.45, zoom: 1.15, explode: 35 },
-      slideVec: [0, 0, -65],
+      cam: { yaw: 2.55, pitch: 0.46, zoom: 1.15, explode: 56 },
+      slideVec: [0, -68, -25],
+      soloCenter: [-4, -43, -24],
+      pinAnchor: [-26, -40, -34],
       mount: [
-        "【核心声明：100% 可充电电池，绝对不用一次性干电池】将两节 18650 动力电芯装入 2S 串联电池盒，平躺在底盘正中央最底部。",
+        "【100% 可充电电池，绝不用一次性干电池】将两节 18650 动力电芯装入 2S 串联电池盒，平躺在底盘正中央最底部。",
         "超低重心布局：电池是整机最重部件（约 95g），压在中心使急刹和点头完全不会翻车。",
         "2S Type-C 充放一体保护板卡在车尾预留槽内，Type-C 口齐平车尾外壳开口，用手机线即可直接充电。"
       ],
@@ -1268,21 +1363,25 @@
     {
       id: "buck",
       step: 3,
+      short: "5V降压开关",
       name: "5V 3A~5A 同步降压模块 + 车尾船型总开关",
       layer: "第1层 · 动力底盘",
+      layerKey: "l1",
       buyTag: "本次新买",
-      cam: { yaw: 2.25, pitch: 0.48, zoom: 1.16, explode: 42 },
-      slideVec: [0, -45, -35],
+      cam: { yaw: 2.25, pitch: 0.48, zoom: 1.18, explode: 60 },
+      slideVec: [0, -56, -28],
+      soloCenter: [20, -37, -42],
+      pinAnchor: [24, -34, -46],
       mount: [
         "船型开关卡入车尾右侧 15×10mm 矩形卡口（无需螺丝，自带倒刺卡扣），方便随手断电。",
         "5V 3A~5A 同步降压小板用双面导热胶或 M2 尼龙柱固定在电池盒后上方隔离平台。"
       ],
       wire: [
         "降压板 IN+ / IN- 接总开关后的 7.4V 电池母线（20AWG 线）。",
-        "降压板 OUT+ / OUT- (5.0V) 焊接 DC 5.5×2.1 公头插头，从底盘过线孔穿到第 2 层插进 PCB v2.0 的 DC-005 口。"
+        "降压板 OUT+ / OUT- (5.0V) 焊接 DC 5.5×2.1 公头插头，穿到第 2 层插进 PCB v2.0 的 DC-005 口。"
       ],
       pitfall: [
-        "如果买的是可调电压降压板，【焊接接上主板前必须先用万用表测输出调准到 5.05V】再插 PCB！最好买固定 5V 输出版免调。",
+        "可调降压板【接主板前必须先用万用表测输出调准到 5.05V】再插 PCB！最好买固定 5V 输出版免调。",
         "用电脑 Type-C 插第 2 层主控刷固件时，务必先关闭车尾总开关，防止双路 5V 倒灌。"
       ],
       svgType: "buck"
@@ -1290,39 +1389,46 @@
     {
       id: "driver",
       step: 4,
+      short: "I2C电机驱动",
       name: "PCA9685 + TB6612 I2C 电机驱动板",
       layer: "第1层 · 动力底盘",
+      layerKey: "l1",
       buyTag: "本次新买",
-      cam: { yaw: -0.45, pitch: 0.56, zoom: 1.18, explode: 45 },
-      slideVec: [0, -45, 25],
+      cam: { yaw: -0.45, pitch: 0.56, zoom: 1.18, explode: 60 },
+      slideVec: [0, -56, 20],
+      soloCenter: [0, -29, 18],
+      pinAnchor: [22, -26, 20],
       mount: [
         "固定在底盘层前中部 2 颗 M3 隔离柱上，上方与第 2 层地板保留 10mm 散热空间。",
-        "通过 I2C 总线控制两颗电机，彻底解决 ESP32-S3 引脚不够和上电瞬间 GPIO 电平抖动导致车轮乱转的问题。"
+        "通过 I2C 总线控制两颗电机，彻底解决 ESP32-S3 引脚不够和开机车轮乱转的问题。"
       ],
       wire: [
-        "动力 VM 端直接接开关后的 7.4V 锂电（软件 PWM 限幅 80% 适配 6V 电机，扭力超稳）。",
-        "逻辑 VCC 接 3.3V，GND 共地。",
-        "SDA → 主控 GPIO 8，SCL → 主控 GPIO 38（共 4 根细线穿入第 2 层）。"
+        "动力 VM 端直接接开关后的 7.4V 锂电（软件 PWM 限幅 80% 适配 6V 电机）。",
+        "逻辑 VCC 接 3.3V，GND 共地；SDA → GPIO 8，SCL → GPIO 38（共 4 根细线穿入第 2 层）。"
       ],
       pitfall: [
-        "所有地线（7.4V 电池负、5V 降压负、驱动板 GND、PCB v2.0 GND）必须可靠共地，否则 I2C 会通信丢包。"
+        "所有地线（7.4V 电池负、5V 降压负、驱动板 GND、PCB v2.0 GND）必须可靠共地，否则 I2C 会丢包。"
       ],
       svgType: "driver"
     },
     {
       id: "tof",
       step: 5,
+      short: "防跌落激光",
       name: "VL53L0X 防跌落 / 防撞激光传感器",
       layer: "第1层 · 动力底盘",
+      layerKey: "l1",
       buyTag: "本次新买",
-      cam: { yaw: 0.25, pitch: 0.28, zoom: 1.24, explode: 35 },
-      slideVec: [0, 0, 55],
+      cam: { yaw: 0.25, pitch: 0.28, zoom: 1.24, explode: 48 },
+      slideVec: [0, 0, 52],
+      soloCenter: [0, -45, 53],
+      pinAnchor: [0, -45, 58],
       mount: [
         "卡装在车头最前下沿的 45° 斜向下窗口内，激光发射窗口朝向车头前方地面 3~6cm 处。",
         "桌面上自动追人时，一旦测距突增（说明前方是桌边悬空），最高优先级立刻急刹并后退 3cm。"
       ],
       wire: [
-        "与电机驱动板共用同一条 I2C 总线（不同地址 0x29，互不冲突）！",
+        "与电机驱动板共用同一条 I2C 总线（地址 0x29，互不冲突）！",
         "VCC → 3.3V，GND → GND，SDA → GPIO 8，SCL → GPIO 38。"
       ],
       pitfall: [
@@ -1333,14 +1439,18 @@
     {
       id: "pcb",
       step: 6,
+      short: "PCB主控板",
       name: "PCB v2.0 主板 (90×75mm) + ESP32-S3-N16R8",
       layer: "第2层 · 主控机身",
+      layerKey: "l2",
       buyTag: "已有复用",
-      cam: { yaw: -0.55, pitch: 0.62, zoom: 1.12, explode: 52 },
-      slideVec: [0, -60, 0],
+      cam: { yaw: -0.55, pitch: 0.62, zoom: 1.12, explode: 62 },
+      slideVec: [0, -64, 0],
+      soloCenter: [0, -3, 0],
+      pinAnchor: [34, 6, -14],
       mount: [
-        "第 2 层舱体底板严格按你的 build_easyeda_v2.py 参数设计：四角做 4 根距边 5mm 的 M3 螺柱（中心距 80×65mm）。",
-        "将你焊好排母与阻容的 PCB v2.0 放上去拧紧 4 颗 M3 螺丝；ESP32-S3-N16R8 开发板插在双排母上。",
+        "第 2 层舱体底板按 build_easyeda_v2.py 参数设计：四角做 4 根距边 5mm 的 M3 螺柱（中心距 80×65mm）。",
+        "将焊好排母与阻容的 PCB v2.0 放上去拧紧 4 颗 M3 螺丝；ESP32-S3-N16R8 开发板插在双排母上。",
         "左侧外壳精确对齐 USB-C 口 (y≈37mm) 与 DC-005 电源口 (y≈57mm)；右侧留全塑料天线净空。"
       ],
       wire: [
@@ -1348,7 +1458,7 @@
         "DC-005 插入第 1 层来的 5V 降压电源线，插上 J_AMP_PWR（选 5V）与 5V SEL 跳线帽。"
       ],
       pitfall: [
-        "严格避开 GPIO 35/36/37（Octal PSRAM）和 GPIO 19/20（USB），上面分配的 GPIO 1/2/8/38 全为空闲安全引脚。",
+        "严格避开 GPIO 35/36/37（Octal PSRAM）和 GPIO 19/20（USB），GPIO 1/2/8/38 全为空闲安全引脚。",
         "外壳右侧天线区域严禁贴金属贴纸或用铝合金零件，确保 Wi-Fi 信号满格。"
       ],
       svgType: "pcb"
@@ -1356,11 +1466,15 @@
     {
       id: "audio_spk",
       step: 7,
+      short: "功放与喇叭",
       name: "3020 腔体喇叭 + MAX98357A 数字功放",
       layer: "第2层 · 主控机身",
+      layerKey: "l2",
       buyTag: "已有复用",
-      cam: { yaw: 0.42, pitch: 0.35, zoom: 1.16, explode: 45 },
+      cam: { yaw: 0.48, pitch: 0.36, zoom: 1.16, explode: 60 },
       slideVec: [0, 0, 50],
+      soloCenter: [-20, 0, 30],
+      pinAnchor: [-30, 4, 36],
       mount: [
         "MAX98357A 直接插在 PCB v2.0 左前方的 J_AMP 排母上。",
         "3020 带腔体喇叭嵌入第 2 层前舱底部声学格栅位，出音面紧贴外壳蜂窝音孔并加一圈 EVA 泡棉密封防漏音共振。"
@@ -1377,13 +1491,17 @@
     {
       id: "mic",
       step: 8,
+      short: "防震麦克风",
       name: "INMP441 麦克风（带防震隔音海绵）",
       layer: "第2层 · 主控机身",
+      layerKey: "l2",
       buyTag: "已有复用",
-      cam: { yaw: -0.35, pitch: 0.42, zoom: 1.2, explode: 45 },
-      slideVec: [0, -35, 35],
+      cam: { yaw: -0.35, pitch: 0.42, zoom: 1.2, explode: 60 },
+      slideVec: [0, -45, 35],
+      soloCenter: [-6, 13, 36],
+      pinAnchor: [-8, 17, 42],
       mount: [
-        "不要直接硬贴在舵机或外壳壁上！用软硅胶线把 INMP441 引到第 2 层前上斜面的独立收音孔槽。",
+        "不要硬贴在舵机或外壳壁上！用软硅胶线把 INMP441 引到第 2 层前上斜面的独立收音孔槽。",
         "麦克风背面和四周包裹一圈 3mm 慢回弹隔音海绵，只把收音小孔对准外壳前上 1.5mm 小孔。"
       ],
       wire: [
@@ -1391,21 +1509,25 @@
         "VDD 严禁接 5V，必须接 3V3；L/R 接 GND。"
       ],
       pitfall: [
-        "如果麦克风直接顶在塑料硬壳上，车轮和舵机转动的齿轮噪音会直接传进麦里，导致“你好小智”误唤醒或听不清！"
+        "如果麦克风直接顶在塑料硬壳上，车轮和舵机转动的齿轮噪音会直接传进麦里，导致误唤醒或听不清！"
       ],
       svgType: "mic"
     },
     {
       id: "panel_ui",
       step: 9,
+      short: "旋钮与按键",
       name: "EC11 旋转编码器 + SW1 / SW2 实体按键",
       layer: "第2层 · 主控机身",
+      layerKey: "l2",
       buyTag: "已有复用",
-      cam: { yaw: 0.15, pitch: 0.3, zoom: 1.22, explode: 42 },
-      slideVec: [0, 0, 55],
+      cam: { yaw: 0.15, pitch: 0.3, zoom: 1.22, explode: 56 },
+      slideVec: [0, 0, 52],
+      soloCenter: [16, 2, 42],
+      pinAnchor: [32, 4, 52],
       mount: [
-        "EC11 编码器通过 5Pin 软排线从 PCB 右前方 J_EC11 引出，用自带螺母锁紧在第 2 层前面板右侧圆孔上，套上铝合金旋钮帽。",
-        "SW1 / SW2 轻触按键配加长彩色键帽，从前面板预留方孔探出 3mm，手感清脆（按压切页/手动唤醒/急停）。"
+        "EC11 编码器通过 5Pin 软排线从 PCB 右前方 J_EC11 引出，用自带螺母锁紧在第 2 层前面板右侧圆孔上，套上旋钮帽。",
+        "SW1 / SW2 轻触按键配加长彩色键帽，从前面板预留方孔探出 3mm，按压切页/手动唤醒/急停。"
       ],
       wire: [
         "J_EC11 线序（适配 V635A 蓝圆板）：1=GND, 2=GPIO10(A), 3=GPIO11(B), 4=GPIO12(SW), 5=3V3（严禁接 5V）。",
@@ -1419,14 +1541,18 @@
     {
       id: "servos",
       step: 10,
+      short: "双舵机云台",
       name: "Pan (GPIO 17) / Tilt (GPIO 18) 双数字舵机 180° + 云台",
       layer: "第2~3层 · 脖子云台",
+      layerKey: "l3",
       buyTag: "本次新买",
-      cam: { yaw: -0.68, pitch: 0.34, zoom: 1.25, explode: 65 },
-      slideVec: [0, -60, 0],
+      cam: { yaw: -0.68, pitch: 0.34, zoom: 1.24, explode: 72 },
+      slideVec: [0, -64, 0],
+      soloCenter: [0, 36, 0],
+      pinAnchor: [24, 42, 0],
       mount: [
-        "【步骤 A - 水平 Pan 舵机】倒扣装入第 2 层顶盖中心舵机槽，2 颗自攻丝锁紧耳朵，一字舵盘朝上托住 U 型铝/3D打印云台底座。",
-        "【步骤 B - 俯仰 Tilt 舵机】侧装在云台垂直支臂上，圆形/十字舵盘用螺丝锁在头部底托右侧；左侧配一条从动定位销分担头部重量，防止单臂歪头。"
+        "【水平 Pan 舵机】倒扣装入第 2 层顶盖中心舵机槽，2 颗自攻丝锁紧耳朵，一字舵盘朝上托住 U 型云台底座。",
+        "【俯仰 Tilt 舵机】侧装在云台垂直支臂上，舵盘锁在头部底托右侧；左侧配从动定位销分担头部重量，防止单臂歪头。"
       ],
       wire: [
         "Pan 舵机 3P 插头 → 直接插 PCB v2.0 预留的 J_SERVO_PAN (GPIO 17 + 5V_SERVO + GND)。",
@@ -1441,15 +1567,18 @@
     {
       id: "lcd_wires",
       step: 11,
+      short: "彩屏与穿脖线",
       name: "1.54\" ST7789 彩屏 + 28AWG 超软硅胶穿脖线",
       layer: "第3层 · 猫耳头部",
-      buyTag: "已有复用+软线新买",
-      cam: { yaw: 0.2, pitch: 0.24, zoom: 1.28, explode: 72 },
-      slideVec: [0, 0, 58],
+      layerKey: "l3",
+      buyTag: "已有+软线新买",
+      cam: { yaw: 0.22, pitch: 0.24, zoom: 1.28, explode: 76 },
+      slideVec: [0, 0, 56],
+      soloCenter: [0, 60, 8],
+      pinAnchor: [-20, 62, 18],
       mount: [
-        "头部做成约 58×58×30mm 复古小电视（CRT）造型，总重量严格控制在 55g 以内。",
-        "1.54 寸 ST7789 屏幕卡入前脸内侧 4 个限位台阶，屏幕排针拆掉或改弯针平贴，尽量减薄头壳厚度。",
-        "屏幕 8 根线 + 视觉板 4 根线共 12 根 28AWG 超软硅胶线，捆成细束穿过云台中心孔，在脖子里绕一个 S 型弯后再插回第 2 层主板。"
+        "头部做成约 60×57×30mm 复古小电视（CRT）造型，总重量严格控制在 55g 以内。",
+        "1.54 寸 ST7789 屏幕卡入前脸内侧 4 个限位台阶；屏幕 8 根线 + 视觉板 4 根线共 12 根 28AWG 超软硅胶线，在脖子里绕一个 S 型弯后再插回第 2 层主板。"
       ],
       wire: [
         "SPI 8 线：SCK=21, MOSI=47, RST=45, DC=40, CS=41, BL=42, VCC=3V3, GND=GND。",
@@ -1464,17 +1593,21 @@
     {
       id: "vision",
       step: 12,
+      short: "人脸视觉板",
       name: "XIAO ESP32S3 Sense 离线人脸识别视觉板",
       layer: "第3层 · 猫耳头部",
+      layerKey: "l3",
       buyTag: "本次新买",
-      cam: { yaw: 0.08, pitch: 0.2, zoom: 1.32, explode: 80 },
-      slideVec: [0, 0, 50],
+      cam: { yaw: 0.08, pitch: 0.2, zoom: 1.32, explode: 82 },
+      slideVec: [0, 0, 52],
+      soloCenter: [0, 88, 12],
+      pinAnchor: [0, 90, 22],
       mount: [
         "尺寸仅 21×17.5mm，装在头部前壳正上方额头位（ST7789 屏幕正上方），OV2640 摄像头镜头对齐前额 Ø8mm 镜头窗。",
         "后盖对应视觉板背部开一排 2mm 微透气条散热，确保连续 15fps 人脸检测不降频。"
       ],
       wire: [
-        "仅需 4 根 28AWG 超软硅胶线穿脖回主控：5V → 5V_SERVO/5V，GND → GND，视觉板 TX → 主控 GPIO 2 (RX)，视觉板 RX → 主控 GPIO 1 (TX)。",
+        "仅需 4 根 28AWG 超软硅胶线穿脖回主控：5V → 5V，GND → GND，视觉板 TX → 主控 GPIO 2 (RX)，视觉板 RX → 主控 GPIO 1 (TX)。",
         "独立运行 esp-dl 人脸检测（15fps 吐坐标 dx/dy/w）+ 每 1.5 秒抽帧认出主人脸部特征。"
       ],
       pitfall: [
@@ -1486,15 +1619,18 @@
     {
       id: "ears_cap",
       step: 13,
+      short: "猫耳与外壳封盖",
       name: "WS2812B 透光猫耳 + 三层外壳总装封盖",
       layer: "第3层 · 猫耳头部",
-      buyTag: "已有复用+外壳新打",
+      layerKey: "l3",
+      buyTag: "已有+外壳新打",
       cam: { yaw: -0.58, pitch: 0.34, zoom: 1.05, explode: 0 },
-      slideVec: [0, -50, 0],
+      slideVec: [0, -55, 0],
+      soloCenter: [0, 74, 0],
+      pinAnchor: [22, 106, 0],
       mount: [
-        "头部顶部开两个卡扣槽，把透明/磨砂乳白打印的猫耳插进去，猫耳底座下藏入 WS2812B 彩灯珠（1 根数据线 GPIO 9 串联 330Ω 电阻+5V+GND）。",
-        "第 3 层前后头壳用 4 颗 M2 沉头螺丝合盖；第 2 层机身盖用 4 颗 M3 螺丝锁到底盘舱上。",
-        "至此整机完成！插上电源开关，开机即可听到星瞳语音问好并自动追着你的脸看。"
+        "头部顶部开两个卡扣槽，把透明/磨砂乳白打印的尖猫耳插进去，猫耳底座下藏入 WS2812B 彩灯珠。",
+        "第 3 层前后头壳用 4 颗 M2 沉头螺丝合盖；第 2 层机身盖用 4 颗 M3 螺丝锁到底盘舱上。至此整机合体完工！"
       ],
       wire: [
         "WS2812B：DIN 接 PCB v2.0 J_LED (GPIO 9 已串 330Ω)，5V 接 5V，GND 接 GND。",
@@ -1669,7 +1805,7 @@
   // =========================================================================
   // 2. App State
   // =========================================================================
-  const LS_KEY = "neko_mobile_robot_v1";
+  const LS_KEY = "neko_mobile_robot_v2";
   let savedState = {};
   try {
     savedState = JSON.parse(localStorage.getItem(LS_KEY) || "{}");
@@ -1685,32 +1821,34 @@
     bomCat: "all",
     wireFilter: "all",
 
-    // 3D & Install state
-    installMode: "xray", // "step" | "xray"
+    // Studio Mode: "finished" | "exploded" | "step" | "solo"
+    studioMode: "exploded",
     selectedIdx: 0,
+    hoveredId: null,
+    showPins: true,
     autoPlayTimer: null,
-    slideProgress: 1, // 0..1 animation progress for selected component
+    slideProgress: 1,
 
     // Camera
     yaw: -0.58,
     pitch: 0.36,
-    zoom: 1.05,
+    zoom: 1.04,
     targetYaw: -0.58,
     targetPitch: 0.36,
-    targetZoom: 1.05,
+    targetZoom: 1.04,
     camLerping: false,
     autoSpin: false,
 
-    // Controls
-    explode: 0,
-    targetExplode: 0,
-    xray: 0.12,
+    // Visual parameters
+    explode: 58,
+    targetExplode: 58,
+    xray: 0.65,
     panDeg: 0,
     tiltDeg: 4,
     faceFollow: false,
     cursorNdcX: 0,
     cursorNdcY: 0,
-    driveMode: "stop", // stop | fwd | left | right
+    driveMode: "stop",
     charging: false,
     showCones: true,
     earPaletteIdx: 0,
@@ -1728,26 +1866,29 @@
     } catch (e) {}
   }
 
-  // Apply theme
   document.documentElement.setAttribute("data-theme", state.theme);
-  const themeBtn = document.getElementById("themeToggleBtn");
-  themeBtn.addEventListener("click", function() {
+  document.getElementById("themeToggleBtn").addEventListener("click", function() {
     state.theme = state.theme === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", state.theme);
     persistState();
   });
 
   // =========================================================================
-  // 3. Pure-Canvas 3D Solid & Wireframe Renderer
+  // 3. Pure-Canvas 3D Renderer + Polygon Hit Testing + Floating Numbered Pins
   // =========================================================================
   const canvas = document.getElementById("robot3dCanvas");
   const ctx = canvas.getContext("2d");
+  const hoverTip = document.getElementById("hoverTip");
+
+  // Updated each frame for 3D click & hover picking
+  let hitPolys = []; // front-to-back { compId, pts2d: [{x,y}...] }
+  let hitPins = [];  // { compId, step, name, x, y, r }
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(320, Math.round(rect.width * dpr));
-    const h = Math.max(360, Math.round(rect.height * dpr));
+    const h = Math.max(420, Math.round(rect.height * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -1756,8 +1897,8 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
 
-  // Math helpers (Y is UP in world space; Z is FRONT; X is RIGHT)
   function vAdd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+  function vSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function rotX(p, a) {
     const c = Math.cos(a), s = Math.sin(a);
     return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
@@ -1766,7 +1907,6 @@
     const c = Math.cos(a), s = Math.sin(a);
     return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
   }
-  function vSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function vCross(a, b) {
     return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   }
@@ -1778,41 +1918,34 @@
 
   function hexToRgb(hex) {
     const h = hex.replace("#", "");
-    return [
-      parseInt(h.slice(0, 2), 16),
-      parseInt(h.slice(2, 4), 16),
-      parseInt(h.slice(4, 6), 16)
-    ];
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
   }
 
   function shadeColor(hex, factor, alpha) {
     const [r, g, b] = hexToRgb(hex);
-    const rr = Math.max(0, Math.min(255, Math.round(r * factor)));
-    const gg = Math.max(0, Math.min(255, Math.round(g * factor)));
-    const bb = Math.max(0, Math.min(255, Math.round(b * factor)));
-    return `rgba(${rr},${gg},${bb},${alpha})`;
+    return `rgba(${Math.max(0, Math.min(255, Math.round(r * factor)))},${Math.max(0, Math.min(255, Math.round(g * factor)))},${Math.max(0, Math.min(255, Math.round(b * factor)))},${alpha})`;
   }
 
-  function buildBoxFaces(cx, cy, cz, sx, sy, sz, color, alpha, compId, transformFn, strokeColor) {
+  function buildBoxFaces(cx, cy, cz, sx, sy, sz, color, alpha, compId, tf, strokeColor) {
     const hx = sx / 2, hy = sy / 2, hz = sz / 2;
     const raw = [
-      [cx - hx, cy - hy, cz - hz], // 0
-      [cx + hx, cy - hy, cz - hz], // 1
-      [cx + hx, cy + hy, cz - hz], // 2
-      [cx - hx, cy + hy, cz - hz], // 3
-      [cx - hx, cy - hy, cz + hz], // 4
-      [cx + hx, cy - hy, cz + hz], // 5
-      [cx + hx, cy + hy, cz + hz], // 6
-      [cx - hx, cy + hy, cz + hz]  // 7
+      [cx - hx, cy - hy, cz - hz],
+      [cx + hx, cy - hy, cz - hz],
+      [cx + hx, cy + hy, cz - hz],
+      [cx - hx, cy + hy, cz - hz],
+      [cx - hx, cy - hy, cz + hz],
+      [cx + hx, cy - hy, cz + hz],
+      [cx + hx, cy + hy, cz + hz],
+      [cx - hx, cy + hy, cz + hz]
     ];
-    const pts = transformFn ? raw.map(transformFn) : raw;
+    const pts = tf ? raw.map(tf) : raw;
     const quads = [
-      [4, 5, 6, 7], // +Z front
-      [1, 0, 3, 2], // -Z back
-      [5, 1, 2, 6], // +X right
-      [0, 4, 7, 3], // -X left
-      [3, 7, 6, 2], // +Y top
-      [0, 1, 5, 4]  // -Y bottom
+      [4, 5, 6, 7],
+      [1, 0, 3, 2],
+      [5, 1, 2, 6],
+      [0, 4, 7, 3],
+      [3, 7, 6, 2],
+      [0, 1, 5, 4]
     ];
     return quads.map(idx => ({
       pts: idx.map(i => pts[i]),
@@ -1823,7 +1956,34 @@
     }));
   }
 
-  function buildCylinderX(cx, cy, cz, radius, width, segs, color, alpha, compId, transformFn) {
+  function buildCatEarPrism(cx, baseY, cz, baseW, h, depth, color, alpha, compId, tf, strokeColor) {
+    const hw = baseW / 2, hd = depth / 2;
+    const raw = [
+      [cx - hw, baseY, cz + hd],      // 0 front-left
+      [cx + hw, baseY, cz + hd],      // 1 front-right
+      [cx, baseY + h, cz + hd * 0.4], // 2 front-tip
+      [cx - hw, baseY, cz - hd],      // 3 back-left
+      [cx + hw, baseY, cz - hd],      // 4 back-right
+      [cx, baseY + h, cz - hd * 0.4]  // 5 back-tip
+    ];
+    const pts = tf ? raw.map(tf) : raw;
+    const polys = [
+      [0, 1, 2],       // front triangle
+      [4, 3, 5],       // back triangle
+      [0, 2, 5, 3],    // left slope
+      [1, 4, 5, 2],    // right slope
+      [3, 4, 1, 0]     // bottom
+    ];
+    return polys.map(idx => ({
+      pts: idx.map(i => pts[i]),
+      color,
+      alpha,
+      compId,
+      strokeColor: strokeColor || null
+    }));
+  }
+
+  function buildCylinderX(cx, cy, cz, radius, width, segs, color, alpha, compId, tf, strokeColor) {
     const faces = [];
     const hx = width / 2;
     const ringL = [], ringR = [];
@@ -1833,47 +1993,52 @@
       const pz = cz + Math.sin(a) * radius;
       const pL = [cx - hx, py, pz];
       const pR = [cx + hx, py, pz];
-      ringL.push(transformFn ? transformFn(pL) : pL);
-      ringR.push(transformFn ? transformFn(pR) : pR);
+      ringL.push(tf ? tf(pL) : pL);
+      ringR.push(tf ? tf(pR) : pR);
     }
     for (let i = 0; i < segs; i++) {
       const j = (i + 1) % segs;
-      faces.push({
-        pts: [ringL[i], ringR[i], ringR[j], ringL[j]],
-        color,
-        alpha,
-        compId
-      });
+      faces.push({ pts: [ringL[i], ringR[i], ringR[j], ringL[j]], color, alpha, compId, strokeColor: strokeColor || null });
     }
-    faces.push({ pts: ringL.slice().reverse(), color, alpha, compId });
-    faces.push({ pts: ringR, color, alpha, compId });
+    faces.push({ pts: ringL.slice().reverse(), color, alpha, compId, strokeColor: strokeColor || null });
+    faces.push({ pts: ringR, color, alpha, compId, strokeColor: strokeColor || null });
     return faces;
   }
 
-  function makeTransform(offset, panRad, tiltRad, pivotHead) {
+  function makeTransform(offset, panRad, tiltRad, pivotHead, soloCenter) {
     return function(p) {
       let q = [p[0], p[1], p[2]];
-      if (pivotHead) {
-        q = vSub(q, pivotHead);
-        q = rotX(q, tiltRad);
-        q = rotY(q, panRad);
-        q = vAdd(q, pivotHead);
-      } else if (panRad !== 0) {
-        q = rotY(q, panRad);
+      if (soloCenter) {
+        q = vSub(q, soloCenter);
+      } else {
+        if (pivotHead) {
+          q = vSub(q, pivotHead);
+          q = rotX(q, tiltRad);
+          q = rotY(q, panRad);
+          q = vAdd(q, pivotHead);
+        } else if (panRad !== 0) {
+          q = rotY(q, panRad);
+        }
+        q = vAdd(q, offset);
       }
-      return vAdd(q, offset);
+      return q;
     };
   }
 
   function isCompVisible(compId) {
-    if (state.installMode === "xray") return true;
-    const comp = COMPONENTS.find(c => c.id === compId);
-    if (!comp) return true;
-    const activeStep = COMPONENTS[state.selectedIdx].step;
-    return comp.step <= activeStep;
+    const activeComp = COMPONENTS[state.selectedIdx];
+    if (state.studioMode === "solo") {
+      return activeComp.id === compId;
+    }
+    if (state.studioMode === "step") {
+      const comp = COMPONENTS.find(c => c.id === compId);
+      return !comp || comp.step <= activeComp.step;
+    }
+    return true;
   }
 
   function getCompOffset(compId, baseLayerOffset) {
+    if (state.studioMode === "solo") return [0, 0, 0];
     const activeComp = COMPONENTS[state.selectedIdx];
     let extra = [0, 0, 0];
     if (activeComp && activeComp.id === compId && state.slideProgress < 1) {
@@ -1888,13 +2053,11 @@
     return vAdd(baseLayerOffset, extra);
   }
 
-  function getHighlightStyle(compId) {
+  function getStrokeColor(compId) {
     const activeComp = COMPONENTS[state.selectedIdx];
-    const isSel = activeComp && activeComp.id === compId;
-    return {
-      isSel,
-      stroke: isSel ? "#ff7eb6" : null
-    };
+    if (activeComp && activeComp.id === compId) return "#ff7eb6";
+    if (state.hoveredId === compId) return "#56ccf2";
+    return null;
   }
 
   const EAR_PALETTES = [
@@ -1910,20 +2073,17 @@
     const persp = dist / (dist - q[2]);
     return {
       x: w * 0.5 + q[0] * scale * persp,
-      y: h * 0.56 - q[1] * scale * persp,
-      z: q[2],
-      persp
+      y: h * 0.55 - q[1] * scale * persp,
+      z: q[2]
     };
   }
 
   function drawProjectedNekoScreen(pts3d, w, h, scale) {
     const proj = pts3d.map(p => projectPoint(p, w, h, scale));
-    // Check front-facing winding
     const ax = proj[1].x - proj[0].x, ay = proj[1].y - proj[0].y;
     const bx = proj[3].x - proj[0].x, by = proj[3].y - proj[0].y;
     if (ax * by - ay * bx >= 0) return;
 
-    // Affine mapping from unit square [0..1, 0..1] to quad (p3=TL, p2=TR, p0=BL)
     const tl = proj[3], tr = proj[2], bl = proj[0];
     ctx.save();
     ctx.beginPath();
@@ -1940,26 +2100,22 @@
       tl.x, tl.y
     );
 
-    // Draw 120x120 Neko OLED face
     ctx.fillStyle = "#101422";
     ctx.fillRect(0, 0, 120, 120);
     ctx.strokeStyle = "#2b3959";
     ctx.lineWidth = 3;
     ctx.strokeRect(2, 2, 116, 116);
 
-    // Eye tracking offset
     const eyeShiftX = Math.max(-7, Math.min(7, state.panDeg * 0.1));
     const eyeShiftY = Math.max(-5, Math.min(5, -state.tiltDeg * 0.14));
     const blink = (Math.sin(state.time * 2.1) > 0.96) ? 0.18 : 1;
 
-    // Blush
     ctx.fillStyle = "rgba(255, 126, 182, 0.48)";
     ctx.beginPath();
     ctx.ellipse(24, 72, 11, 6, 0, 0, Math.PI * 2);
     ctx.ellipse(96, 72, 11, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Eyes
     [37, 83].forEach(ex => {
       ctx.save();
       ctx.translate(ex + eyeShiftX * 0.5, 52 + eyeShiftY * 0.5);
@@ -1979,7 +2135,6 @@
       ctx.restore();
     });
 
-    // Cat mouth :3
     ctx.strokeStyle = "#ffd1e6";
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
@@ -1988,16 +2143,11 @@
     ctx.arc(66, 74, 6, 0.1, Math.PI - 0.1);
     ctx.stroke();
 
-    // Status bar
     ctx.fillStyle = "rgba(122,162,247,0.22)";
     ctx.fillRect(6, 6, 108, 15);
     ctx.fillStyle = state.charging ? "#3dd68c" : "#9bd0ff";
     ctx.font = "bold 9px sans-serif";
-    const statusTxt = state.charging
-      ? "⚡ Type-C 充电中"
-      : (state.faceFollow ? "👁️ 离线追脸中" : "🐾 星瞳猫娘待机");
-    ctx.fillText(statusTxt, 12, 16.5);
-
+    ctx.fillText(state.charging ? "⚡ Type-C 充电中" : (state.faceFollow ? "👁️ 离线追脸中" : "🐾 星瞳猫娘待机"), 12, 16.5);
     ctx.restore();
   }
 
@@ -2007,15 +2157,15 @@
     const isLight = state.theme === "light";
     ctx.clearRect(0, 0, w, h);
 
-    // Smooth camera lerp
     if (state.camLerping) {
-      state.yaw += (state.targetYaw - state.yaw) * 0.12;
-      state.pitch += (state.targetPitch - state.pitch) * 0.12;
-      state.zoom += (state.targetZoom - state.zoom) * 0.12;
-      state.explode += (state.targetExplode - state.explode) * 0.12;
+      state.yaw += (state.targetYaw - state.yaw) * 0.13;
+      state.pitch += (state.targetPitch - state.pitch) * 0.13;
+      state.zoom += (state.targetZoom - state.zoom) * 0.13;
+      state.explode += (state.targetExplode - state.explode) * 0.13;
       if (
         Math.abs(state.targetYaw - state.yaw) < 0.01 &&
         Math.abs(state.targetPitch - state.pitch) < 0.01 &&
+        Math.abs(state.targetZoom - state.zoom) < 0.01 &&
         Math.abs(state.targetExplode - state.explode) < 0.4
       ) {
         state.camLerping = false;
@@ -2024,16 +2174,10 @@
       document.getElementById("valExplode").textContent = Math.round(state.explode) + "%";
     }
 
-    if (state.autoSpin) {
-      state.yaw += 0.008;
-    }
+    if (state.autoSpin) state.yaw += 0.008;
+    if (state.slideProgress < 1) state.slideProgress = Math.min(1, state.slideProgress + 0.042);
 
-    if (state.slideProgress < 1) {
-      state.slideProgress = Math.min(1, state.slideProgress + 0.045);
-    }
-
-    // Face follow simulation
-    if (state.faceFollow) {
+    if (state.faceFollow && state.studioMode !== "solo") {
       const targetPan = Math.max(-68, Math.min(68, state.cursorNdcX * 68));
       const targetTilt = Math.max(-28, Math.min(30, state.cursorNdcY * 30));
       state.panDeg += (targetPan - state.panDeg) * 0.12;
@@ -2045,38 +2189,37 @@
     }
 
     const scale = (Math.min(w, h) / 315) * state.zoom;
-    const ex = state.explode / 100;
-    const panRad = (state.panDeg * Math.PI) / 180;
-    const tiltRad = (state.tiltDeg * Math.PI) / 180;
+    const isSolo = state.studioMode === "solo";
+    const ex = isSolo ? 0 : state.explode / 100;
+    const panRad = isSolo ? 0 : (state.panDeg * Math.PI) / 180;
+    const tiltRad = isSolo ? 0 : (state.tiltDeg * Math.PI) / 180;
 
-    // Layer base Y offsets
-    const offL1 = [0, -32 * ex, 0];
+    const offL1 = [0, -34 * ex, 0];
     const offL2 = [0, 32 * ex, 0];
     const offNeck = [0, 68 * ex, 0];
-    const offL3 = [0, 108 * ex, 0];
-    const shellAlpha = Math.max(0.1, 0.94 - state.xray * 0.82);
+    const offL3 = [0, 110 * ex, 0];
+    const shellAlpha = Math.max(0.08, 0.94 - state.xray * 0.84);
+    const activeComp = COMPONENTS[state.selectedIdx];
 
-    // Draw subtle floor reference grid
+    // Floor grid
     ctx.save();
     ctx.strokeStyle = isLight ? "rgba(60,80,120,0.12)" : "rgba(130,160,210,0.12)";
     ctx.lineWidth = 1;
-    for (let gx = -120; gx <= 120; gx += 30) {
-      const p1 = projectPoint([gx, -68 + offL1[1], -120], w, h, scale);
-      const p2 = projectPoint([gx, -68 + offL1[1], 120], w, h, scale);
+    const floorY = isSolo ? -42 : (-68 + offL1[1]);
+    for (let g = -120; g <= 120; g += 30) {
+      const p1 = projectPoint([g, floorY, -120], w, h, scale);
+      const p2 = projectPoint([g, floorY, 120], w, h, scale);
       ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-    }
-    for (let gz = -120; gz <= 120; gz += 30) {
-      const p1 = projectPoint([-120, -68 + offL1[1], gz], w, h, scale);
-      const p2 = projectPoint([120, -68 + offL1[1], gz], w, h, scale);
-      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      const q1 = projectPoint([-120, floorY, g], w, h, scale);
+      const q2 = projectPoint([120, floorY, g], w, h, scale);
+      ctx.beginPath(); ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.stroke();
     }
     ctx.restore();
 
     const faces = [];
-    const activeId = COMPONENTS[state.selectedIdx].id;
+    const pinWorldAnchors = {};
     const earPal = EAR_PALETTES[state.earPaletteIdx];
 
-    // Effective drive animation (includes body turn when faceFollow |pan|>25)
     let driveL = 0, driveR = 0;
     if (state.driveMode === "fwd") { driveL = 1; driveR = 1; }
     else if (state.driveMode === "left") { driveL = -1; driveR = 1; }
@@ -2087,244 +2230,269 @@
       driveR = -sgn * 0.8;
     }
 
+    const soloFor = id => (isSolo && activeComp.id === id ? activeComp.soloCenter : null);
+
     // ---------------------------------------------------------
-    // STEP 1: Tracked Chassis + N20 Motors
+    // 1. Chassis + Dual N20 Motors
     // ---------------------------------------------------------
     if (isCompVisible("chassis")) {
       const o = getCompOffset("chassis", offL1);
-      const tf = makeTransform(o, 0, 0, null);
-      const hl = getHighlightStyle("chassis").stroke;
-
-      // Chassis bottom plate
-      faces.push(...buildBoxFaces(0, -56, 0, 102, 10, 106, "#2c3446", 0.96, "chassis", tf, hl));
-      // Left & Right Track Loops + Wheels
-      [-57, 57].forEach((tx, sideIdx) => {
+      const sc = soloFor("chassis");
+      const tf = makeTransform(o, 0, 0, null, sc);
+      const hl = getStrokeColor("chassis");
+      faces.push(...buildBoxFaces(0, -56, 0, 100, 8, 104, "#2c3446", 0.96, "chassis", tf, hl));
+      [-56, 56].forEach((tx, sideIdx) => {
         const speed = sideIdx === 0 ? driveL : driveR;
-        faces.push(...buildBoxFaces(tx, -50, 0, 16, 28, 114, "#1e222b", 0.94, "chassis", tf, hl));
+        faces.push(...buildBoxFaces(tx, -50, 0, 16, 26, 112, "#1c2029", 0.95, "chassis", tf, hl));
         [-40, 0, 40].forEach(wz => {
-          faces.push(...buildCylinderX(tx, -50, wz, 14, 18, 12, "#4a5568", 0.96, "chassis", tf));
+          faces.push(...buildCylinderX(tx, -50, wz, 13, 18, 12, "#4a5568", 0.97, "chassis", tf, hl));
         });
-        // Animated tread lugs
         const phase = ((state.time * 42 * speed) % 24 + 24) % 24;
-        for (let tz = -48 + phase; tz <= 48; tz += 24) {
-          faces.push(...buildBoxFaces(tx, -35, tz, 17, 2.5, 4.5, "#6c7a93", 0.95, "chassis", tf));
-          faces.push(...buildBoxFaces(tx, -65, -tz, 17, 2.5, 4.5, "#6c7a93", 0.95, "chassis", tf));
+        for (let tz = -46 + phase; tz <= 46; tz += 24) {
+          faces.push(...buildBoxFaces(tx, -36, tz, 17, 2.5, 4.5, "#74829c", 0.96, "chassis", tf));
+          faces.push(...buildBoxFaces(tx, -64, -tz, 17, 2.5, 4.5, "#74829c", 0.96, "chassis", tf));
         }
       });
-      // Dual N20 Motors inside chassis
-      [-34, 34].forEach(mx => {
-        faces.push(...buildBoxFaces(mx, -47, 26, 26, 12, 14, "#d4a64a", 0.95, "chassis", tf, hl));
+      [-33, 33].forEach(mx => {
+        faces.push(...buildBoxFaces(mx, -46, 26, 26, 12, 14, "#d4a64a", 0.98, "chassis", tf, hl));
       });
+      pinWorldAnchors.chassis = tf([-56, -42, 26]);
     }
 
     // ---------------------------------------------------------
-    // STEP 2: Rechargeable 2S 18650 Battery Pack + Type-C BMS
+    // 2. Rechargeable 2S 18650 Battery Pack + Type-C BMS
     // ---------------------------------------------------------
     if (isCompVisible("battery")) {
       const o = getCompOffset("battery", offL1);
-      const tf = makeTransform(o, 0, 0, null);
-      const hl = getHighlightStyle("battery").stroke;
-      // 2S Battery holder
-      faces.push(...buildBoxFaces(0, -45, -14, 74, 19, 44, "#202632", 0.95, "battery", tf, hl));
-      // Two rechargeable 18650 cells (cyan/green)
+      const sc = soloFor("battery");
+      const tf = makeTransform(o, 0, 0, null, sc);
+      const hl = getStrokeColor("battery");
+      faces.push(...buildBoxFaces(0, -45, -14, 72, 18, 42, "#202632", 0.96, "battery", tf, hl));
       [-23, -1].forEach(bz => {
-        faces.push(...buildCylinderX(0, -43, bz, 8.5, 65, 14, state.charging ? "#3dd68c" : "#22b8a0", 0.98, "battery", tf));
+        faces.push(...buildCylinderX(0, -43, bz, 8.2, 64, 14, state.charging ? "#3dd68c" : "#22b8a0", 0.98, "battery", tf, hl));
       });
-      // 2S Type-C Charge & Protect board at rear
-      faces.push(...buildBoxFaces(-16, -42, -48, 28, 7, 16, "#1f6e5c", 0.96, "battery", tf, hl));
-      // Rear Type-C Charge Port
-      faces.push(...buildBoxFaces(-16, -41, -56, 10, 4, 6, state.charging ? "#3dd68c" : "#c8d0df", 0.98, "battery", tf));
+      faces.push(...buildBoxFaces(-16, -42, -46, 28, 7, 16, "#1f6e5c", 0.98, "battery", tf, hl));
+      faces.push(...buildBoxFaces(-16, -41, -55, 11, 4.5, 6, state.charging ? "#3dd68c" : "#c8d0df", 0.99, "battery", tf, hl));
+      pinWorldAnchors.battery = tf([-24, -40, -34]);
     }
 
     // ---------------------------------------------------------
-    // STEP 3: 5V Buck Converter + Rear Rocker Switch
+    // 3. 5V Buck + Rear Rocker Switch
     // ---------------------------------------------------------
     if (isCompVisible("buck")) {
       const o = getCompOffset("buck", offL1);
-      const tf = makeTransform(o, 0, 0, null);
-      const hl = getHighlightStyle("buck").stroke;
-      faces.push(...buildBoxFaces(20, -34, -36, 30, 8, 20, "#235a9c", 0.96, "buck", tf, hl));
-      // Inductor cube on buck
-      faces.push(...buildBoxFaces(16, -28, -36, 10, 6, 10, "#4e596f", 0.98, "buck", tf));
-      // Rear Rocker Switch
-      faces.push(...buildBoxFaces(22, -41, -55, 14, 10, 7, "#d93838", 0.98, "buck", tf, hl));
+      const sc = soloFor("buck");
+      const tf = makeTransform(o, 0, 0, null, sc);
+      const hl = getStrokeColor("buck");
+      faces.push(...buildBoxFaces(20, -34, -36, 30, 8, 20, "#235a9c", 0.97, "buck", tf, hl));
+      faces.push(...buildBoxFaces(16, -28, -36, 10, 6, 10, "#4e596f", 0.99, "buck", tf, hl));
+      faces.push(...buildBoxFaces(22, -41, -54, 14, 10, 7, "#d93838", 0.99, "buck", tf, hl));
+      pinWorldAnchors.buck = tf([24, -32, -44]);
     }
 
     // ---------------------------------------------------------
-    // STEP 4: I2C Motor Driver (PCA9685 + TB6612)
+    // 4. I2C Motor Driver (PCA9685 + TB6612)
     // ---------------------------------------------------------
     if (isCompVisible("driver")) {
       const o = getCompOffset("driver", offL1);
-      const tf = makeTransform(o, 0, 0, null);
-      const hl = getHighlightStyle("driver").stroke;
-      faces.push(...buildBoxFaces(0, -31, 18, 46, 7, 30, "#2f4e8c", 0.96, "driver", tf, hl));
-      faces.push(...buildBoxFaces(-10, -26, 22, 12, 4, 12, "#191c24", 0.98, "driver", tf));
-      faces.push(...buildBoxFaces(14, -25, 10, 14, 6, 8, "#2a9d5c", 0.98, "driver", tf));
+      const sc = soloFor("driver");
+      const tf = makeTransform(o, 0, 0, null, sc);
+      const hl = getStrokeColor("driver");
+      faces.push(...buildBoxFaces(0, -30, 18, 46, 7, 30, "#2f4e8c", 0.98, "driver", tf, hl));
+      faces.push(...buildBoxFaces(-10, -25, 22, 12, 4, 12, "#191c24", 0.99, "driver", tf, hl));
+      faces.push(...buildBoxFaces(14, -24, 10, 14, 6, 8, "#2a9d5c", 0.99, "driver", tf, hl));
+      pinWorldAnchors.driver = tf([22, -26, 20]);
     }
 
     // ---------------------------------------------------------
-    // STEP 5: VL53L0X Cliff/Obstacle Laser Sensor
+    // 5. VL53L0X Cliff Laser Sensor
     // ---------------------------------------------------------
     if (isCompVisible("tof")) {
       const o = getCompOffset("tof", offL1);
-      const tf = makeTransform(o, 0, 0, null);
-      const hl = getHighlightStyle("tof").stroke;
-      faces.push(...buildBoxFaces(0, -45, 53, 18, 9, 6, "#6941a6", 0.98, "tof", tf, hl));
-      faces.push(...buildBoxFaces(0, -45, 56.5, 6, 4, 2, "#12151d", 0.99, "tof", tf));
+      const sc = soloFor("tof");
+      const tf = makeTransform(o, 0, 0, null, sc);
+      const hl = getStrokeColor("tof");
+      faces.push(...buildBoxFaces(0, -45, 53, 18, 9, 6, "#6941a6", 0.99, "tof", tf, hl));
+      faces.push(...buildBoxFaces(0, -45, 56.5, 6, 4, 2, "#12151d", 0.99, "tof", tf, hl));
+      pinWorldAnchors.tof = tf([0, -45, 57]);
     }
 
-    // Layer 1 Outer Shell (translucent in xray/step mode)
-    if (isCompVisible("ears_cap") || state.xray > 0 || state.installMode === "step") {
-      const aL1 = state.installMode === "step" && !isCompVisible("ears_cap") ? 0.14 : shellAlpha * 0.72;
-      const tfShell1 = makeTransform(offL1, 0, 0, null);
-      faces.push(...buildBoxFaces(0, -40, 0, 98, 32, 110, "#313b4f", aL1, "ears_cap", tfShell1));
+    // Layer 1 Open-Wall Chassis Shell (no solid overlapping box!)
+    if (!isSolo && (state.studioMode !== "step" || activeComp.step >= 13)) {
+      const tfS1 = makeTransform(offL1, 0, 0, null, null);
+      const a1 = (state.studioMode === "step" && activeComp.step < 13) ? 0.14 : (activeComp.step <= 5 && state.studioMode !== "finished" ? Math.min(shellAlpha, 0.2) : shellAlpha * 0.72);
+      const hl1 = getStrokeColor("ears_cap");
+      faces.push(...buildBoxFaces(-47, -42, 0, 3, 30, 106, "#313b4f", a1, "ears_cap", tfS1, hl1));
+      faces.push(...buildBoxFaces(47, -42, 0, 3, 30, 106, "#313b4f", a1, "ears_cap", tfS1, hl1));
+      faces.push(...buildBoxFaces(0, -42, -51.5, 91, 30, 3, "#313b4f", a1, "ears_cap", tfS1, hl1));
+      faces.push(...buildBoxFaces(0, -32, 51.5, 91, 14, 3, "#313b4f", a1, "ears_cap", tfS1, hl1));
+      if (state.studioMode === "finished" || state.xray < 0.35) {
+        faces.push(...buildBoxFaces(0, -25, 0, 94, 2.5, 104, "#3b465e", a1 * 0.85, "ears_cap", tfS1, hl1));
+      }
     }
 
     // ---------------------------------------------------------
-    // STEP 6: PCB v2.0 (90x75mm) + ESP32-S3-N16R8
+    // 6. PCB v2.0 + ESP32-S3-N16R8
     // ---------------------------------------------------------
     if (isCompVisible("pcb")) {
       const o = getCompOffset("pcb", offL2);
-      const tf = makeTransform(o, 0, 0, null);
-      const hl = getHighlightStyle("pcb").stroke;
-      // 4 M3 brass standoffs (80x65mm)
+      const sc = soloFor("pcb");
+      const tf = makeTransform(o, 0, 0, null, sc);
+      const hl = getStrokeColor("pcb");
       [[-40, -32], [40, -32], [-40, 32], [40, 32]].forEach(([sx, sz]) => {
-        faces.push(...buildBoxFaces(sx, -14, sz, 4, 14, 4, "#d6b25e", 0.98, "pcb", tf));
+        faces.push(...buildBoxFaces(sx, -13, sz, 4, 12, 4, "#d6b25e", 0.99, "pcb", tf, hl));
       });
-      // Green PCB v2.0 (90 x 75 scaled)
-      faces.push(...buildBoxFaces(0, -6, 0, 90, 3, 75, "#1d7a47", 0.97, "pcb", tf, hl));
-      // ESP32-S3-N16R8 module
-      faces.push(...buildBoxFaces(8, 2, 2, 54, 9, 28, "#181d26", 0.98, "pcb", tf, hl));
-      // Metal RF shield on S3
-      faces.push(...buildBoxFaces(20, 7.5, 2, 18, 2.5, 16, "#b9c2d1", 0.99, "pcb", tf));
-      // 470uF cap & DC-005 on left
-      faces.push(...buildBoxFaces(-36, 1, -20, 10, 9, 12, "#222630", 0.98, "pcb", tf));
-      faces.push(...buildCylinderX(-26, 2, -26, 5, 10, 10, "#1c335e", 0.98, "pcb", tf));
+      faces.push(...buildBoxFaces(0, -6, 0, 90, 3, 75, "#1d7a47", 0.98, "pcb", tf, hl));
+      faces.push(...buildBoxFaces(8, 2, 2, 54, 9, 28, "#181d26", 0.99, "pcb", tf, hl));
+      faces.push(...buildBoxFaces(20, 7.5, 2, 18, 2.5, 16, "#b9c2d1", 0.99, "pcb", tf, hl));
+      faces.push(...buildBoxFaces(-36, 1, -20, 10, 9, 12, "#222630", 0.99, "pcb", tf, hl));
+      faces.push(...buildCylinderX(-26, 2, -26, 5, 10, 10, "#1c335e", 0.99, "pcb", tf, hl));
+      pinWorldAnchors.pcb = tf([34, 7, -14]);
     }
 
     // ---------------------------------------------------------
-    // STEP 7: 3020 Cavity Speaker + MAX98357A Amp
+    // 7. 3020 Speaker + MAX98357A
     // ---------------------------------------------------------
     if (isCompVisible("audio_spk")) {
       const o = getCompOffset("audio_spk", offL2);
-      const tf = makeTransform(o, 0, 0, null);
-      const hl = getHighlightStyle("audio_spk").stroke;
-      // MAX98357A
-      faces.push(...buildBoxFaces(-26, 2, 24, 18, 8, 18, "#6f42c1", 0.98, "audio_spk", tf, hl));
-      // 3020 Cavity Speaker at front-left
-      faces.push(...buildBoxFaces(-18, -1, 34, 30, 14, 20, "#232833", 0.98, "audio_spk", tf, hl));
+      const sc = soloFor("audio_spk");
+      const tf = makeTransform(o, 0, 0, null, sc);
+      const hl = getStrokeColor("audio_spk");
+      faces.push(...buildBoxFaces(-26, 2, 24, 18, 8, 18, "#6f42c1", 0.99, "audio_spk", tf, hl));
+      faces.push(...buildBoxFaces(-18, -1, 34, 30, 14, 20, "#232833", 0.99, "audio_spk", tf, hl));
+      pinWorldAnchors.audio_spk = tf([-30, 4, 36]);
     }
 
     // ---------------------------------------------------------
-    // STEP 8: INMP441 Mic (with acoustic foam)
+    // 8. INMP441 Mic + Foam
     // ---------------------------------------------------------
     if (isCompVisible("mic")) {
       const o = getCompOffset("mic", offL2);
-      const tf = makeTransform(o, 0, 0, null);
-      const hl = getHighlightStyle("mic").stroke;
-      // Foam isolation pad + INMP441
-      faces.push(...buildBoxFaces(-6, 13, 35, 18, 8, 12, "#464d5c", 0.85, "mic", tf));
-      faces.push(...buildBoxFaces(-6, 14, 38, 14, 5, 10, "#2457a6", 0.98, "mic", tf, hl));
+      const sc = soloFor("mic");
+      const tf = makeTransform(o, 0, 0, null, sc);
+      const hl = getStrokeColor("mic");
+      faces.push(...buildBoxFaces(-6, 13, 35, 18, 8, 12, "#464d5c", 0.88, "mic", tf, hl));
+      faces.push(...buildBoxFaces(-6, 14, 38, 14, 5, 10, "#2457a6", 0.99, "mic", tf, hl));
+      pinWorldAnchors.mic = tf([-8, 17, 42]);
     }
 
     // ---------------------------------------------------------
-    // STEP 9: EC11 Rotary Encoder + SW1/SW2 Buttons
+    // 9. EC11 + SW1/SW2
     // ---------------------------------------------------------
     if (isCompVisible("panel_ui")) {
       const o = getCompOffset("panel_ui", offL2);
-      const tf = makeTransform(o, 0, 0, null);
-      const hl = getHighlightStyle("panel_ui").stroke;
-      // EC11 body + protruding silver/pink knob
-      faces.push(...buildBoxFaces(28, 3, 38, 14, 14, 12, "#2f67a8", 0.98, "panel_ui", tf, hl));
+      const sc = soloFor("panel_ui");
+      const tf = makeTransform(o, 0, 0, null, sc);
+      const hl = getStrokeColor("panel_ui");
+      faces.push(...buildBoxFaces(28, 3, 38, 14, 14, 12, "#2f67a8", 0.99, "panel_ui", tf, hl));
       faces.push(...buildBoxFaces(28, 3, 47, 15, 15, 10, "#ff7eb6", 0.99, "panel_ui", tf, hl));
-      // SW1 & SW2 keycaps
-      faces.push(...buildBoxFaces(2, 1, 43, 9, 9, 7, "#f6b93b", 0.99, "panel_ui", tf, hl));
-      faces.push(...buildBoxFaces(14, 1, 43, 9, 9, 7, "#56ccf2", 0.99, "panel_ui", tf, hl));
+      faces.push(...buildBoxFaces(2, 1, 44, 9, 9, 7, "#f6b93b", 0.99, "panel_ui", tf, hl));
+      faces.push(...buildBoxFaces(14, 1, 44, 9, 9, 7, "#56ccf2", 0.99, "panel_ui", tf, hl));
+      pinWorldAnchors.panel_ui = tf([30, 4, 50]);
     }
 
-    // Layer 2 Outer Body Shell
-    if (isCompVisible("ears_cap") || state.xray > 0 || state.installMode === "step") {
-      const aL2 = state.installMode === "step" && !isCompVisible("ears_cap") ? 0.14 : shellAlpha;
-      const tfShell2 = makeTransform(offL2, 0, 0, null);
-      faces.push(...buildBoxFaces(0, 4, 0, 100, 38, 86, "#d9e1ef", aL2, "ears_cap", tfShell2));
+    // Layer 2 Open-Wall Body Shell (thin walls; top lid opens/hides when inspecting L2 parts!)
+    if (!isSolo && (state.studioMode !== "step" || activeComp.step >= 6)) {
+      const tfS2 = makeTransform(offL2, 0, 0, null, null);
+      const a2 = (state.studioMode === "step" && activeComp.step < 13) ? 0.16 : shellAlpha;
+      const hl2 = getStrokeColor("ears_cap");
+      faces.push(...buildBoxFaces(0, -16, 0, 100, 3, 86, "#cfd9ea", a2 * 0.9, "ears_cap", tfS2, hl2));
+      faces.push(...buildBoxFaces(-48.5, 3, 0, 3, 35, 86, "#d9e1ef", a2, "ears_cap", tfS2, hl2));
+      faces.push(...buildBoxFaces(48.5, 3, 0, 3, 35, 86, "#d9e1ef", a2, "ears_cap", tfS2, hl2));
+      faces.push(...buildBoxFaces(0, 3, -41.5, 94, 35, 3, "#d9e1ef", a2, "ears_cap", tfS2, hl2));
+      faces.push(...buildBoxFaces(0, 3, 41.5, 94, 35, 2.5, "#d9e1ef", a2 * 0.78, "ears_cap", tfS2, hl2));
+      if (state.studioMode === "finished" || state.xray < 0.35) {
+        faces.push(...buildBoxFaces(0, 21.5, 0, 100, 3, 86, "#e3eaf6", a2, "ears_cap", tfS2, hl2));
+      }
     }
 
     // ---------------------------------------------------------
-    // STEP 10: Pan / Tilt Dual Digital Servos + U-Bracket
+    // 10. Pan / Tilt Servos + U-Bracket
     // ---------------------------------------------------------
     if (isCompVisible("servos")) {
       const o = getCompOffset("servos", offNeck);
-      const tfBase = makeTransform(o, 0, 0, null);
-      const tfPan = makeTransform(o, panRad, 0, null);
-      const hl = getHighlightStyle("servos").stroke;
-
-      // Pan Servo in Layer 2 top deck
-      faces.push(...buildBoxFaces(0, 22, 0, 23, 22, 12, "#202736", 0.98, "servos", tfBase, hl));
-      // Pan U-Bracket rotating with panRad
-      faces.push(...buildBoxFaces(0, 35, 0, 36, 4, 18, "#8c99b0", 0.96, "servos", tfPan, hl));
-      faces.push(...buildBoxFaces(-16, 45, 0, 4, 20, 16, "#8c99b0", 0.96, "servos", tfPan));
-      faces.push(...buildBoxFaces(16, 45, 0, 4, 20, 16, "#8c99b0", 0.96, "servos", tfPan));
-      // Tilt Servo
-      faces.push(...buildBoxFaces(12, 47, 0, 14, 20, 22, "#2b6cb0", 0.98, "servos", tfPan, hl));
+      const sc = soloFor("servos");
+      const tfBase = makeTransform(o, 0, 0, null, sc);
+      const tfPan = makeTransform(o, panRad, 0, null, sc);
+      const hl = getStrokeColor("servos");
+      faces.push(...buildBoxFaces(0, 22, 0, 23, 22, 12, "#202736", 0.99, "servos", tfBase, hl));
+      faces.push(...buildBoxFaces(0, 35, 0, 36, 4, 18, "#8c99b0", 0.97, "servos", tfPan, hl));
+      faces.push(...buildBoxFaces(-16, 45, 0, 4, 20, 16, "#8c99b0", 0.97, "servos", tfPan, hl));
+      faces.push(...buildBoxFaces(16, 45, 0, 4, 20, 16, "#8c99b0", 0.97, "servos", tfPan, hl));
+      faces.push(...buildBoxFaces(12, 47, 0, 14, 20, 22, "#2b6cb0", 0.99, "servos", tfPan, hl));
+      pinWorldAnchors.servos = tfPan([20, 46, 0]);
     }
 
     // ---------------------------------------------------------
-    // STEP 11: 1.54" ST7789 Screen + Head Inner Frame
+    // 11. 1.54" ST7789 Screen + S-Wires
     // ---------------------------------------------------------
     let screenQuad3D = null;
     const headPivot = [0, 52, 0];
     if (isCompVisible("lcd_wires")) {
       const o = getCompOffset("lcd_wires", offL3);
-      const tfHead = makeTransform(o, panRad, tiltRad, headPivot);
-      const hl = getHighlightStyle("lcd_wires").stroke;
-      // ST7789 PCB + Display bezel
-      faces.push(...buildBoxFaces(0, 62, 13, 44, 42, 4, "#1e3a6d", 0.98, "lcd_wires", tfHead, hl));
-      const sq = [
+      const sc = soloFor("lcd_wires");
+      const tfHead = makeTransform(o, panRad, tiltRad, headPivot, sc);
+      const hl = getStrokeColor("lcd_wires");
+      faces.push(...buildBoxFaces(0, 62, 13, 44, 42, 3.5, "#1e3a6d", 0.99, "lcd_wires", tfHead, hl));
+      screenQuad3D = [
         [-19, 43, 15.6],
         [19, 43, 15.6],
         [19, 81, 15.6],
         [-19, 81, 15.6]
       ].map(tfHead);
-      screenQuad3D = sq;
+      pinWorldAnchors.lcd_wires = tfHead([-21, 62, 16]);
     }
 
     // ---------------------------------------------------------
-    // STEP 12: XIAO ESP32S3 Sense Vision Module (Forehead)
+    // 12. XIAO ESP32S3 Sense Vision Module (Forehead)
     // ---------------------------------------------------------
     if (isCompVisible("vision")) {
       const o = getCompOffset("vision", offL3);
-      const tfHead = makeTransform(o, panRad, tiltRad, headPivot);
-      const hl = getHighlightStyle("vision").stroke;
-      faces.push(...buildBoxFaces(0, 88, 10, 22, 10, 16, "#1f2937", 0.98, "vision", tfHead, hl));
-      // OV2640 Camera lens sticking out forehead
-      faces.push(...buildBoxFaces(0, 88, 17, 9, 9, 6, "#111318", 0.99, "vision", tfHead, hl));
+      const sc = soloFor("vision");
+      const tfHead = makeTransform(o, panRad, tiltRad, headPivot, sc);
+      const hl = getStrokeColor("vision");
+      faces.push(...buildBoxFaces(0, 88, 10, 22, 10, 16, "#1f2937", 0.99, "vision", tfHead, hl));
+      faces.push(...buildBoxFaces(0, 88, 17.5, 9.5, 9.5, 6, "#111318", 0.99, "vision", tfHead, hl));
+      faces.push(...buildCylinderX(0, 88, 20, 3.5, 3, 10, "#56ccf2", 0.99, "vision", tfHead, hl));
+      pinWorldAnchors.vision = tfHead([0, 90, 21]);
     }
 
     // ---------------------------------------------------------
-    // STEP 13: WS2812B Cat Ears + Head CRT Shell
+    // 13. Open-Front CRT Head Shell + Pointed 3D Cat Ears
     // ---------------------------------------------------------
-    if (isCompVisible("ears_cap") || state.xray > 0 || state.installMode === "step") {
+    if (isCompVisible("ears_cap") || (!isSolo && state.studioMode !== "step")) {
       const o = getCompOffset("ears_cap", offL3);
-      const tfHead = makeTransform(o, panRad, tiltRad, headPivot);
-      const aL3 = state.installMode === "step" && !isCompVisible("ears_cap") ? 0.16 : shellAlpha;
-      const hl = getHighlightStyle("ears_cap").stroke;
+      const sc = soloFor("ears_cap");
+      const tfHead = makeTransform(o, panRad, tiltRad, headPivot, sc);
+      const a3 = (state.studioMode === "step" && activeComp.step < 13) ? 0.16 : shellAlpha;
+      const hl = getStrokeColor("ears_cap");
 
-      // Retro CRT Head Shell (hollow-ish shaded shell)
-      faces.push(...buildBoxFaces(0, 66, -2, 60, 56, 30, "#eef2fa", aL3, "ears_cap", tfHead, hl));
+      // 5 thin open walls around screen & forehead lens (zero Z-fighting!)
+      faces.push(...buildBoxFaces(0, 66.5, -15.5, 60, 57, 3, "#e4ebf7", a3, "ears_cap", tfHead, hl));
+      faces.push(...buildBoxFaces(0, 94, -1, 60, 3, 30, "#eef2fa", a3, "ears_cap", tfHead, hl));
+      faces.push(...buildBoxFaces(0, 39, -1, 60, 3, 30, "#d7e0f0", a3, "ears_cap", tfHead, hl));
+      faces.push(...buildBoxFaces(-28.5, 66.5, -1, 3, 54, 30, "#e6ecf7", a3, "ears_cap", tfHead, hl));
+      faces.push(...buildBoxFaces(28.5, 66.5, -1, 3, 54, 30, "#e6ecf7", a3, "ears_cap", tfHead, hl));
+      // Front bezel strips framing screen & forehead camera
+      faces.push(...buildBoxFaces(-24.5, 66.5, 13.5, 9, 54, 3, "#eef2fa", a3, "ears_cap", tfHead, hl));
+      faces.push(...buildBoxFaces(24.5, 66.5, 13.5, 9, 54, 3, "#eef2fa", a3, "ears_cap", tfHead, hl));
+      faces.push(...buildBoxFaces(0, 40.5, 13.5, 40, 5, 3, "#e6ecf7", a3, "ears_cap", tfHead, hl));
+      faces.push(...buildBoxFaces(-13.5, 88, 13.5, 13, 11, 3, "#eef2fa", a3, "ears_cap", tfHead, hl));
+      faces.push(...buildBoxFaces(13.5, 88, 13.5, 13, 11, 3, "#eef2fa", a3, "ears_cap", tfHead, hl));
     }
 
     if (isCompVisible("ears_cap")) {
       const o = getCompOffset("ears_cap", offL3);
-      const tfHead = makeTransform(o, panRad, tiltRad, headPivot);
-      const hl = getHighlightStyle("ears_cap").stroke;
-      // Left & Right Glowing Cat Ears
-      faces.push(...buildBoxFaces(-19, 100, -1, 14, 15, 10, earPal.c1, 0.92, "ears_cap", tfHead, hl));
-      faces.push(...buildBoxFaces(19, 100, -1, 14, 15, 10, earPal.c2, 0.92, "ears_cap", tfHead, hl));
-      // Inner WS2812B LED bar
-      faces.push(...buildBoxFaces(0, 95, -1, 42, 4, 6, earPal.c1, 0.95, "ears_cap", tfHead));
+      const sc = soloFor("ears_cap");
+      const tfHead = makeTransform(o, panRad, tiltRad, headPivot, sc);
+      const hl = getStrokeColor("ears_cap");
+      faces.push(...buildCatEarPrism(-19, 95, -1, 18, 22, 12, earPal.c1, 0.94, "ears_cap", tfHead, hl));
+      faces.push(...buildCatEarPrism(19, 95, -1, 18, 22, 12, earPal.c2, 0.94, "ears_cap", tfHead, hl));
+      faces.push(...buildBoxFaces(0, 96, -1, 40, 4, 6, earPal.c1, 0.96, "ears_cap", tfHead, hl));
+      pinWorldAnchors.ears_cap = tfHead([20, 112, 0]);
     }
 
-    // Painter's algorithm Z-sort + lighting
+    // Z-Sort & Draw All Faces + Populate Hit-Testing Polygons
     const lightDir = vNorm([0.38, 0.72, 0.58]);
     const renderList = faces.map(f => {
       const e1 = vSub(f.pts[1], f.pts[0]);
@@ -2338,17 +2506,18 @@
 
     renderList.sort((a, b) => a.avgZ - b.avgZ);
 
-    for (const item of renderList) {
-      const { f, proj, lit } = item;
+    hitPolys = [];
+    for (let i = 0; i < renderList.length; i++) {
+      const { f, proj, lit } = renderList[i];
       ctx.beginPath();
       ctx.moveTo(proj[0].x, proj[0].y);
-      for (let i = 1; i < proj.length; i++) ctx.lineTo(proj[i].x, proj[i].y);
+      for (let k = 1; k < proj.length; k++) ctx.lineTo(proj[k].x, proj[k].y);
       ctx.closePath();
       ctx.fillStyle = shadeColor(f.color, lit, f.alpha);
       ctx.fill();
       if (f.strokeColor) {
         ctx.strokeStyle = f.strokeColor;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.1;
       } else {
         ctx.strokeStyle = isLight ? "rgba(30,40,65,0.22)" : "rgba(10,14,22,0.45)";
         ctx.lineWidth = 0.9;
@@ -2356,89 +2525,128 @@
       ctx.stroke();
     }
 
-    // Draw Live Neko Screen on 3D quad
+    // Front-to-back hit test array (skip translucent shell if user is clicking internal parts unless shell is targeted)
+    for (let i = renderList.length - 1; i >= 0; i--) {
+      const item = renderList[i];
+      if (item.f.alpha > 0.25) {
+        hitPolys.push({ compId: item.f.compId, pts2d: item.proj });
+      }
+    }
+
     if (screenQuad3D) {
       drawProjectedNekoScreen(screenQuad3D, w, h, scale);
     }
 
-    // Draw S-Curved 28AWG Silicone Neck Wires
-    if (isCompVisible("lcd_wires")) {
+    // S-Curved Silicone Neck Wires
+    if (isCompVisible("lcd_wires") && !isSolo) {
       const oL2 = offL2;
       const oHead = getCompOffset("lcd_wires", offL3);
-      const tfH = makeTransform(oHead, panRad, tiltRad, headPivot);
+      const tfH = makeTransform(oHead, panRad, tiltRad, headPivot, null);
       const pStart = projectPoint(vAdd([0, 22, -4], oL2), w, h, scale);
       const pCtrl1 = projectPoint(vAdd([-14, 38, -14], offNeck), w, h, scale);
       const pCtrl2 = projectPoint(tfH([10, 48, -12]), w, h, scale);
       const pEnd = projectPoint(tfH([0, 56, -4]), w, h, scale);
 
-      const wireColors = ["#ff7eb6", "#7aa2f7", "#3dd68c", "#f6b93b"];
-      wireColors.forEach((wc, wi) => {
+      ["#ff7eb6", "#7aa2f7", "#3dd68c", "#f6b93b"].forEach((wc, wi) => {
         const dx = (wi - 1.5) * 2.5;
         ctx.beginPath();
         ctx.moveTo(pStart.x + dx, pStart.y);
-        ctx.bezierCurveTo(
-          pCtrl1.x + dx * 1.4, pCtrl1.y,
-          pCtrl2.x + dx * 1.4, pCtrl2.y,
-          pEnd.x + dx, pEnd.y
-        );
+        ctx.bezierCurveTo(pCtrl1.x + dx * 1.4, pCtrl1.y, pCtrl2.x + dx * 1.4, pCtrl2.y, pEnd.x + dx, pEnd.y);
         ctx.strokeStyle = wc;
         ctx.lineWidth = 2.4;
         ctx.stroke();
       });
     }
 
-    // Draw Camera FOV Cone & VL53L0X Downward Cliff Cone
-    if (state.showCones) {
+    // Camera FOV & VL53L0X Cones
+    if (state.showCones && !isSolo) {
       if (isCompVisible("vision")) {
-        const tfH = makeTransform(getCompOffset("vision", offL3), panRad, tiltRad, headPivot);
-        const cam0 = projectPoint(tfH([0, 88, 20]), w, h, scale);
+        const tfH = makeTransform(getCompOffset("vision", offL3), panRad, tiltRad, headPivot, null);
+        const cam0 = projectPoint(tfH([0, 88, 21]), w, h, scale);
         const c1 = projectPoint(tfH([-38, 114, 108]), w, h, scale);
         const c2 = projectPoint(tfH([38, 114, 108]), w, h, scale);
         const c3 = projectPoint(tfH([38, 62, 108]), w, h, scale);
         const c4 = projectPoint(tfH([-38, 62, 108]), w, h, scale);
         ctx.save();
         ctx.fillStyle = "rgba(86, 204, 242, 0.08)";
-        ctx.strokeStyle = "rgba(86, 204, 242, 0.38)";
+        ctx.strokeStyle = "rgba(86, 204, 242, 0.35)";
         ctx.lineWidth = 1;
         [[c1, c2], [c2, c3], [c3, c4], [c4, c1]].forEach(([a, b]) => {
-          ctx.beginPath();
-          ctx.moveTo(cam0.x, cam0.y);
-          ctx.lineTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(cam0.x, cam0.y); ctx.lineTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
         });
         ctx.restore();
       }
-
       if (isCompVisible("tof")) {
-        const tf1 = makeTransform(getCompOffset("tof", offL1), 0, 0, null);
+        const tf1 = makeTransform(getCompOffset("tof", offL1), 0, 0, null, null);
         const t0 = projectPoint(tf1([0, -45, 57]), w, h, scale);
         const t1 = projectPoint(tf1([-12, -68, 86]), w, h, scale);
         const t2 = projectPoint(tf1([12, -68, 86]), w, h, scale);
         ctx.save();
         ctx.fillStyle = "rgba(246, 185, 59, 0.16)";
         ctx.strokeStyle = "rgba(246, 185, 59, 0.55)";
-        ctx.beginPath();
-        ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(t2.x, t2.y);
+        ctx.beginPath(); ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(t2.x, t2.y);
         ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
       }
     }
 
-    // Highlight directional insertion arrow when sliding in
-    if (state.slideProgress < 0.98) {
-      const comp = COMPONENTS[state.selectedIdx];
-      const tip = projectPoint([0, comp.step <= 5 ? -35 + offL1[1] : (comp.step <= 9 ? 5 + offL2[1] : 65 + offL3[1]), 0], w, h, scale);
-      ctx.save();
-      ctx.fillStyle = "#ff7eb6";
-      ctx.font = "bold 13px sans-serif";
-      ctx.fillText("⬇ 正在装入：" + comp.name.split(" ")[0], Math.max(14, tip.x - 70), Math.max(60, tip.y - 45));
-      ctx.restore();
+    // Slide-in dashed assembly trajectory guide
+    if (state.slideProgress < 0.98 && !isSolo) {
+      const targetAnchor = pinWorldAnchors[activeComp.id];
+      if (targetAnchor) {
+        const startWorld = vAdd(targetAnchor, activeComp.slideVec);
+        const pFrom = projectPoint(startWorld, w, h, scale);
+        const pTo = projectPoint(targetAnchor, w, h, scale);
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = "#ff7eb6";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(pFrom.x, pFrom.y);
+        ctx.lineTo(pTo.x, pTo.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#ff7eb6";
+        ctx.font = "bold 13px sans-serif";
+        ctx.fillText("⬇ 第 " + activeComp.step + " 步装入：" + activeComp.short, Math.max(14, pTo.x - 65), Math.max(54, pTo.y - 36));
+        ctx.restore();
+      }
     }
 
-    // Update HUD Battery label
+    // Floating Numbered Clickable Pins (1..13)
+    hitPins = [];
+    if (state.showPins && !isSolo) {
+      const dpr = canvas.width / Math.max(1, canvas.getBoundingClientRect().width);
+      const pinRadius = 11.5 * dpr;
+      COMPONENTS.forEach(c => {
+        if (!isCompVisible(c.id)) return;
+        const anchor = pinWorldAnchors[c.id];
+        if (!anchor) return;
+        const p = projectPoint(anchor, w, h, scale);
+        const isSel = c.id === activeComp.id;
+        const isHov = c.id === state.hoveredId;
+
+        hitPins.push({ compId: c.id, step: c.step, name: c.name, x: p.x, y: p.y, r: pinRadius * 1.25 });
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, isSel ? pinRadius * 1.18 : pinRadius, 0, Math.PI * 2);
+        ctx.fillStyle = isSel ? "#ff7eb6" : (isHov ? "#56ccf2" : "rgba(18, 24, 36, 0.88)");
+        ctx.fill();
+        ctx.lineWidth = 2 * dpr;
+        ctx.strokeStyle = isSel ? "#ffffff" : (isHov ? "#ffffff" : (c.layerKey === "l1" ? "#3dd68c" : (c.layerKey === "l2" ? "#7aa2f7" : "#ff7eb6")));
+        ctx.stroke();
+
+        ctx.fillStyle = (isSel || isHov) ? "#11151d" : "#ffffff";
+        ctx.font = `bold ${Math.round(10.5 * dpr)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(c.step), p.x, p.y + 0.5);
+        ctx.restore();
+      });
+    }
+
     const chargeEl = document.getElementById("hudChargeTag");
     if (state.charging) {
       chargeEl.textContent = "⚡ Type-C 充电脉冲中...";
@@ -2452,38 +2660,185 @@
     requestAnimationFrame(render3D);
   }
 
-  // Canvas drag / wheel / hover
-  let dragging = false, lastX = 0, lastY = 0;
+  // Point-in-polygon helper for 3D clicking
+  function pointInPoly(px, py, pts) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = pts[i].x, yi = pts[i].y;
+      const xj = pts[j].x, yj = pts[j].y;
+      const intersect = ((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-6) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function pickAtClientPos(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / Math.max(1, rect.width);
+    const scaleY = canvas.height / Math.max(1, rect.height);
+    const cx = (clientX - rect.left) * scaleX;
+    const cy = (clientY - rect.top) * scaleY;
+
+    // 1. Priority: floating numbered pins
+    for (let i = hitPins.length - 1; i >= 0; i--) {
+      const p = hitPins[i];
+      if (Math.hypot(cx - p.x, cy - p.y) <= p.r) {
+        return p.compId;
+      }
+    }
+    // 2. Fallback: 3D front-to-back polygons
+    for (let i = 0; i < hitPolys.length; i++) {
+      if (pointInPoly(cx, cy, hitPolys[i].pts2d)) {
+        return hitPolys[i].compId;
+      }
+    }
+    return null;
+  }
+
+  let dragging = false, downX = 0, downY = 0, lastX = 0, lastY = 0, movedDist = 0;
   canvas.addEventListener("pointerdown", function(e) {
     dragging = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    downX = lastX = e.clientX;
+    downY = lastY = e.clientY;
+    movedDist = 0;
     state.camLerping = false;
     state.autoSpin = false;
     document.getElementById("btnAutoSpin").classList.remove("active");
     canvas.setPointerCapture(e.pointerId);
   });
+
   canvas.addEventListener("pointermove", function(e) {
     const rect = canvas.getBoundingClientRect();
     state.cursorNdcX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     state.cursorNdcY = (0.5 - (e.clientY - rect.top) / rect.height) * 2;
-    if (!dragging) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    state.yaw += dx * 0.01;
-    state.pitch = Math.max(-0.55, Math.min(1.25, state.pitch + dy * 0.009));
+
+    if (dragging) {
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      movedDist += Math.hypot(dx, dy);
+      lastX = e.clientX;
+      lastY = e.clientY;
+      state.yaw += dx * 0.01;
+      state.pitch = Math.max(-0.55, Math.min(1.25, state.pitch + dy * 0.009));
+      hoverTip.style.display = "none";
+      return;
+    }
+
+    const hitId = pickAtClientPos(e.clientX, e.clientY);
+    state.hoveredId = hitId;
+    if (hitId) {
+      const comp = COMPONENTS.find(c => c.id === hitId);
+      if (comp) {
+        canvas.style.cursor = "pointer";
+        hoverTip.textContent = `第 ${comp.step} 步 · ${comp.short}（点击查看装法）`;
+        hoverTip.style.left = Math.min(rect.width - 210, Math.max(8, e.clientX - rect.left + 14)) + "px";
+        hoverTip.style.top = Math.max(8, e.clientY - rect.top - 28) + "px";
+        hoverTip.style.display = "block";
+      }
+    } else {
+      canvas.style.cursor = "grab";
+      hoverTip.style.display = "none";
+    }
   });
-  canvas.addEventListener("pointerup", function() { dragging = false; });
+
+  canvas.addEventListener("pointerup", function(e) {
+    if (dragging && movedDist < 6) {
+      const hitId = pickAtClientPos(e.clientX, e.clientY);
+      if (hitId) {
+        const idx = COMPONENTS.findIndex(c => c.id === hitId);
+        if (idx >= 0) {
+          selectComponent(idx, true);
+          activateTab("install");
+        }
+      }
+    }
+    dragging = false;
+  });
+
+  canvas.addEventListener("pointerleave", function() {
+    state.hoveredId = null;
+    hoverTip.style.display = "none";
+  });
+
   canvas.addEventListener("wheel", function(e) {
     e.preventDefault();
-    state.zoom = Math.max(0.65, Math.min(1.85, state.zoom - e.deltaY * 0.0009));
+    state.zoom = Math.max(0.65, Math.min(2.15, state.zoom - e.deltaY * 0.0009));
   }, { passive: false });
+
+  // =========================================================================
+  // 4. Studio Modes, Stepper Bar, Tabs & 2D SVG Diagrams
+  // =========================================================================
+  function activateTab(tabName) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+    document.getElementById("tab-install").classList.toggle("active", tabName === "install");
+    document.getElementById("tab-controls").classList.toggle("active", tabName === "controls");
+  }
+
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", function() { activateTab(btn.dataset.tab); });
+  });
+
+  function setStudioMode(mode, keepSelected) {
+    state.studioMode = mode;
+    document.querySelectorAll("[data-studio-mode]").forEach(b => {
+      b.classList.toggle("active", b.dataset.studioMode === mode);
+    });
+
+    const soloBtn = document.getElementById("btnSoloToggle");
+    if (mode === "finished") {
+      state.targetExplode = 0;
+      state.xray = 0.08;
+      state.targetZoom = 1.04;
+      soloBtn.textContent = "🔎 单独看这件";
+    } else if (mode === "exploded") {
+      state.targetExplode = 58;
+      state.xray = 0.65;
+      state.targetZoom = 1.0;
+      soloBtn.textContent = "🔎 单独看这件";
+    } else if (mode === "step") {
+      const comp = COMPONENTS[state.selectedIdx];
+      state.targetExplode = comp.cam.explode;
+      state.xray = 0.58;
+      state.targetZoom = comp.cam.zoom;
+      soloBtn.textContent = "🔎 单独看这件";
+    } else if (mode === "solo") {
+      state.targetExplode = 0;
+      state.targetZoom = 1.65;
+      soloBtn.textContent = "⬆ 装回机身看位置";
+    }
+
+    document.getElementById("rngXray").value = Math.round(state.xray * 100);
+    document.getElementById("valXray").textContent = Math.round(state.xray * 100) + "%";
+    state.camLerping = true;
+    if (!keepSelected) {
+      renderStepper();
+      renderPartsCatalog();
+    }
+  }
+
+  document.querySelectorAll("[data-studio-mode]").forEach(btn => {
+    btn.addEventListener("click", function() {
+      setStudioMode(btn.dataset.studioMode, false);
+    });
+  });
+
+  document.getElementById("btnSoloToggle").addEventListener("click", function() {
+    if (state.studioMode === "solo") {
+      setStudioMode("exploded", false);
+    } else {
+      setStudioMode("solo", false);
+    }
+  });
+
+  document.getElementById("btnTogglePins").addEventListener("click", function() {
+    state.showPins = !state.showPins;
+    this.classList.toggle("active", state.showPins);
+    this.textContent = state.showPins ? "🏷️ 编号圆点 ①~⑬: 开" : "🏷️ 编号圆点 ①~⑬: 关";
+  });
 
   // View preset buttons
   const PRESETS = {
-    iso:   { yaw: -0.58, pitch: 0.36, zoom: 1.05 },
+    iso:   { yaw: -0.58, pitch: 0.36, zoom: 1.04 },
     front: { yaw: 0.0,   pitch: 0.16, zoom: 1.12 },
     side:  { yaw: -1.57, pitch: 0.22, zoom: 1.08 },
     back:  { yaw: 3.10,  pitch: 0.34, zoom: 1.12 },
@@ -2497,7 +2852,7 @@
       const p = PRESETS[btn.dataset.view];
       state.targetYaw = p.yaw;
       state.targetPitch = p.pitch;
-      state.targetZoom = p.zoom;
+      state.targetZoom = state.studioMode === "solo" ? 1.65 : p.zoom;
       state.camLerping = true;
     });
   });
@@ -2510,8 +2865,7 @@
   document.getElementById("btnResetView").addEventListener("click", function() {
     state.targetYaw = -0.58;
     state.targetPitch = 0.36;
-    state.targetZoom = 1.05;
-    state.targetExplode = 0;
+    state.targetZoom = state.studioMode === "solo" ? 1.65 : 1.04;
     state.camLerping = true;
   });
 
@@ -2522,7 +2876,7 @@
   });
 
   document.getElementById("btnQuickExplode").addEventListener("click", function() {
-    state.targetExplode = state.explode > 20 ? 0 : 65;
+    state.targetExplode = state.explode > 20 ? 0 : 62;
     state.camLerping = true;
   });
 
@@ -2574,220 +2928,201 @@
     state.earPaletteIdx = (state.earPaletteIdx + 1) % EAR_PALETTES.length;
   });
 
-  // =========================================================================
-  // 4. Step-by-Step 2D Engineering Cross-Section SVG Diagrams
-  // =========================================================================
   function buildComponentSvg(comp) {
     const svgMap = {
-      chassis: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="20" y="135" width="640" height="20" rx="6" fill="#2b3447" stroke="#56ccf2" stroke-width="2"/>
-          <text x="340" y="149" text-anchor="middle" fill="#e6ecf5" font-size="12" font-weight="700">第1层履带底盘主承载板 (约 124×112mm)</text>
-          <rect x="45" y="95" width="120" height="36" rx="18" fill="#1b202b" stroke="#3dd68c" stroke-width="2"/>
-          <circle cx="72" cy="113" r="14" fill="#4a5568"/><circle cx="138" cy="113" r="14" fill="#4a5568"/>
-          <rect x="515" y="95" width="120" height="36" rx="18" fill="#1b202b" stroke="#3dd68c" stroke-width="2"/>
-          <circle cx="542" cy="113" r="14" fill="#4a5568"/><circle cx="608" cy="113" r="14" fill="#4a5568"/>
-          <rect x="195" y="102" width="105" height="30" rx="4" fill="#d4a64a" stroke="#fff" stroke-width="1"/>
-          <text x="247" y="121" text-anchor="middle" fill="#111" font-size="11" font-weight="700">左 N20 6V 150RPM</text>
-          <rect x="380" y="102" width="105" height="30" rx="4" fill="#d4a64a" stroke="#fff" stroke-width="1"/>
-          <text x="432" y="121" text-anchor="middle" fill="#111" font-size="11" font-weight="700">右 N20 6V 150RPM</text>
-          <path d="M247,102 L247,55 L340,55" fill="none" stroke="#ff7eb6" stroke-width="2" stroke-dasharray="5 3"/>
-          <path d="M432,102 L432,55 L340,55" fill="none" stroke="#7aa2f7" stroke-width="2" stroke-dasharray="5 3"/>
-          <rect x="270" y="34" width="140" height="34" rx="8" fill="#233759" stroke="#7aa2f7"/>
-          <text x="340" y="55" text-anchor="middle" fill="#e6ecf5" font-size="12" font-weight="700">去往 TB6612 M1 / M2</text>
-          <text x="340" y="192" text-anchor="middle" fill="#9aa7bd" font-size="12">⬇ 电机从内侧卡入抱座并用 M2.5 螺丝锁紧，电机轴直接驱动履带主动轮</text>
-        </svg>`,
-      battery: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="40" y="150" width="600" height="14" rx="4" fill="#2b3447"/>
-          <rect x="120" y="78" width="220" height="68" rx="10" fill="#1e2533" stroke="#3dd68c" stroke-width="2"/>
-          <rect x="135" y="88" width="190" height="22" rx="11" fill="#22b8a0"/>
-          <text x="230" y="103" text-anchor="middle" fill="#0d1512" font-size="11" font-weight="700">18650 可充锂电 #1 (3.7V)  [+]</text>
-          <rect x="135" y="116" width="190" height="22" rx="11" fill="#22b8a0"/>
-          <text x="230" y="131" text-anchor="middle" fill="#0d1512" font-size="11" font-weight="700">18650 可充锂电 #2 (3.7V)  [-]</text>
-          <line x1="340" y1="112" x2="405" y2="112" stroke="#f6b93b" stroke-width="3"/>
-          <rect x="405" y="80" width="150" height="64" rx="8" fill="#19594b" stroke="#3dd68c" stroke-width="2"/>
-          <text x="480" y="104" text-anchor="middle" fill="#e6ecf5" font-size="12" font-weight="700">2S Type-C 充放保护板</text>
-          <text x="480" y="123" text-anchor="middle" fill="#9bd0ff" font-size="11">B+ / BM / B- 均衡保护</text>
-          <rect x="555" y="98" width="38" height="24" rx="5" fill="#d0d7e6" stroke="#3dd68c" stroke-width="2"/>
-          <text x="574" y="114" text-anchor="middle" fill="#111" font-size="10" font-weight="700">USB-C</text>
-          <text x="574" y="82" text-anchor="middle" fill="#3dd68c" font-size="11" font-weight="700">齐平车尾外壳直充</text>
-          <text x="340" y="192" text-anchor="middle" fill="#3dd68c" font-size="12" font-weight="700">♻️ 严禁使用一次性干电池！直接插手机 Type-C 充电器即可给 2S 电池满电复活</text>
-        </svg>`,
-      buck: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="45" y="65" width="130" height="58" rx="8" fill="#19594b" stroke="#3dd68c"/>
-          <text x="110" y="91" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">2S 锂电 P+/P-</text>
-          <text x="110" y="109" text-anchor="middle" fill="#3dd68c" font-size="11">6.6V ~ 8.4V</text>
-          <line x1="175" y1="94" x2="225" y2="94" stroke="#ff6b6b" stroke-width="3"/>
-          <rect x="225" y="68" width="105" height="52" rx="8" fill="#4f2228" stroke="#ff6b6b" stroke-width="2"/>
-          <text x="277" y="92" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">船型总开关</text>
-          <text x="277" y="109" text-anchor="middle" fill="#ff9e9e" font-size="10">卡车尾15×10口</text>
-          <line x1="330" y1="94" x2="390" y2="94" stroke="#ff6b6b" stroke-width="3"/>
-          <rect x="390" y="65" width="145" height="58" rx="8" fill="#235a9c" stroke="#7aa2f7" stroke-width="2"/>
-          <text x="462" y="91" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">5V 3A~5A 同步降压</text>
-          <text x="462" y="109" text-anchor="middle" fill="#ffd166" font-size="11">固定 5.0V 稳压输出</text>
-          <line x1="535" y1="94" x2="585" y2="94" stroke="#f6b93b" stroke-width="3"/>
-          <rect x="585" y="74" width="68" height="40" rx="6" fill="#232b3a" stroke="#f6b93b"/>
-          <text x="619" y="98" text-anchor="middle" fill="#f6b93b" font-size="11" font-weight="700">DC-005</text>
-          <path d="M360,94 L360,152 L535,152" fill="none" stroke="#ff6b6b" stroke-width="2.5" stroke-dasharray="5 3"/>
-          <text x="450" y="170" text-anchor="middle" fill="#ff9e9e" font-size="11" font-weight="700">另一分支 7.4V 直接供电机驱动 VM（逻辑与动力物理分流）</text>
-        </svg>`,
-      driver: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="190" y="55" width="300" height="92" rx="10" fill="#24427a" stroke="#7aa2f7" stroke-width="2"/>
-          <text x="340" y="84" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">PCA9685 + TB6612 I2C 电机驱动板</text>
-          <text x="340" y="106" text-anchor="middle" fill="#9bd0ff" font-size="12">螺丝固定在第1层前中部 2 根 M3 铜柱上</text>
-          <text x="340" y="128" text-anchor="middle" fill="#3dd68c" font-size="12">I2C 地址 0x40/0x60 · 只占 GPIO 8 (SDA) &amp; GPIO 38 (SCL)</text>
-          <rect x="45" y="72" width="115" height="55" rx="8" fill="#1b2230" stroke="#ff6b6b"/>
-          <text x="102" y="96" text-anchor="middle" fill="#ff9e9e" font-size="11" font-weight="700">VM 接 7.4V 锂电</text>
-          <text x="102" y="114" text-anchor="middle" fill="#9aa7bd" font-size="10">软件限幅 PWM 80%</text>
-          <rect x="520" y="72" width="115" height="55" rx="8" fill="#1b2230" stroke="#d4a64a"/>
-          <text x="577" y="96" text-anchor="middle" fill="#f6b93b" font-size="11" font-weight="700">M1 / M2 绿端子</text>
-          <text x="577" y="114" text-anchor="middle" fill="#9aa7bd" font-size="10">直连左右 N20 电机</text>
-          <line x1="160" y1="100" x2="190" y2="100" stroke="#ff6b6b" stroke-width="3"/>
-          <line x1="490" y1="100" x2="520" y2="100" stroke="#f6b93b" stroke-width="3"/>
-          <text x="340" y="185" text-anchor="middle" fill="#9aa7bd" font-size="12">向上穿出 4 根线：VCC(3.3V)、GND、SDA(GPIO8)、SCL(GPIO38)</text>
-        </svg>`,
-      tof: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <path d="M90,115 L360,115 L360,150 L90,150 Z" fill="#2b3447" stroke="#56ccf2"/>
-          <text x="210" y="137" text-anchor="middle" fill="#e6ecf5" font-size="12" font-weight="700">第1层车头前底板</text>
-          <g transform="translate(360,112) rotate(38)">
-            <rect x="-12" y="-16" width="28" height="32" rx="4" fill="#6941a6" stroke="#ff7eb6" stroke-width="2"/>
-            <text x="2" y="4" text-anchor="middle" fill="#fff" font-size="9" font-weight="700">VL53L0X</text>
-          </g>
-          <polygon points="376,120 475,180 420,192" fill="rgba(246,185,59,0.28)" stroke="#f6b93b" stroke-dasharray="4 3"/>
-          <line x1="120" y1="185" x2="455" y2="185" stroke="#3dd68c" stroke-width="3"/>
-          <line x1="455" y1="185" x2="455" y2="212" stroke="#ff6b6b" stroke-width="3" stroke-dasharray="4 2"/>
-          <text x="285" y="177" text-anchor="middle" fill="#3dd68c" font-size="11" font-weight="700">桌面（正常测距约 3~6cm）</text>
-          <text x="550" y="188" text-anchor="middle" fill="#ff6b6b" font-size="12" font-weight="700">桌沿悬空 (&gt;12cm) → 立刻急刹!</text>
-          <text x="530" y="80" text-anchor="middle" fill="#9bd0ff" font-size="11">与电机驱动共用 I2C (GPIO 8/38)</text>
-        </svg>`,
-      pcb: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="130" y="48" width="420" height="122" rx="8" fill="#176138" stroke="#3dd68c" stroke-width="2"/>
-          <circle cx="152" cy="70" r="7" fill="#d6b25e"/><circle cx="528" cy="70" r="7" fill="#d6b25e"/>
-          <circle cx="152" cy="148" r="7" fill="#d6b25e"/><circle cx="528" cy="148" r="7" fill="#d6b25e"/>
-          <text x="340" y="74" text-anchor="middle" fill="#a7f3d0" font-size="12" font-weight="700">PCB v2.0 底板 (90×75mm · 四角 M3 螺柱距 80×65mm)</text>
-          <rect x="245" y="85" width="190" height="58" rx="6" fill="#181d26" stroke="#7aa2f7" stroke-width="2"/>
-          <text x="340" y="113" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">ESP32-S3-N16R8（插在双排母）</text>
-          <text x="340" y="131" text-anchor="middle" fill="#9aa7bd" font-size="10">右侧保持纯塑料天线净空</text>
-          <rect x="136" y="102" width="44" height="32" rx="4" fill="#232833" stroke="#f6b93b"/>
-          <text x="158" y="122" text-anchor="middle" fill="#f6b93b" font-size="10" font-weight="700">DC-005</text>
-          <rect x="136" y="140" width="38" height="22" rx="4" fill="#2d3748" stroke="#56ccf2"/>
-          <text x="155" y="155" text-anchor="middle" fill="#56ccf2" font-size="9">USB-C</text>
-          <text x="340" y="196" text-anchor="middle" fill="#ffd166" font-size="12">主板背面排母多引出：UART1 (GPIO 1/2 去头) + I2C (GPIO 8/38 去底盘)</text>
-        </svg>`,
-      audio_spk: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="95" y="60" width="180" height="86" rx="10" fill="#53338f" stroke="#ff7eb6" stroke-width="2"/>
-          <text x="185" y="96" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">MAX98357A 功放</text>
-          <text x="185" y="116" text-anchor="middle" fill="#ffd1e6" font-size="11">插 PCB v2.0 J_AMP 排母</text>
-          <line x1="275" y1="103" x2="365" y2="103" stroke="#ff6b6b" stroke-width="3"/>
-          <text x="320" y="93" text-anchor="middle" fill="#ff9e9e" font-size="11">绿端子拧紧 4Ω</text>
-          <rect x="365" y="58" width="160" height="90" rx="10" fill="#202633" stroke="#3dd68c" stroke-width="2"/>
-          <text x="445" y="98" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">3020 带腔体喇叭</text>
-          <text x="445" y="118" text-anchor="middle" fill="#3dd68c" font-size="11">EVA泡棉密封贴前音孔</text>
-          <rect x="530" y="62" width="12" height="82" rx="3" fill="#465169"/>
-          <text x="588" y="106" text-anchor="middle" fill="#9bd0ff" font-size="12">机身前出音格栅 🔊</text>
-        </svg>`,
-      mic: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="170" y="60" width="340" height="90" rx="14" fill="#3a4254" stroke="#9aa7bd" stroke-dasharray="5 3"/>
-          <text x="340" y="84" text-anchor="middle" fill="#ffd166" font-size="12" font-weight="700">3mm 慢回弹防震隔音海绵舱（切断齿轮震动传导）</text>
-          <rect x="245" y="95" width="190" height="40" rx="6" fill="#2457a6" stroke="#56ccf2" stroke-width="2"/>
-          <text x="340" y="119" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">INMP441 麦克风 (只接 3.3V!)</text>
-          <circle cx="435" cy="115" r="5" fill="#ff7eb6"/>
-          <text x="570" y="119" text-anchor="middle" fill="#ff7eb6" font-size="12" font-weight="700">外壳前上 Ø1.5mm 收音孔</text>
-          <line x1="442" y1="115" x2="495" y2="115" stroke="#ff7eb6" stroke-width="2"/>
-          <text x="340" y="185" text-anchor="middle" fill="#9aa7bd" font-size="12">软线接 PCB J_MIC1/2：WS=4, SCK=5, SD=6, L/R=GND</text>
-        </svg>`,
-      panel_ui: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="90" y="55" width="500" height="108" rx="12" fill="#202736" stroke="#7aa2f7" stroke-width="2"/>
-          <text x="340" y="80" text-anchor="middle" fill="#e6ecf5" font-size="13" font-weight="700">第2层前面板交互区（软排线引出拧在壳壁）</text>
-          <circle cx="215" cy="118" r="24" fill="#ff7eb6" stroke="#fff" stroke-width="2"/>
-          <text x="215" y="122" text-anchor="middle" fill="#111" font-size="11" font-weight="700">EC11 旋钮</text>
-          <rect x="330" y="100" width="44" height="34" rx="7" fill="#f6b93b"/>
-          <text x="352" y="121" text-anchor="middle" fill="#111" font-size="11" font-weight="700">SW1</text>
-          <rect x="415" y="100" width="44" height="34" rx="7" fill="#56ccf2"/>
-          <text x="437" y="121" text-anchor="middle" fill="#111" font-size="11" font-weight="700">SW2</text>
-          <text x="340" y="190" text-anchor="middle" fill="#3dd68c" font-size="12">EC11 线序(1~5)：GND / GPIO10 / GPIO11 / GPIO12 / 3V3（切勿接 5V）</text>
-        </svg>`,
-      servos: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="190" y="152" width="300" height="16" rx="5" fill="#47556e"/>
-          <text x="340" y="164" text-anchor="middle" fill="#fff" font-size="10">第2层顶盖</text>
-          <rect x="295" y="114" width="90" height="38" rx="6" fill="#202736" stroke="#ff7eb6" stroke-width="2"/>
-          <text x="340" y="137" text-anchor="middle" fill="#ff7eb6" font-size="11" font-weight="700">Pan 舵机 (GPIO17)</text>
-          <path d="M275,70 L275,108 L405,108 L405,70" fill="none" stroke="#9aa7bd" stroke-width="6"/>
-          <rect x="372" y="54" width="54" height="42" rx="6" fill="#2b6cb0" stroke="#7aa2f7" stroke-width="2"/>
-          <text x="399" y="79" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">Tilt (18)</text>
-          <circle cx="275" cy="74" r="7" fill="#3dd68c"/>
-          <text x="190" y="78" text-anchor="middle" fill="#3dd68c" font-size="11" font-weight="700">左侧从动轴分担重量</text>
-          <text x="340" y="30" text-anchor="middle" fill="#ffd166" font-size="12" font-weight="700">⚠️ 装舵盘前务必先通电打到 90° 中位再摆正头壳拧紧螺丝！</text>
-          <text x="340" y="196" text-anchor="middle" fill="#9aa7bd" font-size="12">中心留 Ø10mm 过线孔穿 28AWG 超软硅胶线，严禁用 360° 连续舵机</text>
-        </svg>`,
-      lcd_wires: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="220" y="30" width="240" height="96" rx="14" fill="#1e273a" stroke="#7aa2f7" stroke-width="2"/>
-          <rect x="245" y="46" width="110" height="64" rx="8" fill="#101422" stroke="#ff7eb6"/>
-          <text x="300" y="82" text-anchor="middle" fill="#ff7eb6" font-size="12" font-weight="700">1.54" 彩屏</text>
-          <path d="M340,126 C310,148 370,165 340,185" fill="none" stroke="#ff7eb6" stroke-width="4"/>
-          <path d="M346,126 C316,148 376,165 346,185" fill="none" stroke="#7aa2f7" stroke-width="4"/>
-          <path d="M352,126 C322,148 382,165 352,185" fill="none" stroke="#3dd68c" stroke-width="4"/>
-          <text x="485" y="156" text-anchor="middle" fill="#3dd68c" font-size="12" font-weight="700">⬅ 脖子里留足 S 型余量</text>
-          <text x="485" y="174" text-anchor="middle" fill="#9aa7bd" font-size="11">仅 12 根 28AWG 超软硅胶线</text>
-          <text x="405" y="80" text-anchor="middle" fill="#9bd0ff" font-size="11">头部总重 ≤ 55g</text>
-        </svg>`,
-      vision: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <rect x="190" y="34" width="300" height="122" rx="14" fill="#202838" stroke="#56ccf2" stroke-width="2"/>
-          <rect x="225" y="48" width="120" height="32" rx="6" fill="#111827" stroke="#3dd68c" stroke-width="2"/>
-          <text x="285" y="68" text-anchor="middle" fill="#3dd68c" font-size="11" font-weight="700">XIAO ESP32S3 Sense</text>
-          <rect x="355" y="54" width="26" height="20" rx="4" fill="#000" stroke="#56ccf2"/>
-          <text x="435" y="68" text-anchor="middle" fill="#56ccf2" font-size="11" font-weight="700">OV2640 额头镜头</text>
-          <rect x="225" y="92" width="230" height="48" rx="8" fill="#101422" stroke="#ff7eb6"/>
-          <text x="340" y="120" text-anchor="middle" fill="#ff7eb6" font-size="12" font-weight="700">1.54" ST7789 猫娘屏幕（位于正下方）</text>
-          <text x="340" y="185" text-anchor="middle" fill="#ffd166" font-size="12">只传 4 根线回主控：5V / GND / TX→GPIO2(RX) / RX→GPIO1(TX) · 离线 15fps 追人</text>
-        </svg>`,
-      ears_cap: `
-        <svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
-          <polygon points="245,58 275,20 305,58" fill="rgba(255,126,182,0.35)" stroke="#ff7eb6" stroke-width="2"/>
-          <polygon points="375,58 405,20 435,58" fill="rgba(122,162,247,0.35)" stroke="#7aa2f7" stroke-width="2"/>
-          <rect x="220" y="58" width="240" height="106" rx="16" fill="#283145" stroke="#e6ecf5" stroke-width="2"/>
-          <rect x="255" y="64" width="170" height="10" rx="5" fill="#ff7eb6"/>
-          <text x="340" y="114" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">猫耳导光卡槽 + WS2812B (GPIO9)</text>
-          <text x="340" y="136" text-anchor="middle" fill="#3dd68c" font-size="11">头壳 4 颗 M2 螺丝 · 机身 4 颗 M3 螺丝合盖完工</text>
-          <text x="340" y="192" text-anchor="middle" fill="#9aa7bd" font-size="12">第1/2层用 PETG 保证承重强度，第3层头部与透光猫耳可用光固化树脂打印</text>
-        </svg>`
+      chassis: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="20" y="130" width="640" height="20" rx="6" fill="#2b3447" stroke="#56ccf2" stroke-width="2"/>
+        <text x="340" y="144" text-anchor="middle" fill="#e6ecf5" font-size="12" font-weight="700">第1层履带底盘主承载板 (约 124×112mm)</text>
+        <rect x="45" y="90" width="120" height="36" rx="18" fill="#1b202b" stroke="#3dd68c" stroke-width="2"/>
+        <circle cx="72" cy="108" r="14" fill="#4a5568"/><circle cx="138" cy="108" r="14" fill="#4a5568"/>
+        <rect x="515" y="90" width="120" height="36" rx="18" fill="#1b202b" stroke="#3dd68c" stroke-width="2"/>
+        <circle cx="542" cy="108" r="14" fill="#4a5568"/><circle cx="608" cy="108" r="14" fill="#4a5568"/>
+        <rect x="195" y="97" width="105" height="30" rx="4" fill="#d4a64a"/><text x="247" y="116" text-anchor="middle" fill="#111" font-size="11" font-weight="700">左 N20 150RPM</text>
+        <rect x="380" y="97" width="105" height="30" rx="4" fill="#d4a64a"/><text x="432" y="116" text-anchor="middle" fill="#111" font-size="11" font-weight="700">右 N20 150RPM</text>
+        <path d="M247,97 L247,50 L340,50" fill="none" stroke="#ff7eb6" stroke-width="2" stroke-dasharray="5 3"/>
+        <path d="M432,97 L432,50 L340,50" fill="none" stroke="#7aa2f7" stroke-width="2" stroke-dasharray="5 3"/>
+        <rect x="265" y="28" width="150" height="34" rx="8" fill="#233759" stroke="#7aa2f7"/>
+        <text x="340" y="49" text-anchor="middle" fill="#e6ecf5" font-size="12" font-weight="700">去往 TB6612 M1 / M2</text>
+        <text x="340" y="185" text-anchor="middle" fill="#9aa7bd" font-size="12">⬇ 电机从内侧卡入抱座并用 M2.5 螺丝锁紧，电机轴直接驱动履带主动轮</text>
+      </svg>`,
+      battery: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="40" y="145" width="600" height="14" rx="4" fill="#2b3447"/>
+        <rect x="120" y="72" width="220" height="68" rx="10" fill="#1e2533" stroke="#3dd68c" stroke-width="2"/>
+        <rect x="135" y="82" width="190" height="22" rx="11" fill="#22b8a0"/><text x="230" y="97" text-anchor="middle" fill="#0d1512" font-size="11" font-weight="700">18650 可充锂电 #1 (3.7V)</text>
+        <rect x="135" y="110" width="190" height="22" rx="11" fill="#22b8a0"/><text x="230" y="125" text-anchor="middle" fill="#0d1512" font-size="11" font-weight="700">18650 可充锂电 #2 (3.7V)</text>
+        <line x1="340" y1="106" x2="405" y2="106" stroke="#f6b93b" stroke-width="3"/>
+        <rect x="405" y="74" width="150" height="64" rx="8" fill="#19594b" stroke="#3dd68c" stroke-width="2"/>
+        <text x="480" y="98" text-anchor="middle" fill="#e6ecf5" font-size="12" font-weight="700">2S Type-C 充放保护板</text>
+        <text x="480" y="117" text-anchor="middle" fill="#9bd0ff" font-size="11">B+ / BM / B- 均衡保护</text>
+        <rect x="555" y="92" width="42" height="24" rx="5" fill="#d0d7e6" stroke="#3dd68c" stroke-width="2"/>
+        <text x="576" y="108" text-anchor="middle" fill="#111" font-size="10" font-weight="700">USB-C</text>
+        <text x="340" y="185" text-anchor="middle" fill="#3dd68c" font-size="12" font-weight="700">♻️ 严禁一次性干电池！直接插手机 Type-C 线即可给 2S 电池满电复活</text>
+      </svg>`,
+      buck: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="45" y="60" width="130" height="58" rx="8" fill="#19594b" stroke="#3dd68c"/>
+        <text x="110" y="86" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">2S 锂电 P+/P-</text>
+        <text x="110" y="104" text-anchor="middle" fill="#3dd68c" font-size="11">6.6V ~ 8.4V</text>
+        <line x1="175" y1="89" x2="225" y2="89" stroke="#ff6b6b" stroke-width="3"/>
+        <rect x="225" y="63" width="105" height="52" rx="8" fill="#4f2228" stroke="#ff6b6b" stroke-width="2"/>
+        <text x="277" y="87" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">船型总开关</text>
+        <text x="277" y="104" text-anchor="middle" fill="#ff9e9e" font-size="10">卡车尾15×10口</text>
+        <line x1="330" y1="89" x2="390" y2="89" stroke="#ff6b6b" stroke-width="3"/>
+        <rect x="390" y="60" width="145" height="58" rx="8" fill="#235a9c" stroke="#7aa2f7" stroke-width="2"/>
+        <text x="462" y="86" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">5V 3A~5A 同步降压</text>
+        <text x="462" y="104" text-anchor="middle" fill="#ffd166" font-size="11">固定 5.0V 稳压输出</text>
+        <line x1="535" y1="89" x2="585" y2="89" stroke="#f6b93b" stroke-width="3"/>
+        <rect x="585" y="69" width="68" height="40" rx="6" fill="#232b3a" stroke="#f6b93b"/>
+        <text x="619" y="93" text-anchor="middle" fill="#f6b93b" font-size="11" font-weight="700">DC-005</text>
+        <text x="340" y="165" text-anchor="middle" fill="#ff9e9e" font-size="11.5" font-weight="700">另一分支 7.4V 直接供电机驱动 VM（逻辑与动力物理分流）</text>
+      </svg>`,
+      driver: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="190" y="50" width="300" height="92" rx="10" fill="#24427a" stroke="#7aa2f7" stroke-width="2"/>
+        <text x="340" y="79" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">PCA9685 + TB6612 I2C 电机驱动板</text>
+        <text x="340" y="101" text-anchor="middle" fill="#9bd0ff" font-size="12">螺丝固定在第1层前中部 2 根 M3 铜柱上</text>
+        <text x="340" y="123" text-anchor="middle" fill="#3dd68c" font-size="12">只占 GPIO 8 (SDA) &amp; GPIO 38 (SCL)</text>
+        <rect x="45" y="67" width="115" height="55" rx="8" fill="#1b2230" stroke="#ff6b6b"/>
+        <text x="102" y="91" text-anchor="middle" fill="#ff9e9e" font-size="11" font-weight="700">VM 接 7.4V 锂电</text>
+        <rect x="520" y="67" width="115" height="55" rx="8" fill="#1b2230" stroke="#d4a64a"/>
+        <text x="577" y="91" text-anchor="middle" fill="#f6b93b" font-size="11" font-weight="700">M1 / M2 绿端子</text>
+        <line x1="160" y1="95" x2="190" y2="95" stroke="#ff6b6b" stroke-width="3"/>
+        <line x1="490" y1="95" x2="520" y2="95" stroke="#f6b93b" stroke-width="3"/>
+        <text x="340" y="180" text-anchor="middle" fill="#9aa7bd" font-size="12">向上穿出 4 根线：VCC(3.3V)、GND、SDA(GPIO8)、SCL(GPIO38)</text>
+      </svg>`,
+      tof: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <path d="M90,110 L360,110 L360,145 L90,145 Z" fill="#2b3447" stroke="#56ccf2"/>
+        <text x="210" y="132" text-anchor="middle" fill="#e6ecf5" font-size="12" font-weight="700">第1层车头前底板</text>
+        <g transform="translate(360,107) rotate(38)">
+          <rect x="-12" y="-16" width="28" height="32" rx="4" fill="#6941a6" stroke="#ff7eb6" stroke-width="2"/>
+          <text x="2" y="4" text-anchor="middle" fill="#fff" font-size="9" font-weight="700">VL53L0X</text>
+        </g>
+        <polygon points="376,115 475,175 420,187" fill="rgba(246,185,59,0.28)" stroke="#f6b93b" stroke-dasharray="4 3"/>
+        <line x1="120" y1="180" x2="455" y2="180" stroke="#3dd68c" stroke-width="3"/>
+        <line x1="455" y1="180" x2="455" y2="205" stroke="#ff6b6b" stroke-width="3" stroke-dasharray="4 2"/>
+        <text x="550" y="183" text-anchor="middle" fill="#ff6b6b" font-size="12" font-weight="700">桌沿悬空 → 立刻急刹!</text>
+        <text x="520" y="75" text-anchor="middle" fill="#9bd0ff" font-size="11">与电机驱动共用 I2C (GPIO 8/38)</text>
+      </svg>`,
+      pcb: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="130" y="42" width="420" height="122" rx="8" fill="#176138" stroke="#3dd68c" stroke-width="2"/>
+        <circle cx="152" cy="64" r="7" fill="#d6b25e"/><circle cx="528" cy="64" r="7" fill="#d6b25e"/>
+        <circle cx="152" cy="142" r="7" fill="#d6b25e"/><circle cx="528" cy="142" r="7" fill="#d6b25e"/>
+        <text x="340" y="68" text-anchor="middle" fill="#a7f3d0" font-size="12" font-weight="700">PCB v2.0 底板 (90×75mm · M3 螺柱距 80×65mm)</text>
+        <rect x="245" y="79" width="190" height="58" rx="6" fill="#181d26" stroke="#7aa2f7" stroke-width="2"/>
+        <text x="340" y="107" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">ESP32-S3-N16R8（插双排母）</text>
+        <rect x="136" y="96" width="44" height="32" rx="4" fill="#232833" stroke="#f6b93b"/>
+        <text x="158" y="116" text-anchor="middle" fill="#f6b93b" font-size="10" font-weight="700">DC-005</text>
+        <text x="340" y="190" text-anchor="middle" fill="#ffd166" font-size="12">背面多引出：UART1 (GPIO 1/2 去头) + I2C (GPIO 8/38 去底盘)</text>
+      </svg>`,
+      audio_spk: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="95" y="55" width="180" height="86" rx="10" fill="#53338f" stroke="#ff7eb6" stroke-width="2"/>
+        <text x="185" y="91" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">MAX98357A 功放</text>
+        <text x="185" y="111" text-anchor="middle" fill="#ffd1e6" font-size="11">插 PCB v2.0 J_AMP 排母</text>
+        <line x1="275" y1="98" x2="365" y2="98" stroke="#ff6b6b" stroke-width="3"/>
+        <rect x="365" y="53" width="160" height="90" rx="10" fill="#202633" stroke="#3dd68c" stroke-width="2"/>
+        <text x="445" y="93" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">3020 带腔体喇叭</text>
+        <text x="445" y="113" text-anchor="middle" fill="#3dd68c" font-size="11">EVA泡棉密封贴前音孔</text>
+        <rect x="530" y="57" width="12" height="82" rx="3" fill="#465169"/>
+        <text x="588" y="101" text-anchor="middle" fill="#9bd0ff" font-size="12">前出音格栅 🔊</text>
+      </svg>`,
+      mic: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="170" y="55" width="340" height="90" rx="14" fill="#3a4254" stroke="#9aa7bd" stroke-dasharray="5 3"/>
+        <text x="340" y="79" text-anchor="middle" fill="#ffd166" font-size="12" font-weight="700">3mm 慢回弹防震隔音海绵舱（隔绝齿轮震动）</text>
+        <rect x="245" y="90" width="190" height="40" rx="6" fill="#2457a6" stroke="#56ccf2" stroke-width="2"/>
+        <text x="340" y="114" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">INMP441 麦克风 (只接 3.3V!)</text>
+        <text x="340" y="180" text-anchor="middle" fill="#9aa7bd" font-size="12">软线接 PCB J_MIC1/2：WS=4, SCK=5, SD=6, L/R=GND</text>
+      </svg>`,
+      panel_ui: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="90" y="50" width="500" height="108" rx="12" fill="#202736" stroke="#7aa2f7" stroke-width="2"/>
+        <text x="340" y="75" text-anchor="middle" fill="#e6ecf5" font-size="13" font-weight="700">第2层前面板交互区（软排线引出拧在壳壁）</text>
+        <circle cx="215" cy="113" r="24" fill="#ff7eb6" stroke="#fff" stroke-width="2"/>
+        <text x="215" y="117" text-anchor="middle" fill="#111" font-size="11" font-weight="700">EC11 旋钮</text>
+        <rect x="330" y="95" width="44" height="34" rx="7" fill="#f6b93b"/><text x="352" y="116" text-anchor="middle" fill="#111" font-size="11" font-weight="700">SW1</text>
+        <rect x="415" y="95" width="44" height="34" rx="7" fill="#56ccf2"/><text x="437" y="116" text-anchor="middle" fill="#111" font-size="11" font-weight="700">SW2</text>
+        <text x="340" y="185" text-anchor="middle" fill="#3dd68c" font-size="12">EC11 线序(1~5)：GND / GPIO10 / GPIO11 / GPIO12 / 3V3</text>
+      </svg>`,
+      servos: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="190" y="147" width="300" height="16" rx="5" fill="#47556e"/>
+        <rect x="295" y="109" width="90" height="38" rx="6" fill="#202736" stroke="#ff7eb6" stroke-width="2"/>
+        <text x="340" y="132" text-anchor="middle" fill="#ff7eb6" font-size="11" font-weight="700">Pan 舵机 (GPIO17)</text>
+        <path d="M275,65 L275,103 L405,103 L405,65" fill="none" stroke="#9aa7bd" stroke-width="6"/>
+        <rect x="372" y="49" width="54" height="42" rx="6" fill="#2b6cb0" stroke="#7aa2f7" stroke-width="2"/>
+        <text x="399" y="74" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">Tilt (18)</text>
+        <circle cx="275" cy="69" r="7" fill="#3dd68c"/>
+        <text x="340" y="28" text-anchor="middle" fill="#ffd166" font-size="12" font-weight="700">⚠️ 装舵盘前务必先通电打到 90° 中位再拧紧头壳！</text>
+        <text x="340" y="188" text-anchor="middle" fill="#9aa7bd" font-size="12">中心留 Ø10mm 过线孔穿 28AWG 超软硅胶线，严禁用 360° 连续舵机</text>
+      </svg>`,
+      lcd_wires: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="220" y="26" width="240" height="96" rx="14" fill="#1e273a" stroke="#7aa2f7" stroke-width="2"/>
+        <rect x="245" y="42" width="110" height="64" rx="8" fill="#101422" stroke="#ff7eb6"/>
+        <text x="300" y="78" text-anchor="middle" fill="#ff7eb6" font-size="12" font-weight="700">1.54" 彩屏</text>
+        <path d="M340,122 C310,144 370,161 340,181" fill="none" stroke="#ff7eb6" stroke-width="4"/>
+        <path d="M346,122 C316,144 376,161 346,181" fill="none" stroke="#7aa2f7" stroke-width="4"/>
+        <path d="M352,122 C322,144 382,161 352,181" fill="none" stroke="#3dd68c" stroke-width="4"/>
+        <text x="490" y="152" text-anchor="middle" fill="#3dd68c" font-size="12" font-weight="700">⬅ 脖子里留足 S 型余量</text>
+        <text x="490" y="170" text-anchor="middle" fill="#9aa7bd" font-size="11">仅 12 根 28AWG 超软硅胶线</text>
+      </svg>`,
+      vision: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="190" y="28" width="300" height="122" rx="14" fill="#202838" stroke="#56ccf2" stroke-width="2"/>
+        <rect x="225" y="42" width="120" height="32" rx="6" fill="#111827" stroke="#3dd68c" stroke-width="2"/>
+        <text x="285" y="62" text-anchor="middle" fill="#3dd68c" font-size="11" font-weight="700">XIAO ESP32S3 Sense</text>
+        <rect x="355" y="48" width="26" height="20" rx="4" fill="#000" stroke="#56ccf2"/>
+        <text x="435" y="62" text-anchor="middle" fill="#56ccf2" font-size="11" font-weight="700">OV2640 额头镜头</text>
+        <rect x="225" y="86" width="230" height="48" rx="8" fill="#101422" stroke="#ff7eb6"/>
+        <text x="340" y="114" text-anchor="middle" fill="#ff7eb6" font-size="12" font-weight="700">1.54" ST7789 猫娘屏幕（正下方）</text>
+        <text x="340" y="180" text-anchor="middle" fill="#ffd166" font-size="12">只传 4 根线回主控：5V / GND / TX→GPIO2(RX) / RX→GPIO1(TX)</text>
+      </svg>`,
+      ears_cap: `<svg viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="245,54 275,16 305,54" fill="rgba(255,126,182,0.35)" stroke="#ff7eb6" stroke-width="2"/>
+        <polygon points="375,54 405,16 435,54" fill="rgba(122,162,247,0.35)" stroke="#7aa2f7" stroke-width="2"/>
+        <rect x="220" y="54" width="240" height="106" rx="16" fill="#283145" stroke="#e6ecf5" stroke-width="2"/>
+        <rect x="255" y="60" width="170" height="10" rx="5" fill="#ff7eb6"/>
+        <text x="340" y="110" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">尖猫耳导光卡槽 + WS2812B (GPIO9)</text>
+        <text x="340" y="132" text-anchor="middle" fill="#3dd68c" font-size="11">头壳 4 颗 M2 螺丝 · 机身 4 颗 M3 螺丝合盖完工</text>
+        <text x="340" y="186" text-anchor="middle" fill="#9aa7bd" font-size="12">第1/2层用 PETG 保证承重强度，第3层头部与透光猫耳可用光固化树脂打印</text>
+      </svg>`
     };
     return svgMap[comp.svgType] || "";
   }
 
-  function renderStepList() {
-    const listEl = document.getElementById("stepList");
-    listEl.innerHTML = "";
+  function renderStepper() {
+    const container = document.getElementById("stepPills");
+    container.innerHTML = "";
     COMPONENTS.forEach((c, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      const installed = state.installMode === "step" && idx <= state.selectedIdx;
-      btn.className = "step-item" + (idx === state.selectedIdx ? " active" : "") + (installed ? " installed" : "");
-      btn.innerHTML = `
-        <div class="step-num">${c.step}</div>
-        <div class="step-meta">
-          <div class="step-name">${c.name}</div>
-          <div class="step-sub">
-            <span class="tag layer">${c.layer}</span>
-            <span class="tag ${c.buyTag.includes("新买") ? "buy" : "have"}">${c.buyTag}</span>
-          </div>
-        </div>
-      `;
+      const isDone = state.studioMode === "step" && idx < state.selectedIdx;
+      const isActive = idx === state.selectedIdx;
+      btn.className = "step-pill" + (isActive ? " active" : "") + (isDone ? " done" : "");
+      btn.innerHTML = `<span class="sp-num">第 ${c.step} 步</span><span class="sp-name">${c.short}</span>`;
       btn.addEventListener("click", function() {
+        if (state.studioMode === "finished") setStudioMode("exploded", true);
         selectComponent(idx, true);
+        activateTab("install");
       });
-      listEl.appendChild(btn);
+      container.appendChild(btn);
+    });
+  }
+
+  function renderPartsCatalog() {
+    const grid = document.getElementById("partsCatalog");
+    grid.innerHTML = "";
+    COMPONENTS.forEach((c, idx) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "part-card" + (idx === state.selectedIdx ? " active" : "");
+      card.innerHTML = `
+        <div class="part-card-top">
+          <span class="tag layer-${c.layerKey}">第 ${c.step} 步 · ${c.layer.split(" · ")[0]}</span>
+          <span class="tag ${c.buyTag.includes("新") ? "buy" : "have"}">${c.buyTag}</span>
+        </div>
+        <div class="part-title">${c.name}</div>
+      `;
+      card.addEventListener("click", function() {
+        if (state.studioMode === "finished") setStudioMode("exploded", true);
+        selectComponent(idx, true);
+        activateTab("install");
+        document.getElementById("section-studio").scrollIntoView({ behavior: "smooth" });
+      });
+      grid.appendChild(card);
     });
   }
 
@@ -2799,14 +3134,16 @@
       state.slideProgress = 0;
       state.targetYaw = comp.cam.yaw;
       state.targetPitch = comp.cam.pitch;
-      state.targetZoom = comp.cam.zoom;
-      state.targetExplode = comp.cam.explode;
+      state.targetZoom = state.studioMode === "solo" ? 1.65 : comp.cam.zoom;
+      if (state.studioMode === "step") {
+        state.targetExplode = comp.cam.explode;
+      }
       state.camLerping = true;
     }
 
     document.getElementById("hudFocusName").textContent = `${comp.step}. ${comp.name}`;
-    document.getElementById("sideInstallStep").textContent = `第 ${comp.step} / ${COMPONENTS.length} 件`;
-    document.getElementById("installStepLabel").textContent = `${comp.step} / ${COMPONENTS.length}`;
+    document.getElementById("sideInstallStep").textContent = `第 ${comp.step} / ${COMPONENTS.length} 步`;
+    document.getElementById("stepperHeadline").textContent = `第 ${comp.step} 步 / 共 ${COMPONENTS.length} 步 — ${comp.name}`;
     document.getElementById("detailTitle").textContent = `第 ${comp.step} 步：${comp.name}`;
     document.getElementById("detailSubtitle").textContent = `所属位置：${comp.layer} · 来源：${comp.buyTag}`;
     document.getElementById("detailSvgBox").innerHTML = buildComponentSvg(comp);
@@ -2818,53 +3155,41 @@
     fillList("detailWireList", comp.wire);
     fillList("detailPitfallList", comp.pitfall);
 
-    renderStepList();
+    renderStepper();
+    renderPartsCatalog();
   }
 
   document.getElementById("btnPrevStep").addEventListener("click", function() {
+    if (state.studioMode === "finished") setStudioMode("step", true);
     selectComponent(state.selectedIdx - 1, true);
+    activateTab("install");
   });
   document.getElementById("btnNextStep").addEventListener("click", function() {
+    if (state.studioMode === "finished") setStudioMode("step", true);
     selectComponent(state.selectedIdx + 1, true);
+    activateTab("install");
   });
   document.getElementById("btnReplaySlide").addEventListener("click", function() {
+    if (state.studioMode === "finished") setStudioMode("step", true);
     selectComponent(state.selectedIdx, true);
-  });
-
-  document.getElementById("modeStepBtn").addEventListener("click", function() {
-    state.installMode = "step";
-    this.classList.add("active");
-    document.getElementById("modeXrayBtn").classList.remove("active");
-    renderStepList();
-  });
-
-  document.getElementById("modeXrayBtn").addEventListener("click", function() {
-    state.installMode = "xray";
-    this.classList.add("active");
-    document.getElementById("modeStepBtn").classList.remove("active");
-    state.xray = Math.max(state.xray, 0.55);
-    document.getElementById("rngXray").value = Math.round(state.xray * 100);
-    document.getElementById("valXray").textContent = Math.round(state.xray * 100) + "%";
-    renderStepList();
   });
 
   document.getElementById("btnAutoAssemble").addEventListener("click", function() {
     if (state.autoPlayTimer) {
       clearInterval(state.autoPlayTimer);
       state.autoPlayTimer = null;
-      this.textContent = "▶ 自动逐步装机动画";
+      this.textContent = "▶ 自动从第1步装到第13步";
       return;
     }
-    state.installMode = "step";
-    document.getElementById("modeStepBtn").classList.add("active");
-    document.getElementById("modeXrayBtn").classList.remove("active");
+    setStudioMode("step", true);
     selectComponent(0, true);
+    activateTab("install");
     this.textContent = "⏸ 暂停自动装机";
     state.autoPlayTimer = setInterval(() => {
       if (state.selectedIdx >= COMPONENTS.length - 1) {
         clearInterval(state.autoPlayTimer);
         state.autoPlayTimer = null;
-        document.getElementById("btnAutoAssemble").textContent = "▶ 自动逐步装机动画";
+        document.getElementById("btnAutoAssemble").textContent = "▶ 自动从第1步装到第13步";
         return;
       }
       selectComponent(state.selectedIdx + 1, true);
@@ -2880,7 +3205,6 @@
 
     document.getElementById("wiringTopologyBox").innerHTML = `
       <svg viewBox="0 0 920 390" xmlns="http://www.w3.org/2000/svg">
-        <!-- Blocks -->
         <rect x="20" y="30" width="190" height="115" rx="12" fill="#194d42" stroke="#3dd68c" stroke-width="2"/>
         <text x="115" y="58" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">🔋 2S 可充 18650 电池组</text>
         <text x="115" y="79" text-anchor="middle" fill="#a7f3d0" font-size="11">7.4V 标称 / 8.4V 满电</text>
@@ -2915,33 +3239,28 @@
         <text x="787" y="315" text-anchor="middle" fill="#e6ecf5" font-size="11">PCA9685+TB6612 → 双 N20</text>
         <text x="787" y="335" text-anchor="middle" fill="#3dd68c" font-size="11">VL53L0X 测桌沿防跌落急刹</text>
 
-        <!-- Wires: 7.4V Power -->
         <g opacity="${op("power7v")}">
           <path d="M115,145 L115,210" fill="none" stroke="#ff6b6b" stroke-width="3.5"/>
           <path d="M210,85 L270,85 L270,342 L680,342" fill="none" stroke="#ff6b6b" stroke-width="3.5"/>
           <text x="465" y="362" text-anchor="middle" fill="#ff8f8f" font-size="11.5" font-weight="700">7.4V 动力直通驱动板 VM（电机拉满不拖垮主控）</text>
         </g>
 
-        <!-- Wires: 5V Logic & Servo -->
         <g opacity="${op("power5v")}">
           <path d="M210,250 L330,250" fill="none" stroke="#f6b93b" stroke-width="3.5"/>
           <text x="270" y="241" text-anchor="middle" fill="#f6b93b" font-size="11" font-weight="700">5V 3A→DC005</text>
           <path d="M570,210 L680,210" fill="none" stroke="#f6b93b" stroke-width="2.5" stroke-dasharray="6 3"/>
         </g>
 
-        <!-- Wires: UART1 Vision -->
         <g opacity="${op("uart")}">
           <path d="M570,130 L625,130 L625,72 L680,72" fill="none" stroke="#56ccf2" stroke-width="3"/>
           <text x="625" y="60" text-anchor="middle" fill="#56ccf2" font-size="11" font-weight="700">UART1: GPIO 1/2 + 5V/GND</text>
         </g>
 
-        <!-- Wires: PWM Servos -->
         <g opacity="${op("pwm")}">
           <path d="M570,180 L680,180" fill="none" stroke="#ff7eb6" stroke-width="3"/>
           <text x="625" y="172" text-anchor="middle" fill="#ff7eb6" font-size="11" font-weight="700">GPIO 17 / 18</text>
         </g>
 
-        <!-- Wires: I2C -->
         <g opacity="${op("i2c")}">
           <path d="M570,248 L625,248 L625,305 L680,305" fill="none" stroke="#3dd68c" stroke-width="3"/>
           <text x="625" y="294" text-anchor="middle" fill="#3dd68c" font-size="11" font-weight="700">I2C: GPIO 8 / 38</text>
@@ -2997,7 +3316,7 @@
         <td style="font-family:var(--mono);font-weight:700;">${idx + 1}</td>
         <td>
           <strong>${item.name}</strong><br>
-          <span class="tag layer">${item.catLabel}</span>
+          <span class="tag layer-l2">${item.catLabel}</span>
         </td>
         <td style="color:var(--text-dim);">${item.spec}</td>
         <td style="white-space:nowrap;">${item.qty}</td>
@@ -3035,7 +3354,6 @@
       inp.addEventListener("input", function() {
         state.paid[inp.dataset.paid] = inp.value;
         persistState();
-        // Update totals without losing input focus
         let pSum = 0;
         BOM_ITEMS.forEach(it => {
           if (state.bought[it.id]) {
@@ -3051,14 +3369,10 @@
       btn.addEventListener("click", function() {
         const compIdx = COMPONENTS.findIndex(c => c.id === btn.dataset.jump);
         if (compIdx >= 0) {
-          state.installMode = "xray";
-          document.getElementById("modeXrayBtn").classList.add("active");
-          document.getElementById("modeStepBtn").classList.remove("active");
-          state.xray = 0.65;
-          document.getElementById("rngXray").value = 65;
-          document.getElementById("valXray").textContent = "65%";
+          setStudioMode("step", true);
           selectComponent(compIdx, true);
-          document.getElementById("section-3d").scrollIntoView({ behavior: "smooth" });
+          activateTab("install");
+          document.getElementById("section-studio").scrollIntoView({ behavior: "smooth" });
         }
       });
     });
@@ -3096,9 +3410,9 @@
     });
   });
 
-  // Sync sidebar active link on scroll
+  // Scroll spy
   const navLinks = document.querySelectorAll("#sideNav .nav-link");
-  const sections = ["section-3d", "section-install", "section-power", "section-bom", "section-remote"]
+  const sections = ["section-studio", "section-power", "section-bom", "section-remote"]
     .map(id => document.getElementById(id));
 
   window.addEventListener("scroll", function() {
@@ -3118,7 +3432,7 @@
     document.getElementById("tierBudgetBtn").classList.remove("active");
   }
   selectComponent(0, false);
-  document.getElementById("hudFocusName").textContent = "整机成品预览（可拖拽旋转 / 点击下方硬件看装配）";
+  setStudioMode("exploded", false);
   renderWiringSvg();
   renderBom();
   requestAnimationFrame(render3D);
