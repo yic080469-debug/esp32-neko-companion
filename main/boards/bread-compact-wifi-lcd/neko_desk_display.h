@@ -185,6 +185,13 @@ public:
     void SetPage(DeskPage page) {
         DisplayLockGuard lock(this);
         current_page_.store(page);
+        if (page != DeskPage::kChat) {
+            suppress_auto_chat_return_ = true;
+            suppress_auto_chat_until_ms_ = esp_timer_get_time() / 1000 + 5000;
+        } else {
+            suppress_auto_chat_return_ = false;
+            suppress_auto_chat_until_ms_ = 0;
+        }
         ApplyPageVisibilityLocked();
         RefreshCurrentPageLocked();
     }
@@ -250,6 +257,8 @@ public:
         pomodoro_running_ = true;
         pomodoro_finished_ = false;
         current_page_.store(DeskPage::kPomodoro);
+        suppress_auto_chat_return_ = true;
+        suppress_auto_chat_until_ms_ = esp_timer_get_time() / 1000 + 5000;
         ApplyPageVisibilityLocked();
         UpdatePomodoroLocked();
         UpdateClockLocked();
@@ -830,7 +839,14 @@ private:
     uint8_t saved_brightness_ = 80;
     int saved_volume_ = 70;
     DeviceState last_device_state_ = kDeviceStateUnknown;
+    bool suppress_auto_chat_return_ = false;
+    int64_t suppress_auto_chat_until_ms_ = 0;
     lv_timer_t* desk_timer_ = nullptr;
+
+    static bool IsVoiceActiveState(DeviceState s) {
+        return s == kDeviceStateConnecting || s == kDeviceStateListening ||
+               s == kDeviceStateSpeaking;
+    }
     lv_timer_t* pet_motion_timer_ = nullptr;
 
     // Kitten overlay layer & main-cat motion (guarded by LVGL lock)
@@ -1674,13 +1690,20 @@ private:
         auto& app = Application::GetInstance();
         DeviceState state = app.GetDeviceState();
 
-        // Auto-return to Gemini Neko page on voice wake-up or active conversation
-        if ((state == kDeviceStateConnecting || state == kDeviceStateListening ||
-             state == kDeviceStateSpeaking) &&
-            state != last_device_state_) {
+        // Auto-return to Gemini Neko page ONLY on a fresh wake-up edge from non-active state,
+        // and never override a page explicitly selected during the current voice session.
+        bool was_active = IsVoiceActiveState(last_device_state_);
+        bool is_active = IsVoiceActiveState(state);
+        int64_t now_ms = esp_timer_get_time() / 1000;
+        if (!is_active) {
+            if (now_ms >= suppress_auto_chat_until_ms_) {
+                suppress_auto_chat_return_ = false;
+            }
+        } else if (!was_active) {
             current_activity_ = "idle";
             main_target_x_ = 0.0f;
-            if (current_page_.load() != DeskPage::kChat) {
+            if (!suppress_auto_chat_return_ && now_ms >= suppress_auto_chat_until_ms_ &&
+                current_page_.load() != DeskPage::kChat) {
                 current_page_.store(DeskPage::kChat);
                 ApplyPageVisibilityLocked();
             }
