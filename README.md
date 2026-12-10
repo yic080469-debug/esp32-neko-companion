@@ -1,6 +1,6 @@
 # ESP32-S3 Gemini Neko AI 语音桌宠伴侣 (`xiaozhi-esp32`)
 
-基于 `xiaozhi-esp32` v2.6.0 深度定制的 **ESP32-S3-N16R8** 桌面 AI 猫娘语音伴侣，融合 **16 组猫娘动态表情/日常动作**、**6 色限时串门小猫分身**、**3 分钟慵懒桌宠节奏**、**猫娘主动语音叫醒闹钟**、**NVS 持久化便签**、**4 页桌搭 UI**、**EC11 上下文交互**，以及配套 **PCB v2.0 开源硬件方案**。
+基于 `xiaozhi-esp32` v2.6.0 深度定制的 **ESP32-S3-N16R8** 桌面 AI 猫娘语音伴侣，融合 **16 组猫娘动态表情/日常动作**、**6 色限时串门小猫分身**、**3 分钟慵懒桌宠节奏**、**猫娘主动语音叫醒闹钟**、**NVS 持久化便签**、**5 页桌搭 UI（含小爱音乐环形进度页）**、**EC11 上下文交互**、**局域网语音点歌联动小爱音箱**，以及配套 **PCB v2.0 开源硬件方案**。
 
 ---
 
@@ -16,13 +16,14 @@
 3. **猫娘主动语音叫醒闹钟 & NVS 持久化便签**
    - 支持定时闹钟（单次/每日重复）与倒计时提醒，到点自动解除晚安静音并触发 `WakeWordInvoke` 让猫娘开口叫醒或播报提醒；断网 7 秒内自动降级本地铃声。
    - 最多保存 3 条屏幕便签与 4 个闹钟至 NVS，断电不丢失。
-4. **4 页桌搭 UI + EC11 旋钮编码器交互**
-   - 页面：`AI猫娘` / `大字时钟` / `番茄钟` / `便签闹钟`
+4. **5 页桌搭 UI + EC11 旋钮编码器交互**
+   - 页面：`AI猫娘` / `大字时钟` / `番茄钟` / `便签闹钟` / `小爱音乐`（番茄钟同款环形进度页：外圈歌曲进度弧、状态与歌单名、长歌名横向平滑滚动、实时 `MM:SS / MM:SS`，后台 FreeRTOS 异步拉取进度，语音点歌时不打断猫娘聊天页，语音切页或双击可查看）
    - EC11：短按对话或启停番茄、双击切页、长按摸摸猫娘/切换主题/重置番茄、旋转调音量/亮度/分钟。
-5. **19 个模型可见 MCP 工具**
+5. **20 个模型可见 MCP 工具**
    - 桌面与番茄钟：`self.desk.switch_page`、`self.desk.night_mode`、`self.pomodoro.start/stop/get_status`
    - 闹钟与便签：`self.alarm.set`、`self.alarm.set_countdown`、`self.alarm.manage`、`self.memo.manage`
    - 猫娘互动与分身：`self.neko.pat`、`self.neko.feed`、`self.neko.status`、`self.neko.emote`、`self.neko.activity`、`self.neko.kittens`
+   - 小爱音箱联动：`self.xiaoai.music`（直连局域网 `XiaoMusic` 服务端，支持语音点歌、放歌单、切歌、停播、切播放模式、调小爱音量、查当前播放、列歌单与 NVS 配置服务地址）
    - 系统内置：`self.get_device_status`、`self.audio_speaker.set_volume`、`self.screen.set_brightness`、`self.screen.set_theme`
 
 ---
@@ -41,7 +42,7 @@
 
 ## 目录与编译烧录
 
-- 板级源码：`main/boards/bread-compact-wifi-lcd/`（`config.h`、`compact_wifi_board_lcd.cc`、`neko_desk_display.h`、`neko_desk_state.h`）
+- 板级源码：`main/boards/bread-compact-wifi-lcd/`（`config.h`、`compact_wifi_board_lcd.cc`、`neko_desk_display.h`、`neko_desk_state.h`、`xiaoai_music_client.h`）
 - 电脑端无线 MCP：`pc_mcp/`（基于 `xiaozhi.me` 云端 WebSocket MCP 接入点实现无线电脑切歌/音量/锁屏/定时关机/打开软件与网站，不改动 ESP32 固件，见 [pc_mcp/README.md](pc_mcp/README.md)）
 - 动图生成：`scripts/gen_neko_emojis.py`（可用环境变量 `NEKO_ASSETS_DIR` 指定素材目录）
 - 硬件与 PCB v2.0：`hardware/pcb/`（嘉立创 API 脚本与 Gerber）、`hardware/tests/`（MicroPython 硬件测试脚本）、`hardware/ESP32桌面AI语音伴侣采购与路线清单.md`

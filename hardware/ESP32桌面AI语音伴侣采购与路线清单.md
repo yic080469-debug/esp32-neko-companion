@@ -172,7 +172,7 @@ flowchart LR
 
 ## 五、后续软件与 4060 电脑联动建议
 
-1. **固件现状（已全项落地 ✅）**：已基于 `xiaozhi-esp32` v2.6.0（`bread-compact-wifi-lcd`）完成深度定制并烧录验通——包含 **4 页桌搭 UI**（`AI猫娘` / `大字时钟` / `番茄钟` / `便签闹钟`）、**16 组猫娘表情与日常动作 GIF + 6 色限时串门小猫**（3 分钟慵懒节奏 + 表情去重防抖）、**猫娘主动语音叫醒闹钟**、**NVS 持久化便签与养成**，以及 **19 个模型可见 MCP 工具**。
+1. **固件现状（已全项落地 ✅）**：已基于 `xiaozhi-esp32` v2.6.0（`bread-compact-wifi-lcd`）完成深度定制并烧录验通——包含 **5 页桌搭 UI**（`AI猫娘` / `大字时钟` / `番茄钟` / `便签闹钟` / `小爱音乐`环形进度页）、**16 组猫娘表情与日常动作 GIF + 6 色限时串门小猫**（3 分钟慵懒节奏 + 表情去重防抖 + 已修复会话切页回跳 Bug）、**猫娘主动语音叫醒闹钟**、**NVS 持久化便签与养成**，以及 **20 个模型可见 MCP 工具**（含 `self.xiaoai.music` 局域网联动备用安卓机 `XiaoMusic` 驱动小爱音箱点歌）。
 2. **Windows 电脑联动与私有后端**：下一步可随时通过 `xiaozhi.me` 的「MCP 接入点」连接本机脚本（语音切歌、调音量、开软件、查 RTX 4060 状态），或按 [桌面语音助手](file:///d:/a%20--%20Gemini/脚本/桌面语音助手/README.md) 思路将语音服务迁到 **RTX 4060 电脑** 上跑 `SenseVoice` + `CosyVoice / GPT-SoVITS` + MCP 工具链，实现 1～1.5 秒级延迟对话与本地私有化运行。
 
 ---
@@ -182,7 +182,8 @@ flowchart LR
 - **个人 GitHub 仓库（Private 私有）**：[yic080469-debug/esp32-neko-companion](https://github.com/yic080469-debug/esp32-neko-companion)
 - **本地仓库目录**：`D:\03_DevEnvironments\xiaozhi-esp32`（`origin` 指向个人仓库，`upstream` 保留官方 `78/xiaozhi-esp32`）
 - **仓库核心目录**：
-  - `main/boards/bread-compact-wifi-lcd/`：板级配置、4 页桌搭 UI、猫娘桌宠引擎、19 个 MCP 工具与 NVS 闹钟/便签/养成
+  - `main/boards/bread-compact-wifi-lcd/`：板级配置、5 页桌搭 UI（含 `小爱音乐` 环形进度页）、猫娘桌宠引擎、20 个 MCP 工具（含 `self.xiaoai.music`）与 NVS 闹钟/便签/养成
+  - `pc_mcp/`：Windows 电脑端无线 MCP 接入点（媒控、音量、锁屏息屏定时关机、软件与网站启动）
   - `scripts/gen_neko_emojis.py`：16 组大猫娘动作 GIF 与 6 色 Q 版小猫生成器
   - `hardware/pcb/`：PCB v2.0 嘉立创自动生成脚本（`build_easyeda_v1.py` / `build_easyeda_v2.py`）与打样 Gerber
   - `hardware/tests/`：MicroPython 屏幕与全硬件测试脚本
