@@ -9,9 +9,12 @@
 #include "lvgl_theme.h"
 #include "neko_desk_state.h"
 #include "settings.h"
+#include "xiaoai_music_client.h"
 
 #include <esp_random.h>
 #include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #include <algorithm>
 #include <atomic>
@@ -29,6 +32,7 @@ enum class DeskPage : int {
     kClock = 1,
     kPomodoro = 2,
     kMemo = 3,
+    kMusic = 4,
 };
 
 class NekoDeskDisplay : public SpiLcdDisplay {
@@ -83,6 +87,7 @@ public:
         CreateClockPageLocked(screen, text_font);
         CreatePomodoroPageLocked(screen, text_font);
         CreateMemoPageLocked(screen, text_font);
+        CreateMusicPageLocked(screen, text_font);
         ApplyPageVisibilityLocked();
 
         if (desk_timer_ == nullptr) {
@@ -178,6 +183,15 @@ public:
         if (memo_hint_label_ != nullptr) {
             lv_obj_set_style_text_font(memo_hint_label_, text_font, 0);
         }
+        if (music_status_label_ != nullptr) {
+            lv_obj_set_style_text_font(music_status_label_, text_font, 0);
+        }
+        if (music_title_label_ != nullptr) {
+            lv_obj_set_style_text_font(music_title_label_, text_font, 0);
+        }
+        if (music_hint_label_ != nullptr) {
+            lv_obj_set_style_text_font(music_hint_label_, text_font, 0);
+        }
     }
 
     DeskPage GetPage() const { return current_page_.load(); }
@@ -192,12 +206,23 @@ public:
             suppress_auto_chat_return_ = false;
             suppress_auto_chat_until_ms_ = 0;
         }
+        if (page == DeskPage::kMusic) {
+            music_poll_countdown_ = 0;
+            StartMusicPollAsync();
+        }
         ApplyPageVisibilityLocked();
         RefreshCurrentPageLocked();
     }
 
+    void TriggerMusicPollSoon() {
+        music_poll_countdown_ = 0;
+        if (current_page_.load() == DeskPage::kMusic) {
+            StartMusicPollAsync();
+        }
+    }
+
     const char* NextPage() {
-        int next = (static_cast<int>(current_page_.load()) + 1) % 4;
+        int next = (static_cast<int>(current_page_.load()) + 1) % 5;
         auto target = static_cast<DeskPage>(next);
         SetPage(target);
         switch (target) {
@@ -207,6 +232,8 @@ public:
                 return "番茄钟";
             case DeskPage::kMemo:
                 return "便签闹钟";
+            case DeskPage::kMusic:
+                return "小爱音乐";
             case DeskPage::kChat:
             default:
                 return "AI猫娘";
@@ -814,6 +841,8 @@ private:
     static constexpr uint32_t kSubTextColorHex = 0xC4B5FD;
     static constexpr uint32_t kWarnColorHex = 0xFBBF24;
     static constexpr uint32_t kDoneColorHex = 0x34D399;
+    static constexpr uint32_t kMusicColorHex = 0x38BDF8;
+    static constexpr uint32_t kOfflineColorHex = 0x64748B;
     static constexpr size_t kMaxKittens = 4;
     static constexpr int kAutoActionIntervalSec = 180;
     static constexpr int64_t kEmotionCooldownMs = 2500;
@@ -883,14 +912,29 @@ private:
     lv_obj_t* memo_body_label_ = nullptr;
     lv_obj_t* memo_hint_label_ = nullptr;
 
+    // XiaoAi music visualizer page widgets
+    lv_obj_t* music_page_ = nullptr;
+    lv_obj_t* music_arc_ = nullptr;
+    lv_obj_t* music_status_label_ = nullptr;
+    lv_obj_t* music_title_label_ = nullptr;
+    lv_obj_t* music_time_label_ = nullptr;
+    lv_obj_t* music_hint_label_ = nullptr;
+    std::string last_music_title_;
+
     // Pomodoro state (guarded by LVGL lock)
     int pomodoro_preset_min_ = 25;
     int pomodoro_remaining_sec_ = 25 * 60;
     bool pomodoro_running_ = false;
     bool pomodoro_finished_ = false;
 
+    // Music async poll state
+    std::atomic<bool> music_poll_in_flight_{false};
+    std::atomic<int> music_poll_countdown_{0};
+
     // Persistent desk state, alarm dispatch & autonomous scheduler (guarded by leaf state_mutex_)
     std::mutex state_mutex_;
+    XiaoAiMusicStatus music_status_;
+    bool music_ever_polled_ = false;
     NekoDeskState state_;
     std::string last_emotion_;
     int64_t last_emotion_ms_ = 0;
@@ -1044,6 +1088,63 @@ private:
         lv_obj_align(memo_hint_label_, LV_ALIGN_BOTTOM_MID, 0, -14);
     }
 
+    void CreateMusicPageLocked(lv_obj_t* screen, const lv_font_t* text_font) {
+        music_page_ = CreatePageCardLocked(screen);
+        music_arc_ = CreateRingArcLocked(music_page_, kMusicColorHex);
+        lv_arc_set_range(music_arc_, 0, 1000);
+
+        music_status_label_ = lv_label_create(music_page_);
+        lv_obj_set_style_text_font(music_status_label_, text_font, 0);
+        lv_obj_set_style_text_color(music_status_label_, lv_color_hex(kSubTextColorHex), 0);
+        lv_label_set_text(music_status_label_, "小爱音乐");
+        lv_obj_align(music_status_label_, LV_ALIGN_CENTER, 0, -52);
+
+        music_title_label_ = lv_label_create(music_page_);
+        lv_obj_set_width(music_title_label_, 176);
+        lv_label_set_long_mode(music_title_label_, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_set_style_text_align(music_title_label_, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(music_title_label_, text_font, 0);
+        lv_obj_set_style_text_color(music_title_label_, lv_color_white(), 0);
+        lv_label_set_text(music_title_label_, "正在同步...");
+        lv_obj_align(music_title_label_, LV_ALIGN_CENTER, 0, -8);
+        last_music_title_ = "正在同步...";
+
+        music_time_label_ = lv_label_create(music_page_);
+        lv_obj_set_style_text_font(music_time_label_, &lv_font_montserrat_20, 0);
+        lv_obj_set_style_text_color(music_time_label_, lv_color_hex(kMusicColorHex), 0);
+        lv_label_set_text(music_time_label_, "--:-- / --:--");
+        lv_obj_align(music_time_label_, LV_ALIGN_CENTER, 0, 28);
+
+        music_hint_label_ = lv_label_create(music_page_);
+        lv_obj_set_style_text_font(music_hint_label_, text_font, 0);
+        lv_obj_set_style_text_color(music_hint_label_, lv_color_hex(0xA5B4FC), 0);
+        lv_label_set_text(music_hint_label_, "语音点歌 · 双击切页");
+        lv_obj_align(music_hint_label_, LV_ALIGN_BOTTOM_MID, 0, -14);
+    }
+
+    static void MusicPollTask(void* arg) {
+        auto* self = static_cast<NekoDeskDisplay*>(arg);
+        XiaoAiMusicClient client;
+        XiaoAiMusicStatus st;
+        client.FetchStatus(st, 2000);
+        {
+            std::lock_guard<std::mutex> slock(self->state_mutex_);
+            self->music_status_ = std::move(st);
+            self->music_ever_polled_ = true;
+        }
+        self->music_poll_in_flight_.store(false);
+        vTaskDelete(nullptr);
+    }
+
+    void StartMusicPollAsync() {
+        if (music_poll_in_flight_.exchange(true)) {
+            return;
+        }
+        if (xTaskCreate(MusicPollTask, "xm_poll", 5120, this, 2, nullptr) != pdPASS) {
+            music_poll_in_flight_.store(false);
+        }
+    }
+
     void ApplyPageVisibilityLocked() {
         auto page = current_page_.load();
         bool show_kittens = (page == DeskPage::kChat && !night_mode_.load());
@@ -1086,6 +1187,14 @@ private:
                 lv_obj_move_foreground(memo_page_);
             } else {
                 lv_obj_add_flag(memo_page_, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+        if (music_page_ != nullptr) {
+            if (page == DeskPage::kMusic) {
+                lv_obj_remove_flag(music_page_, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_move_foreground(music_page_);
+            } else {
+                lv_obj_add_flag(music_page_, LV_OBJ_FLAG_HIDDEN);
             }
         }
     }
@@ -1604,6 +1713,64 @@ private:
         }
     }
 
+    void UpdateMusicLocked() {
+        if (music_page_ == nullptr) {
+            return;
+        }
+        XiaoAiMusicStatus st;
+        bool polled = false;
+        {
+            std::lock_guard<std::mutex> slock(state_mutex_);
+            st = music_status_;
+            polled = music_ever_polled_;
+        }
+
+        std::string status_text;
+        std::string title_text;
+        std::string time_text = "--:-- / --:--";
+        std::string hint_text;
+        int arc_val = 0;
+        uint32_t arc_color = kMusicColorHex;
+
+        if (!polled) {
+            status_text = "小爱音乐";
+            title_text = "正在同步...";
+            hint_text = "连接备用机中...";
+        } else if (!st.online) {
+            status_text = "小爱音乐未连接";
+            title_text = "备用机离线";
+            hint_text = "检查 192.168.1.3:8090";
+            arc_color = kOfflineColorHex;
+        } else {
+            title_text = st.cur_music.empty() ? "暂无播放" : st.cur_music;
+            status_text = st.is_playing ? "播放中" : "已暂停";
+            if (!st.cur_playlist.empty()) {
+                status_text += " · " + st.cur_playlist;
+            }
+            status_text = Utf8Truncate(status_text, 28);
+            if (st.duration > 0) {
+                int off = std::clamp(st.offset, 0, st.duration);
+                arc_val = std::clamp(off * 1000 / st.duration, 0, 1000);
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%02d:%02d / %02d:%02d",
+                         off / 60, off % 60, st.duration / 60, st.duration % 60);
+                time_text = buf;
+            }
+            arc_color = st.is_playing ? kMusicColorHex : kWarnColorHex;
+            hint_text = "语音点歌 · 双击切页";
+        }
+
+        lv_label_set_text(music_status_label_, status_text.c_str());
+        if (title_text != last_music_title_) {
+            lv_label_set_text(music_title_label_, title_text.c_str());
+            last_music_title_ = title_text;
+        }
+        lv_label_set_text(music_time_label_, time_text.c_str());
+        lv_label_set_text(music_hint_label_, hint_text.c_str());
+        lv_arc_set_value(music_arc_, arc_val);
+        lv_obj_set_style_arc_color(music_arc_, lv_color_hex(arc_color), LV_PART_INDICATOR);
+    }
+
     void RefreshCurrentPageLocked() {
         auto page = current_page_.load();
         if (page == DeskPage::kClock) {
@@ -1612,6 +1779,8 @@ private:
             UpdatePomodoroLocked();
         } else if (page == DeskPage::kMemo) {
             UpdateMemoLocked();
+        } else if (page == DeskPage::kMusic) {
+            UpdateMusicLocked();
         }
     }
 
@@ -1720,6 +1889,22 @@ private:
                     SetEmotionImmediate("happy", true);
                     ShowNotification("番茄钟完成! 休息一下~", 5000);
                 });
+            }
+        }
+
+        if (current_page_.load() == DeskPage::kMusic) {
+            {
+                std::lock_guard<std::mutex> slock(state_mutex_);
+                if (music_status_.online && music_status_.is_playing &&
+                    music_status_.duration > 0 &&
+                    music_status_.offset < music_status_.duration) {
+                    music_status_.offset++;
+                }
+            }
+            int cd = music_poll_countdown_.fetch_sub(1);
+            if (cd <= 1) {
+                music_poll_countdown_.store(5);
+                StartMusicPollAsync();
             }
         }
 

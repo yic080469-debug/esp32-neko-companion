@@ -11,10 +11,57 @@
 #include <cctype>
 #include <string>
 
+struct XiaoAiMusicStatus {
+    bool online = false;
+    bool is_playing = false;
+    std::string cur_music;
+    std::string cur_playlist;
+    int offset = 0;
+    int duration = 0;
+};
+
 class XiaoAiMusicClient {
 public:
     static constexpr const char* kDefaultBaseUrl = "http://192.168.1.3:8090";
     static constexpr const char* kDefaultDid = "2120882838";
+
+    bool FetchStatus(XiaoAiMusicStatus& out, int timeout_ms = 2000) {
+        out = XiaoAiMusicStatus{};
+        const std::string base_url = GetBaseUrl();
+        const std::string did = GetDid();
+        std::string resp;
+        int status = 0;
+        if (!HttpRequest("GET", base_url + "/playingmusic?did=" + did, "", resp, status, timeout_ms)) {
+            return false;
+        }
+        CJsonUniquePtr parsed(cJSON_Parse(resp.c_str()));
+        if (!parsed || !cJSON_IsObject(parsed.get())) {
+            return false;
+        }
+        auto* ret = cJSON_GetObjectItemCaseSensitive(parsed.get(), "ret");
+        if (!cJSON_IsString(ret) || ret->valuestring == nullptr || std::string(ret->valuestring) != "OK") {
+            return false;
+        }
+        out.online = true;
+        if (auto* item = cJSON_GetObjectItemCaseSensitive(parsed.get(), "is_playing")) {
+            out.is_playing = cJSON_IsTrue(item);
+        }
+        if (auto* item = cJSON_GetObjectItemCaseSensitive(parsed.get(), "cur_music");
+            cJSON_IsString(item) && item->valuestring != nullptr) {
+            out.cur_music = item->valuestring;
+        }
+        if (auto* item = cJSON_GetObjectItemCaseSensitive(parsed.get(), "cur_playlist");
+            cJSON_IsString(item) && item->valuestring != nullptr) {
+            out.cur_playlist = item->valuestring;
+        }
+        if (auto* item = cJSON_GetObjectItemCaseSensitive(parsed.get(), "offset"); cJSON_IsNumber(item)) {
+            out.offset = std::max(0, static_cast<int>(item->valuedouble));
+        }
+        if (auto* item = cJSON_GetObjectItemCaseSensitive(parsed.get(), "duration"); cJSON_IsNumber(item)) {
+            out.duration = std::max(0, static_cast<int>(item->valuedouble));
+        }
+        return true;
+    }
 
     std::string Execute(const std::string& action, const std::string& query, int volume,
                         std::string& toast_out) {
@@ -350,7 +397,7 @@ private:
     }
 
     bool HttpRequest(const std::string& method, const std::string& url, std::string body,
-                     std::string& resp_out, int& status_out) {
+                     std::string& resp_out, int& status_out, int timeout_ms = 4000) {
         auto network = Board::GetInstance().GetNetwork();
         if (network == nullptr) {
             resp_out = MakeErrorJson("network not initialized");
@@ -361,7 +408,7 @@ private:
             resp_out = MakeErrorJson("failed to create http client");
             return false;
         }
-        http->SetTimeout(4000);
+        http->SetTimeout(timeout_ms);
         if (method == "POST") {
             http->SetHeader("Content-Type", "application/json");
             http->SetContent(std::move(body));

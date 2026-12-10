@@ -165,7 +165,8 @@ private:
                 app.Schedule([]() { Application::GetInstance().PlaySound(Lang::Sounds::OGG_POPUP); });
                 return;
             }
-            if (display_->GetPage() == DeskPage::kClock || display_->GetPage() == DeskPage::kMemo) {
+            if (display_->GetPage() == DeskPage::kClock || display_->GetPage() == DeskPage::kMemo ||
+                display_->GetPage() == DeskPage::kMusic) {
                 if (display_->IsNightMode()) {
                     display_->SetNightMode(false);
                 } else {
@@ -240,7 +241,7 @@ private:
 
         mcp_server.AddTool(
             "self.desk.switch_page",
-            "Switch desk display page between 'chat' (AI catgirl), 'clock' (big clock), 'pomodoro' (focus timer), and 'memo' (sticky notes & alarms).",
+            "Switch desk display page between 'chat' (AI catgirl), 'clock' (big clock), 'pomodoro' (focus timer), 'memo' (sticky notes & alarms), and 'music' (XiaoAi music progress ring).",
             PropertyList({Property("page", kPropertyTypeString)}),
             [this](const PropertyList& properties) -> ReturnValue {
                 const auto& page = properties["page"].value<std::string>();
@@ -252,8 +253,10 @@ private:
                     display_->SetPage(DeskPage::kPomodoro);
                 } else if (page == "memo") {
                     display_->SetPage(DeskPage::kMemo);
+                } else if (page == "music") {
+                    display_->SetPage(DeskPage::kMusic);
                 } else {
-                    return std::string("{\"error\":\"page must be chat, clock, pomodoro, or memo\"}");
+                    return std::string("{\"error\":\"page must be chat, clock, pomodoro, memo, or music\"}");
                 }
                 return std::string("{\"page\":\"") + page + "\"}";
             });
@@ -420,6 +423,7 @@ private:
                 int volume = properties["volume"].value<int>();
                 std::string toast;
                 std::string result = xiaoai_music_.Execute(action, query, volume, toast);
+                display_->TriggerMusicPollSoon();
                 if (!toast.empty()) {
                     display_->ShowNotification(toast, 3500);
                 }
