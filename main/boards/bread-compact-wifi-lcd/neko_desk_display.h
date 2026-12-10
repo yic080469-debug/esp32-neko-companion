@@ -795,7 +795,7 @@ public:
                 saved_volume_ = codec->output_volume();
             }
             night_mode_.store(true);
-            target_brightness = 15;
+            target_brightness = 0;
             if (bl != nullptr) {
                 bl->SetBrightness(target_brightness, false);
             }
@@ -810,7 +810,8 @@ public:
             }
             SetEmotionImmediate("sleepy");
             SetPage(DeskPage::kClock);
-            ShowNotification("晚安，星瞳去睡觉啦~", 3500);
+            ShowNotification("晚安，星瞳去睡觉啦~", 2500);
+            StartNightStopXiaoAiAsync();
         } else {
             night_mode_.store(false);
             target_brightness = std::max<uint8_t>(saved_brightness_, 70);
@@ -929,6 +930,7 @@ private:
 
     // Music async poll state
     std::atomic<bool> music_poll_in_flight_{false};
+    std::atomic<bool> night_stop_in_flight_{false};
     std::atomic<int> music_poll_countdown_{0};
 
     // Persistent desk state, alarm dispatch & autonomous scheduler (guarded by leaf state_mutex_)
@@ -1142,6 +1144,23 @@ private:
         }
         if (xTaskCreate(MusicPollTask, "xm_poll", 5120, this, 2, nullptr) != pdPASS) {
             music_poll_in_flight_.store(false);
+        }
+    }
+
+    static void NightStopXiaoAiTask(void* arg) {
+        auto* self = static_cast<NekoDeskDisplay*>(arg);
+        XiaoAiMusicClient client;
+        client.StopPlayback(1500);
+        self->night_stop_in_flight_.store(false);
+        vTaskDelete(nullptr);
+    }
+
+    void StartNightStopXiaoAiAsync() {
+        if (night_stop_in_flight_.exchange(true)) {
+            return;
+        }
+        if (xTaskCreate(NightStopXiaoAiTask, "xm_night_stop", 4096, this, 2, nullptr) != pdPASS) {
+            night_stop_in_flight_.store(false);
         }
     }
 
@@ -1784,8 +1803,55 @@ private:
         }
     }
 
-    void FireAlarmOnMainTask(const DeskAlarm& alarm) {
+    struct AlarmWakeupCtx {
+        NekoDeskDisplay* display;
+        std::string label;
+    };
+
+    static void AlarmWakeupHubTask(void* arg) {
+        std::unique_ptr<AlarmWakeupCtx> ctx(static_cast<AlarmWakeupCtx*>(arg));
+        XiaoAiMusicClient client;
+        std::string brief;
+        client.FetchMorningBrief(brief, 2000);
+        client.TriggerAlarmWakeup(12, 2000);
+
+        std::string clean_brief = SanitizeAlarmPromptLabel(brief, 180);
+        std::string prompt = BuildAlarmWakePrompt(ctx->label);
+        if (!clean_brief.empty()) {
+            prompt += "，顺便播报今天：" + clean_brief;
+            prompt = Utf8Truncate(prompt, 240);
+        }
+
+        NekoDeskDisplay* self = ctx->display;
+        std::string label = ctx->label;
+        Application::GetInstance().Schedule([self, label, prompt]() {
+            self->TriggerAlarmPromptOnMainTask(label, prompt);
+        });
+        vTaskDelete(nullptr);
+    }
+
+    void TriggerAlarmPromptOnMainTask(const std::string& display_label, const std::string& prompt) {
         auto& app = Application::GetInstance();
+        DeviceState state = app.GetDeviceState();
+        if (state == kDeviceStateIdle || state == kDeviceStateNotifying) {
+            {
+                std::lock_guard<std::mutex> slock(state_mutex_);
+                alarm_fallback_sec_ = 7;
+                alarm_fallback_second_chime_sec_ = 0;
+                alarm_tts_seen_ = false;
+                alarm_fallback_label_ = display_label;
+                pending_alarm_ttl_sec_ = 0;
+            }
+            app.WakeWordInvoke(prompt);
+        } else {
+            std::lock_guard<std::mutex> slock(state_mutex_);
+            pending_alarm_prompt_ = prompt;
+            pending_alarm_label_ = display_label;
+            pending_alarm_ttl_sec_ = 60;
+        }
+    }
+
+    void FireAlarmOnMainTask(const DeskAlarm& alarm) {
         auto& board = Board::GetInstance();
         std::string display_label = alarm.label.empty() ? "起床" : alarm.label;
 
@@ -1808,23 +1874,21 @@ private:
         SetEmotionImmediate("surprised", true);
         ShowNotification("闹钟: " + display_label, 6000);
 
-        std::string prompt = BuildAlarmWakePrompt(display_label);
-        DeviceState state = app.GetDeviceState();
-        if (state == kDeviceStateIdle || state == kDeviceStateNotifying) {
-            {
-                std::lock_guard<std::mutex> slock(state_mutex_);
-                alarm_fallback_sec_ = 7;
-                alarm_fallback_second_chime_sec_ = 0;
-                alarm_tts_seen_ = false;
-                alarm_fallback_label_ = display_label;
-                pending_alarm_ttl_sec_ = 0;
-            }
-            app.WakeWordInvoke(prompt);
-        } else {
-            std::lock_guard<std::mutex> slock(state_mutex_);
-            pending_alarm_prompt_ = std::move(prompt);
-            pending_alarm_label_ = display_label;
-            pending_alarm_ttl_sec_ = 60;
+        bool is_wakeup_alarm = !alarm.is_countdown ||
+                               alarm.label.empty() ||
+                               alarm.label.find("起床") != std::string::npos ||
+                               alarm.label.find("早起") != std::string::npos ||
+                               alarm.label.find("醒") != std::string::npos;
+
+        if (!is_wakeup_alarm) {
+            TriggerAlarmPromptOnMainTask(display_label, BuildAlarmWakePrompt(display_label));
+            return;
+        }
+
+        auto* ctx = new AlarmWakeupCtx{this, display_label};
+        if (xTaskCreate(AlarmWakeupHubTask, "alarm_hub", 6144, ctx, 2, nullptr) != pdPASS) {
+            delete ctx;
+            TriggerAlarmPromptOnMainTask(display_label, BuildAlarmWakePrompt(display_label));
         }
     }
 

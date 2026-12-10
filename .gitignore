@@ -22,4 +22,8 @@ mmap_generate_*.h
 pc_mcp/*.log
 pc_mcp/*.log.*
 pc_mcp/apps.local.json
+neko_hub/*.log
+neko_hub/*.db
+neko_hub/data/
+neko_hub/captures/
 __pycache__/

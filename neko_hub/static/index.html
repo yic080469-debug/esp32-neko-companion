@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+<title>星瞳 Neko-Hub 家庭中枢</title>
+<style>
+  :root {
+    --bg: #0f131a;
+    --card: #181e28;
+    --border: #273142;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --accent: #ff7eb6;
+    --accent2: #58c4dd;
+    --ok: #3dd68c;
+    --warn: #f5b942;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 74px;
+  }
+  header {
+    padding: 14px 16px;
+    background: linear-gradient(135deg, #1b2230, #151922);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { margin: 0; font-size: 18px; color: var(--accent); }
+  .badge {
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #232c3b;
+    color: var(--muted);
+  }
+  .badge.ok { background: rgba(61,214,140,.16); color: var(--ok); }
+  .badge.warn { background: rgba(245,185,66,.16); color: var(--warn); }
+  main { max-width: 760px; margin: 0 auto; padding: 14px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .card h2 { margin: 0 0 10px; font-size: 15px; color: var(--accent2); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat-box { background: #121720; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+  .stat-label { font-size: 12px; color: var(--muted); }
+  .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+  input, select, textarea {
+    width: 100%;
+    padding: 9px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #10151d;
+    color: var(--text);
+    font-size: 14px;
+  }
+  button {
+    border: none;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--accent);
+    color: #111;
+  }
+  button.sec { background: #263142; color: var(--text); }
+  button.danger { background: rgba(255,107,107,.18); color: var(--danger); padding: 5px 9px; font-size: 12px; }
+  .list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .list-item:last-child { border-bottom: none; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .done-text { text-decoration: line-through; color: var(--muted); }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 10px; }
+  .shot { background: #10151d; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .shot img { width: 100%; height: 115px; object-fit: cover; display: block; cursor: pointer; }
+  .shot-meta { padding: 6px 8px; font-size: 11px; display: flex; justify-content: space-between; align-items: center; }
+  .notice {
+    background: rgba(245,185,66,.12);
+    border: 1px solid rgba(245,185,66,.35);
+    color: #ffd782;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  nav {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    background: #141923;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    height: 58px;
+  }
+  nav button {
+    background: transparent;
+    color: var(--muted);
+    border-radius: 0;
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+  nav button.active { color: var(--accent); border-top: 2px solid var(--accent); }
+  #modal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.85);
+    justify-content: center; align-items: center; z-index: 99; padding: 16px;
+  }
+  #modal img { max-width: 100%; max-height: 88vh; border-radius: 10px; }
+  #toast {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    background: #222b3a; color: #fff; padding: 8px 14px; border-radius: 999px;
+    font-size: 13px; display: none; z-index: 100; border: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🐱 星瞳 Neko-Hub</h1>
+  <span id="hdrBadge" class="badge">连接中...</span>
+</header>
+<div id="toast"></div>
+<main>
+  <!-- Tab 1: Overview & Settings -->
+  <section id="tab-overview" class="tab-panel active">
+    <div class="card">
+      <h2>🌤️ 早安天气与状态</h2>
+      <div id="briefText" style="font-size:15px;line-height:1.6;">加载中...</div>
+      <div class="row" style="margin-top:10px;">
+        <span id="battBadge" class="badge">电池: 未知</span>
+        <span id="mcpBadge" class="badge">云端MCP: 未知</span>
+        <span class="badge ok">小爱安全上限: ≤ 15%</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>⏰ 起床闹钟与全局设置</h2>
+      <div class="grid2">
+        <div>
+          <label>天气城市</label>
+          <input id="cfgCity" value="深圳" />
+        </div>
+        <div>
+          <label>起床歌单（XiaoMusic）</label>
+          <select id="cfgPlaylist"><option value="周杰伦">周杰伦</option></select>
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>起床音量（硬上限 15）</label>
+          <input id="cfgWakeVol" type="number" min="1" max="15" value="15" />
+        </div>
+        <div>
+          <label>叫醒后延迟放歌（秒）</label>
+          <input id="cfgDelay" type="number" min="0" max="60" value="12" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button onclick="saveSettings()">保存设置</button>
+        <button class="sec" onclick="testWakeup()">测试起床放歌 (15音量)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 2: Ledger -->
+  <section id="tab-ledger" class="tab-panel">
+    <div class="card">
+      <h2>💰 本月收支统计</h2>
+      <div class="grid2">
+        <div class="stat-box"><div class="stat-label">本月支出</div><div id="monthExp" class="stat-val">¥0</div></div>
+        <div class="stat-box"><div class="stat-label">今日支出</div><div id="todayExp" class="stat-val">¥0</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>记一笔</h2>
+      <div class="grid2">
+        <div>
+          <label>类型</label>
+          <select id="ledType"><option value="expense">支出</option><option value="income">收入</option></select>
+        </div>
+        <div>
+          <label>金额 (元)</label>
+          <input id="ledAmount" type="number" step="0.01" placeholder="26.5" />
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>分类</label>
+          <input id="ledCat" value="餐饮" />
+        </div>
+        <div>
+          <label>备注</label>
+          <input id="ledNote" placeholder="午饭 / 快递..." />
+        </div>
+      </div>
+      <div style="margin-top:10px;"><button onclick="addLedger()">写入账本</button></div>
+    </div>
+    <div class="card">
+      <h2>最近流水</h2>
+      <div id="ledgerList" class="muted">暂无记录</div>
+    </div>
+  </section>
+
+  <!-- Tab 3: Todos & Memories -->
+  <section id="tab-notes" class="tab-panel">
+    <div class="card">
+      <h2>📝 无限便签与今日待办</h2>
+      <div class="row">
+        <input id="todoText" placeholder="输入待办或便签（今日待办会在早安播报）" style="flex:1;" />
+        <label style="margin:0;display:flex;align-items:center;gap:4px;">
+          <input id="todoToday" type="checkbox" checked style="width:auto;" />今日
+        </label>
+        <button onclick="addTodo()">添加</button>
+      </div>
+      <div id="todoList" style="margin-top:10px;"></div>
+    </div>
+    <div class="card">
+      <h2>🧠 猫娘长期记忆库</h2>
+      <div class="grid2">
+        <input id="memCat" value="偏好" placeholder="分类" />
+        <input id="memText" placeholder="例如：早上7点半起床，不喜欢太吵" />
+      </div>
+      <div style="margin-top:8px;"><button onclick="addMemory()">记住这一条</button></div>
+      <div id="memList" style="margin-top:10px;"></div>
+    </div>
+  </section>
+
+  <!-- Tab 4: Sentry Gallery -->
+  <section id="tab-sentry" class="tab-panel">
+    <div id="camNotice" class="notice" style="display:none;"></div>
+    <div class="card">
+      <h2>📷 看家模式与抓拍</h2>
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <div id="sentryStateText" style="font-weight:700;">状态：未布防</div>
+          <div id="sentryMeta" class="muted">关闭时零拍照省电</div>
+        </div>
+        <div class="row">
+          <button id="sentryBtn" onclick="toggleSentry()">开启看家</button>
+          <button class="sec" onclick="snapNow()">立即拍一张</button>
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:10px;">
+        <div>
+          <label>检测间隔 (秒)</label>
+          <input id="cfgSentryInt" type="number" min="2" max="60" value="4" />
+        </div>
+        <div>
+          <label>冷却时间 (秒)</label>
+          <input id="cfgSentryCd" type="number" min="10" max="600" value="45" />
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>灵敏度阈值 (越小越灵敏)</label>
+          <input id="cfgSentryThr" type="number" step="1" min="3" max="80" value="18" />
+        </div>
+        <div>
+          <label>小爱温和提醒 (≤15%音量)</label>
+          <select id="cfgSentryWarn"><option value="0">静默只存图</option><option value="1">语音轻声提醒</option></select>
+        </div>
+      </div>
+      <div style="margin-top:10px;"><button class="sec" onclick="saveSentryCfg()">保存看家参数</button></div>
+    </div>
+    <div class="card">
+      <h2>🖼️ 局域网抓拍相册</h2>
+      <div id="gallery" class="gallery"></div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="active" onclick="switchTab('overview', this)">概览设置</button>
+  <button onclick="switchTab('ledger', this)">记账本</button>
+  <button onclick="switchTab('notes', this)">便签记忆</button>
+  <button onclick="switchTab('sentry', this)">看家相册</button>
+</nav>
+
+<div id="modal" onclick="this.style.display='none'"><img id="modalImg" src="" alt="capture" /></div>
+
+<script>
+let currentSentryEnabled = false;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'ledger') loadLedger();
+  if (name === 'notes') { loadTodos(); loadMemories(); }
+  if (name === 'sentry') loadSentry();
+}
+async function api(url, opts = {}) {
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  return await res.json();
+}
+async function loadOverview() {
+  const [h, b, s, p] = await Promise.all([
+    api('/api/health'),
+    api('/api/morning-brief'),
+    api('/api/settings'),
+    api('/api/playlists')
+  ]);
+  const hdr = document.getElementById('hdrBadge');
+  hdr.textContent = h.ok ? '在线 24h' : '离线';
+  hdr.className = 'badge ' + (h.ok ? 'ok' : 'warn');
+  const mcp = document.getElementById('mcpBadge');
+  mcp.textContent = h.mcp && h.mcp.connected ? '云端MCP: 已连通' : '云端MCP: 待连';
+  mcp.className = 'badge ' + (h.mcp && h.mcp.connected ? 'ok' : 'warn');
+  const batt = h.bridge && h.bridge.battery;
+  const battEl = document.getElementById('battBadge');
+  if (batt && batt.percentage !== undefined) {
+    battEl.textContent = `电池: ${batt.percentage}% (${batt.status || ''})`;
+    battEl.className = 'badge ok';
+  } else {
+    battEl.textContent = 'Termux:API 待授权';
+    battEl.className = 'badge warn';
+  }
+  document.getElementById('briefText').textContent = b.brief || '暂无';
+  const st = s.settings || {};
+  document.getElementById('cfgCity').value = st.city || '深圳';
+  document.getElementById('cfgWakeVol').value = st.wakeup_volume || 15;
+  document.getElementById('cfgDelay').value = st.wakeup_delay_sec || 12;
+  document.getElementById('cfgSentryInt').value = st.sentry_interval_sec || 4;
+  document.getElementById('cfgSentryCd').value = st.sentry_cooldown_sec || 45;
+  document.getElementById('cfgSentryThr').value = st.sentry_threshold || 18;
+  document.getElementById('cfgSentryWarn').value = st.sentry_xiaoai_warn || '0';
+
+  const sel = document.getElementById('cfgPlaylist');
+  const targetPl = st.wakeup_playlist || '周杰伦';
+  if (p.ok && Array.isArray(p.playlists) && p.playlists.length) {
+    sel.innerHTML = p.playlists.map(x => `<option value="${x.name}">${x.name} (${x.count})</option>`).join('');
+  }
+  sel.value = targetPl;
+}
+async function saveSettings() {
+  const res = await api('/api/settings', {
+    method: 'POST',
+    body: JSON.stringify({
+      city: document.getElementById('cfgCity').value,
+      wakeup_playlist: document.getElementById('cfgPlaylist').value,
+      wakeup_volume: Math.min(15, Math.max(1, Number(document.getElementById('cfgWakeVol').value || 15))),
+      wakeup_delay_sec: Number(document.getElementById('cfgDelay').value || 12),
+    })
+  });
+  document.getElementById('cfgWakeVol').value = res.settings.wakeup_volume;
+  toast('设置已保存（音量上限 ≤ 15）');
+  loadOverview();
+}
+async function testWakeup() {
+  await api('/api/alarm/wakeup', { method: 'POST', body: JSON.stringify({ delay_sec: 1 }) });
+  toast('1秒后将以15音量播放起床歌单');
+}
+async function loadLedger() {
+  const [m, t] = await Promise.all([api('/api/ledger?period=month'), api('/api/ledger?period=today')]);
+  document.getElementById('monthExp').textContent = '¥' + (m.summary.expense_total || 0);
+  document.getElementById('todayExp').textContent = '¥' + (t.summary.expense_total || 0);
+  const el = document.getElementById('ledgerList');
+  if (!m.items.length) { el.innerHTML = '<div class="muted">本月暂无记账</div>'; return; }
+  el.innerHTML = m.items.map(it => `
+    <div class="list-item">
+      <div>
+        <strong>${it.entry_type === 'income' ? '+' : '-'}¥${it.amount}</strong> · ${it.category}
+        <div class="muted">${it.note || ''} (${it.created_at})</div>
+      </div>
+      <button class="danger" onclick="delLedger(${it.id})">删除</button>
+    </div>`).join('');
+}
+async function addLedger() {
+  const amt = Number(document.getElementById('ledAmount').value);
+  if (!amt || amt <= 0) { toast('请输入大于0的金额'); return; }
+  await api('/api/ledger', {
+    method: 'POST',
+    body: JSON.stringify({
+      entry_type: document.getElementById('ledType').value,
+      amount: amt,
+      category: document.getElementById('ledCat').value || '其他',
+      note: document.getElementById('ledNote').value || ''
+    })
+  });
+  document.getElementById('ledAmount').value = '';
+  document.getElementById('ledNote').value = '';
+  toast('已记账');
+  loadLedger();
+}
+async function delLedger(id) { await api('/api/ledger/' + id, { method: 'DELETE' }); loadLedger(); }
+async function loadTodos() {
+  const res = await api('/api/todos');
+  const el = document.getElementById('todoList');
+  if (!res.items.length) { el.innerHTML = '<div class="muted">暂无待办</div>'; return; }
+  el.innerHTML = res.items.map(t => `
+    <div class="list-item">
+      <label style="display:flex;align-items:center;gap:8px;margin:0;color:var(--text);font-size:14px;flex:1;">
+        <input type="checkbox" ${t.done ? 'checked' : ''} style="width:auto;" onchange="toggleTodo(${t.id}, this.checked)" />
+        <span class="${t.done ? 'done-text' : ''}">${t.is_today ? '[今日] ' : ''}${t.content}</span>
+      </label>
+      <button class="danger" onclick="delTodo(${t.id})">删除</button>
+    </div>`).join('');
+}
+async function addTodo() {
+  const text = document.getElementById('todoText').value.trim();
+  if (!text) return;
+  await api('/api/todos', {
+    method: 'POST',
+    body: JSON.stringify({ content: text, is_today: document.getElementById('todoToday').checked })
+  });
+  document.getElementById('todoText').value = '';
+  loadTodos();
+}
+async function toggleTodo(id, done) { await api('/api/todos/' + id, { method: 'PATCH', body: JSON.stringify({ done }) }); loadTodos(); }
+async function delTodo(id) { await api('/api/todos/' + id, { method: 'DELETE' }); loadTodos(); }
+async function loadMemories() {
+  const res = await api('/api/memories');
+  const el = document.getElementById('memList');
+  if (!res.items.length) { el.innerHTML = '<div class="muted">暂无长期记忆</div>'; return; }
+  el.innerHTML = res.items.map(m => `
+    <div class="list-item">
+      <div><span class="badge">${m.category}</span> ${m.content}<div class="muted">${m.created_at}</div></div>
+      <button class="danger" onclick="delMem(${m.id})">删除</button>
+    </div>`).join('');
+}
+async function addMemory() {
+  const text = document.getElementById('memText').value.trim();
+  if (!text) return;
+  await api('/api/memories', {
+    method: 'POST',
+    body: JSON.stringify({ category: document.getElementById('memCat').value || '日常', content: text })
+  });
+  document.getElementById('memText').value = '';
+  loadMemories();
+}
+async function delMem(id) { await api('/api/memories/' + id, { method: 'DELETE' }); loadMemories(); }
+async function loadSentry() {
+  const [stRes, capRes] = await Promise.all([api('/api/sentry/status'), api('/api/sentry/captures')]);
+  const s = stRes.sentry;
+  currentSentryEnabled = !!s.enabled;
+  document.getElementById('sentryStateText').textContent = s.enabled ? '状态：🟢 布防监控中' : '状态：⚪ 未布防';
+  document.getElementById('sentryBtn').textContent = s.enabled ? '关闭看家' : '开启看家';
+  document.getElementById('sentryMeta').textContent = `最近检测: ${s.last_check_at || '无'} | 变化分: ${s.last_score || 0}`;
+  const notice = document.getElementById('camNotice');
+  if (s.last_error) {
+    notice.style.display = 'block';
+    notice.textContent = '⚠️ 相机提示：' + s.last_error;
+  } else {
+    notice.style.display = 'none';
+  }
+  const gal = document.getElementById('gallery');
+  if (!capRes.items.length) { gal.innerHTML = '<div class="muted">暂无抓拍照片</div>'; return; }
+  gal.innerHTML = capRes.items.map(c => `
+    <div class="shot">
+      <img src="/captures/${c.filename}" onclick="showModal('/captures/${c.filename}')" loading="lazy" />
+      <div class="shot-meta">
+        <span>${c.trigger === 'manual' ? '手动' : '异动 ' + c.diff_score}</span>
+        <button class="danger" onclick="delCap(${c.id})">删</button>
+      </div>
+      <div class="shot-meta muted" style="padding-top:0;">${c.created_at}</div>
+    </div>`).join('');
+}
+async function toggleSentry() {
+  await api('/api/sentry/toggle', { method: 'POST', body: JSON.stringify({ enabled: !currentSentryEnabled }) });
+  toast(currentSentryEnabled ? '已关闭看家' : '已开启看家');
+  loadSentry();
+}
+async function snapNow() {
+  toast('正在拍照...');
+  const res = await api('/api/sentry/snap', { method: 'POST' });
+  toast(res.ok ? '抓拍成功' : ('拍照失败: ' + (res.error || '未知错误')));
+  loadSentry();
+}
+async function saveSentryCfg() {
+  await api('/api/settings', {
+    method: 'POST',
+    body: JSON.stringify({
+      sentry_interval_sec: Number(document.getElementById('cfgSentryInt').value || 4),
+      sentry_cooldown_sec: Number(document.getElementById('cfgSentryCd').value || 45),
+      sentry_threshold: Number(document.getElementById('cfgSentryThr').value || 18),
+      sentry_xiaoai_warn: document.getElementById('cfgSentryWarn').value
+    })
+  });
+  toast('看家参数已保存');
+  loadSentry();
+}
+async function delCap(id) { await api('/api/sentry/captures/' + id, { method: 'DELETE' }); loadSentry(); }
+function showModal(src) {
+  document.getElementById('modalImg').src = src;
+  document.getElementById('modal').style.display = 'flex';
+}
+loadOverview();
+</script>
+</body>
+</html>

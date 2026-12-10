@@ -24,6 +24,68 @@ class XiaoAiMusicClient {
 public:
     static constexpr const char* kDefaultBaseUrl = "http://192.168.1.3:8090";
     static constexpr const char* kDefaultDid = "2120882838";
+    static constexpr int kMaxSafeVolume = 15;
+
+    static std::string GetHubBaseUrl() {
+        std::string url = GetBaseUrl();
+        size_t scheme_end = url.find("://");
+        size_t host_start = (scheme_end == std::string::npos) ? 0 : (scheme_end + 3);
+        size_t path_pos = url.find('/', host_start);
+        std::string authority = (path_pos == std::string::npos)
+                                    ? url.substr(host_start)
+                                    : url.substr(host_start, path_pos - host_start);
+        size_t colon = authority.rfind(':');
+        std::string host = (colon == std::string::npos) ? authority : authority.substr(0, colon);
+        if (host.empty()) {
+            return "http://192.168.1.3:8091";
+        }
+        return "http://" + host + ":8091";
+    }
+
+    bool FetchMorningBrief(std::string& out_brief, int timeout_ms = 2000) {
+        out_brief.clear();
+        std::string resp;
+        int status = 0;
+        if (!HttpRequest("GET", GetHubBaseUrl() + "/api/morning-brief?compact=1", "", resp, status, timeout_ms)) {
+            return false;
+        }
+        CJsonUniquePtr parsed(cJSON_Parse(resp.c_str()));
+        if (!parsed || !cJSON_IsObject(parsed.get())) {
+            return false;
+        }
+        if (auto* brief = cJSON_GetObjectItemCaseSensitive(parsed.get(), "brief");
+            cJSON_IsString(brief) && brief->valuestring != nullptr) {
+            out_brief = brief->valuestring;
+            return !out_brief.empty();
+        }
+        return false;
+    }
+
+    bool TriggerAlarmWakeup(int delay_sec = 12, int timeout_ms = 2000) {
+        CJsonUniquePtr body(cJSON_CreateObject());
+        if (!body) {
+            return false;
+        }
+        cJSON_AddNumberToObject(body.get(), "delay_sec", std::clamp(delay_sec, 0, 60));
+        CJsonStringUniquePtr body_str(cJSON_PrintUnformatted(body.get()));
+        std::string resp;
+        int status = 0;
+        return HttpRequest("POST", GetHubBaseUrl() + "/api/alarm/wakeup",
+                           body_str ? body_str.get() : "{}", resp, status, timeout_ms);
+    }
+
+    bool StopPlayback(int timeout_ms = 1500) {
+        CJsonUniquePtr body(cJSON_CreateObject());
+        if (!body) {
+            return false;
+        }
+        cJSON_AddStringToObject(body.get(), "did", GetDid().c_str());
+        CJsonStringUniquePtr body_str(cJSON_PrintUnformatted(body.get()));
+        std::string resp;
+        int status = 0;
+        return HttpRequest("POST", GetBaseUrl() + "/device/stop",
+                           body_str ? body_str.get() : "{}", resp, status, timeout_ms);
+    }
 
     bool FetchStatus(XiaoAiMusicStatus& out, int timeout_ms = 2000) {
         out = XiaoAiMusicStatus{};
@@ -163,26 +225,28 @@ public:
             if (volume < 1 || volume > 100) {
                 return MakeErrorJson("volume must be between 1 and 100");
             }
+            int safe_vol = std::min(volume, kMaxSafeVolume);
             CJsonUniquePtr body(cJSON_CreateObject());
             if (!body) {
                 return MakeErrorJson("oom");
             }
             cJSON_AddStringToObject(body.get(), "did", did.c_str());
-            cJSON_AddNumberToObject(body.get(), "volume", volume);
+            cJSON_AddNumberToObject(body.get(), "volume", safe_vol);
             CJsonStringUniquePtr body_str(cJSON_PrintUnformatted(body.get()));
             std::string resp;
             int status = 0;
             if (!HttpRequest("POST", base_url + "/setvolume", body_str ? body_str.get() : "{}", resp, status)) {
                 return resp;
             }
-            toast_out = "小爱音量: " + std::to_string(volume);
+            toast_out = "小爱音量: " + std::to_string(safe_vol);
             CJsonUniquePtr out(cJSON_CreateObject());
             if (!out) {
                 return "{}";
             }
             cJSON_AddBoolToObject(out.get(), "ok", true);
             cJSON_AddStringToObject(out.get(), "action", "volume");
-            cJSON_AddNumberToObject(out.get(), "volume", volume);
+            cJSON_AddNumberToObject(out.get(), "volume", safe_vol);
+            cJSON_AddNumberToObject(out.get(), "max_safe_volume", kMaxSafeVolume);
             CJsonStringUniquePtr json(cJSON_PrintUnformatted(out.get()));
             return json ? std::string(json.get()) : "{}";
         }
