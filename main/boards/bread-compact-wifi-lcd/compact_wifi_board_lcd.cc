@@ -11,6 +11,7 @@
 #include "assets/lang_config.h"
 #include "lvgl_theme.h"
 #include "settings.h"
+#include "xiaoai_music_client.h"
 
 #include <memory>
 #include <string>
@@ -71,6 +72,7 @@ private:
     Button ec11_button_;
     std::unique_ptr<Knob> knob_;
     NekoDeskDisplay* display_;
+    XiaoAiMusicClient xiaoai_music_;
 
     void AdjustVolume(int delta) {
         auto codec = GetAudioCodec();
@@ -404,6 +406,24 @@ private:
             [this](const PropertyList& properties) -> ReturnValue {
                 bool enabled = properties["enabled"].value<bool>();
                 return display_->SetNightMode(enabled);
+            });
+
+        mcp_server.AddTool(
+            "self.xiaoai.music",
+            "Control the XiaoAi smart speaker (小爱音箱) via local XiaoMusic server to play songs, play playlists, skip tracks, stop playback, change play mode, adjust XiaoAi volume, check currently playing song, or list playlists. Use this whenever the user asks to play music/songs on XiaoAi or asks XiaoAi to play a song. action: 'play' (query=song name, auto-searches local & Bilibili), 'play_playlist' (query=playlist name), 'next', 'prev', 'stop', 'resume', 'mode' (query=单曲循环/全部循环/随机播放/顺序播放), 'volume' (volume=1-100), 'status', 'list_playlists', or 'set_server' (query=LAN IP or http://ip:8090).",
+            PropertyList({Property("action", kPropertyTypeString),
+                          Property("query", kPropertyTypeString, std::string("")),
+                          Property("volume", kPropertyTypeInteger, -1, -1, 100)}),
+            [this](const PropertyList& properties) -> ReturnValue {
+                const auto& action = properties["action"].value<std::string>();
+                const auto& query = properties["query"].value<std::string>();
+                int volume = properties["volume"].value<int>();
+                std::string toast;
+                std::string result = xiaoai_music_.Execute(action, query, volume, toast);
+                if (!toast.empty()) {
+                    display_->ShowNotification(toast, 3500);
+                }
+                return result;
             });
     }
 
