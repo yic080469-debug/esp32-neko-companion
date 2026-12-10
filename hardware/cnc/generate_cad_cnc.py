@@ -199,7 +199,7 @@ def verify_design_constraints() -> None:
 # 三、2D 真圆弧 DXF 绘图 & Shapely 3D 水密拉伸引擎
 # ============================================================================
 
-def rounded_rect_poly(cx: float, cy: float, w: float, h: float, r: float, res: int = 12) -> Polygon:
+def rounded_rect_poly(cx: float, cy: float, w: float, h: float, r: float, res: int = 4) -> Polygon:
     """生成 Shapely 圆角矩形（逆时针），用于 3D 拉伸与布尔减法。"""
     hw, hh = w / 2.0, h / 2.0
     r = min(r, hw - 1e-4, hh - 1e-4)
@@ -219,11 +219,11 @@ def rounded_rect_poly(cx: float, cy: float, w: float, h: float, r: float, res: i
     return Polygon(pts).buffer(0)
 
 
-def circle_poly(cx: float, cy: float, d: float, res: int = 32) -> Polygon:
+def circle_poly(cx: float, cy: float, d: float, res: int = 4) -> Polygon:
     return Point(cx, cy).buffer(d / 2.0, resolution=res)
 
 
-def cat_head_outer_poly(res: int = 16) -> Polygon:
+def cat_head_outer_poly(res: int = 5) -> Polygon:
     """生成带圆润猫耳的对称头壳外轮廓（适合 Ø3mm 立铣刀顺滑一刀铣出）。"""
     # 主矩形体 + 两侧大圆角耳廓 + 温和内圆角平滑衔接
     body = rounded_rect_poly(0.0, (HEAD_Y_MIN + HEAD_Y_MAX) / 2.0, HEAD_W, HEAD_BODY_H, HEAD_CORNER_R, res=res)
@@ -274,7 +274,7 @@ def add_dxf_rect_with_dogbones(msp, layer: str, cx: float, cy: float, w: float, 
     rect = Polygon([(cx - w / 2, cy - h / 2), (cx + w / 2, cy - h / 2),
                     (cx + w / 2, cy + h / 2), (cx - w / 2, cy + h / 2)])
     dogs = [
-        Point(cx + sx * (w / 2 - offset), cy + sy * (h / 2 - offset)).buffer(r_dog, resolution=12)
+        Point(cx + sx * (w / 2 - offset), cy + sy * (h / 2 - offset)).buffer(r_dog, resolution=4)
         for sx in (-1, 1) for sy in (-1, 1)
     ]
     combined = unary_union([rect, *dogs])
@@ -707,7 +707,7 @@ def build_part_06_head_bezel() -> Part2DSpec:
         (-32.50 / 2, LCD_CENTER_Y_IN_HEAD + 44.20 / 2),
     ])
     dogs = [
-        Point(sx * (32.50 / 2 - dog_off), LCD_CENTER_Y_IN_HEAD + sy * (44.20 / 2 - dog_off)).buffer(r_dog, resolution=12)
+        Point(sx * (32.50 / 2 - dog_off), LCD_CENTER_Y_IN_HEAD + sy * (44.20 / 2 - dog_off)).buffer(r_dog, resolution=4)
         for sx in (-1, 1) for sy in (-1, 1)
     ]
     hdr_slot = rounded_rect_poly(0.0, LCD_CENTER_Y_IN_HEAD + 18.80, 20.0, 4.5, 1.6)
@@ -788,7 +788,7 @@ def build_part_07_head_back() -> Part2DSpec:
 # 六、第 1～4 步演进模型实体构造（用于 3D 分步装配 DXF + 完整 STL + 预览渲染）
 # ============================================================================
 
-def build_cylinder_mesh(cx: float, cy: float, z0: float, z1: float, d: float, res: int = 20) -> TriMesh:
+def build_cylinder_mesh(cx: float, cy: float, z0: float, z1: float, d: float, res: int = 6) -> TriMesh:
     return extrude_2d_to_mesh(circle_poly(cx, cy, d, res=res), z0, z1)
 
 
@@ -882,7 +882,7 @@ def build_assembly_meshes(parts: Sequence[Part2DSpec]) -> dict:
     step3.append((build_box_mesh(0.0, +30.0, 1.0, 5.0, 62.0, 16.0, 1.0), "#3182ce", 4, "PCA9685+TB6612"))
 
     # 2x N20 电机 + Ø34x12mm 软胶轮（轮心 Z = -18.0，底缘 Z = -35.0，轮外侧 X = ±48mm < 54mm）
-    wheel_local = build_cylinder_mesh(0.0, 0.0, -WHEEL_W / 2, WHEEL_W / 2, WHEEL_D, res=24)
+    wheel_local = build_cylinder_mesh(0.0, 0.0, -WHEEL_W / 2, WHEEL_W / 2, WHEEL_D, res=8)
     wheel_rot = np.array([[0, 0, 1, 0], [0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 0, 1]], dtype=np.float64)
     for sx in (-1, 1):
         wx = sx * (WHEEL_TRACK / 2.0 - WHEEL_W / 2.0)  # ±42mm
