@@ -26,4 +26,7 @@ neko_hub/*.log
 neko_hub/*.db
 neko_hub/data/
 neko_hub/captures/
+neko_cloud/data/
+neko_cloud/*.db
+neko_cloud/*.log
 __pycache__/

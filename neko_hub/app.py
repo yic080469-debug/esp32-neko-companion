@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
+from cloud_sync import CloudSyncManager
 from db import HubDB, MAX_SAFE_VOLUME
 from mcp_client import HubMcpClient
 from sentry import SentryManager
@@ -58,6 +59,12 @@ mcp_client = HubMcpClient(
     sentry=sentry,
     xiaoai=xiaoai,
 )
+cloud_sync = CloudSyncManager(
+    db=db,
+    weather=weather_svc,
+    sentry=sentry,
+    mcp_client=mcp_client,
+)
 
 
 def _utf8_truncate(text: str, max_bytes: int) -> str:
@@ -77,10 +84,12 @@ def _utf8_truncate(text: str, max_bytes: int) -> str:
 async def lifespan(_app: FastAPI):
     sentry.start()
     mcp_client.start()
+    cloud_sync.start()
     logger.info("neko-hub started (data_dir=%s)", DATA_DIR)
     try:
         yield
     finally:
+        await cloud_sync.stop()
         await mcp_client.stop()
         await sentry.stop()
         db.close()
@@ -182,6 +191,7 @@ async def get_settings() -> dict[str, Any]:
 @app.post("/api/settings")
 async def update_settings(payload: dict[str, Any]) -> dict[str, Any]:
     updated = db.update_settings(payload)
+    cloud_sync.notify_change()
     return {"ok": True, "settings": updated, "max_safe_volume": MAX_SAFE_VOLUME}
 
 
@@ -209,12 +219,16 @@ async def add_ledger(req: LedgerReq) -> dict[str, Any]:
         note=req.note,
         entry_type=req.entry_type,
     )
+    cloud_sync.notify_change()
     return {"ok": True, "item": rec}
 
 
 @app.delete("/api/ledger/{entry_id}")
 async def delete_ledger(entry_id: int) -> dict[str, Any]:
-    return {"ok": db.delete_ledger(entry_id)}
+    ok = db.delete_ledger(entry_id)
+    if ok:
+        cloud_sync.notify_change()
+    return {"ok": ok}
 
 
 @app.get("/api/todos")
@@ -226,17 +240,25 @@ async def list_todos(only_today: bool = False) -> dict[str, Any]:
 async def add_todo(req: TodoReq) -> dict[str, Any]:
     if not req.content.strip():
         raise HTTPException(status_code=400, detail="content is empty")
-    return {"ok": True, "item": db.add_todo(req.content, is_today=req.is_today)}
+    item = db.add_todo(req.content, is_today=req.is_today)
+    cloud_sync.notify_change()
+    return {"ok": True, "item": item}
 
 
 @app.patch("/api/todos/{todo_id}")
 async def patch_todo(todo_id: int, req: TodoPatchReq) -> dict[str, Any]:
-    return {"ok": db.set_todo_done(todo_id, req.done)}
+    ok = db.set_todo_done(todo_id, req.done)
+    if ok:
+        cloud_sync.notify_change()
+    return {"ok": ok}
 
 
 @app.delete("/api/todos/{todo_id}")
 async def delete_todo(todo_id: int) -> dict[str, Any]:
-    return {"ok": db.delete_todo(todo_id)}
+    ok = db.delete_todo(todo_id)
+    if ok:
+        cloud_sync.notify_change()
+    return {"ok": ok}
 
 
 @app.get("/api/memories")
@@ -248,12 +270,17 @@ async def list_memories(q: str = "") -> dict[str, Any]:
 async def add_memory(req: MemoryReq) -> dict[str, Any]:
     if not req.content.strip():
         raise HTTPException(status_code=400, detail="content is empty")
-    return {"ok": True, "item": db.add_memory(req.content, category=req.category)}
+    item = db.add_memory(req.content, category=req.category)
+    cloud_sync.notify_change()
+    return {"ok": True, "item": item}
 
 
 @app.delete("/api/memories/{mem_id}")
 async def delete_memory(mem_id: int) -> dict[str, Any]:
-    return {"ok": db.delete_memory(mem_id)}
+    ok = db.delete_memory(mem_id)
+    if ok:
+        cloud_sync.notify_change()
+    return {"ok": ok}
 
 
 @app.get("/api/sentry/status")
@@ -263,12 +290,16 @@ async def sentry_status() -> dict[str, Any]:
 
 @app.post("/api/sentry/toggle")
 async def sentry_toggle(req: SentryToggleReq) -> dict[str, Any]:
-    return {"ok": True, "sentry": sentry.set_enabled(req.enabled)}
+    st = sentry.set_enabled(req.enabled)
+    cloud_sync.notify_change()
+    return {"ok": True, "sentry": st}
 
 
 @app.post("/api/sentry/snap")
 async def sentry_snap() -> dict[str, Any]:
-    return await sentry.take_manual_snapshot()
+    res = await sentry.take_manual_snapshot()
+    cloud_sync.notify_change()
+    return res
 
 
 @app.get("/api/sentry/captures")
@@ -278,7 +309,10 @@ async def sentry_captures(limit: int = 60) -> dict[str, Any]:
 
 @app.delete("/api/sentry/captures/{cap_id}")
 async def delete_capture(cap_id: int) -> dict[str, Any]:
-    return {"ok": db.delete_capture(cap_id)}
+    ok = db.delete_capture(cap_id)
+    if ok:
+        cloud_sync.notify_change()
+    return {"ok": ok}
 
 
 @app.get("/captures/{filename}")

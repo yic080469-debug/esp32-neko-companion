@@ -1,0 +1,10 @@
+services:
+  neko-cloud:
+    build: .
+    container_name: neko-cloud
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    volumes:
+      - ./data:/data

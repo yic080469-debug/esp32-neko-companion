@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+<title>星瞳 Neko Cloud · 私人云端中枢</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg2: #151b26;
+    --card: #171e2b;
+    --border: #263144;
+    --text: #e8eef8;
+    --muted: #8b9bb4;
+    --accent: #ff7eb6;
+    --accent2: #58c4dd;
+    --ok: #3dd68c;
+    --warn: #f5b942;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at top right, #1b2238 0%, var(--bg) 52%);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .hidden { display: none !important; }
+
+  /* Login screen */
+  #login-view {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .login-card {
+    width: 100%;
+    max-width: 390px;
+    background: rgba(23, 30, 43, 0.92);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 28px 24px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
+  .login-title { font-size: 22px; font-weight: 700; color: var(--accent); margin: 0 0 6px; }
+  .login-sub { font-size: 13px; color: var(--muted); margin: 0 0 20px; line-height: 1.5; }
+  .err-msg { color: var(--danger); font-size: 13px; min-height: 18px; margin-top: 8px; }
+
+  /* App layout */
+  #app-view { padding-bottom: 76px; }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    padding: 12px 16px;
+    background: rgba(18, 24, 35, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand h1 { margin: 0; font-size: 17px; color: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #232d3f;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .badge.ok { background: rgba(61, 214, 140, 0.16); color: var(--ok); }
+  .badge.warn { background: rgba(245, 185, 66, 0.18); color: var(--warn); }
+  .badge.info { background: rgba(88, 196, 221, 0.16); color: var(--accent2); }
+
+  main { max-width: 820px; margin: 0 auto; padding: 14px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .banner {
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-size: 13px;
+    margin-bottom: 12px;
+    line-height: 1.55;
+    border: 1px solid rgba(245, 185, 66, 0.35);
+    background: rgba(245, 185, 66, 0.12);
+    color: #ffd98a;
+  }
+  .banner.info {
+    border-color: rgba(88, 196, 221, 0.3);
+    background: rgba(88, 196, 221, 0.1);
+    color: #b7eaf7;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 15px;
+    margin-bottom: 12px;
+  }
+  .card h2 {
+    margin: 0 0 11px;
+    font-size: 15px;
+    color: var(--accent2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 560px) { .grid3 { grid-template-columns: 1fr 1fr; } }
+
+  .stat-box {
+    background: #111722;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); }
+  .stat-val { font-size: 19px; font-weight: 700; margin-top: 4px; }
+
+  label { display: block; font-size: 12px; color: var(--muted); margin: 9px 0 4px; }
+  input, select, textarea {
+    width: 100%;
+    padding: 10px 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: #0f1520;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent2); }
+
+  button, .btn-link {
+    border: none;
+    border-radius: 9px;
+    padding: 9px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--accent);
+    color: #111;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.sec, .btn-link.sec { background: #263246; color: var(--text); }
+  button.cyan, .btn-link.cyan { background: var(--accent2); color: #0c141c; }
+  button.danger { background: rgba(255, 107, 107, 0.16); color: var(--danger); padding: 5px 9px; font-size: 12px; }
+  button.sm { padding: 6px 10px; font-size: 12px; }
+
+  .list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .list-item:last-child { border-bottom: none; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .done-text { text-decoration: line-through; color: var(--muted); }
+
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .shot {
+    background: #101620;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .shot img {
+    width: 100%;
+    height: 120px;
+    object-fit: cover;
+    display: block;
+    cursor: pointer;
+    background: #0b0f17;
+  }
+  .shot-meta {
+    padding: 7px 8px;
+    font-size: 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Bottom navigation */
+  nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    background: rgba(18, 24, 35, 0.96);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    height: 60px;
+  }
+  nav button {
+    background: transparent;
+    color: var(--muted);
+    border-radius: 0;
+    font-size: 12px;
+    font-weight: 500;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 4px;
+  }
+  nav button.active {
+    color: var(--accent);
+    border-top: 2px solid var(--accent);
+  }
+
+  /* Toast & Lightbox */
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 76px;
+    transform: translateX(-50%);
+    background: rgba(20, 27, 40, 0.95);
+    border: 1px solid var(--accent2);
+    color: var(--text);
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  #toast.show { opacity: 1; }
+  #lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.88);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  #lightbox img {
+    max-width: 100%;
+    max-height: 92vh;
+    border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div id="login-view">
+  <div class="login-card">
+    <h1 class="login-title">🐾 星瞳 Neko Cloud</h1>
+    <p class="login-sub">阿里云香港私有中枢 · 实时穿透家中备用机 & 云端镜像同步</p>
+    <label for="login-pwd">访问密码</label>
+    <input id="login-pwd" type="password" placeholder="请输入云端访问密码" autocomplete="current-password" />
+    <div class="err-msg" id="login-err"></div>
+    <button id="login-btn" style="width:100%;margin-top:10px;">进入控制台</button>
+  </div>
+</div>
+
+<div id="app-view" class="hidden">
+  <header>
+    <div class="brand">
+      <h1>🐾 Neko Cloud</h1>
+      <span class="badge" id="mode-badge">连接中...</span>
+    </div>
+    <div class="header-right">
+      <span class="badge info" id="batt-badge">电量 --</span>
+      <button class="sec sm" onclick="refreshAll(true)">刷新</button>
+      <button class="sec sm" onclick="doLogout()">退出</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="mirror-banner" class="banner hidden">
+      🟡 备用机当前离线，已自动切换至 <strong>云端镜像模式（Mode B）</strong>。你仍可查看已同步的历史记账、待办、记忆与照片；写操作和手动拍照需待备用机上线。
+    </div>
+
+    <!-- Tab 1: Overview & XiaoAi -->
+    <section id="tab-home" class="tab-panel active">
+      <div class="card">
+        <h2>☀️ 今日简报与小爱联动 <span class="badge info" id="mcp-badge">MCP --</span></h2>
+        <div id="brief-text" style="font-size:14px;line-height:1.65;margin-bottom:12px;">加载中...</div>
+        <div class="row">
+          <a id="xm-link" class="btn-link cyan" href="#" target="_blank" rel="noopener">🎵 打开 XiaoMusic 远程点歌台</a>
+          <button class="sec live-only" onclick="triggerWakeup()">▶ 安全音量播放起床歌单</button>
+        </div>
+        <div class="muted" style="margin-top:8px;">小爱安全音量锁已全局硬限制 ≤ 15；点歌台与本页共享登录态，无需重复输密码。</div>
+      </div>
+
+      <div class="card">
+        <h2>⚙️ 城市与早安设置</h2>
+        <div class="grid3">
+          <div>
+            <label>天气城市</label>
+            <input id="cfg-city" placeholder="深圳" />
+          </div>
+          <div>
+            <label>起床歌单</label>
+            <input id="cfg-playlist" placeholder="周杰伦" />
+          </div>
+          <div>
+            <label>起床音量 (1~15)</label>
+            <input id="cfg-vol" type="number" min="1" max="15" value="15" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <button class="live-only" onclick="saveSettings()">保存设置</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Ledger -->
+    <section id="tab-ledger" class="tab-panel">
+      <div class="card">
+        <h2>💰 收支统计</h2>
+        <div class="grid2">
+          <div class="stat-box">
+            <div class="stat-label">今日支出</div>
+            <div class="stat-val" id="stat-today-exp">¥0.00</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">本月支出</div>
+            <div class="stat-val" id="stat-month-exp">¥0.00</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>➕ 记一笔</h2>
+        <div class="grid3">
+          <div>
+            <label>类型</label>
+            <select id="led-type">
+              <option value="expense">支出</option>
+              <option value="income">收入</option>
+            </select>
+          </div>
+          <div>
+            <label>金额 (元)</label>
+            <input id="led-amt" type="number" step="0.01" placeholder="25.5" />
+          </div>
+          <div>
+            <label>分类</label>
+            <input id="led-cat" value="餐饮" />
+          </div>
+        </div>
+        <label>备注</label>
+        <input id="led-note" placeholder="例如：午饭、奶茶" />
+        <div class="row" style="margin-top:10px;">
+          <button class="live-only" onclick="addLedger()">写入记账本</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🧾 本月明细</h2>
+        <div id="ledger-list" class="muted">暂无记录</div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Todos & Memories -->
+    <section id="tab-todo" class="tab-panel">
+      <div class="card">
+        <h2>✅ 待办清单</h2>
+        <div class="row">
+          <input id="todo-input" style="flex:1;" placeholder="输入新待办..." />
+          <button class="live-only" onclick="addTodo()">添加</button>
+        </div>
+        <div id="todo-list" style="margin-top:8px;" class="muted">暂无待办</div>
+      </div>
+
+      <div class="card">
+        <h2>🧠 猫娘长期记忆</h2>
+        <div class="row">
+          <input id="mem-input" style="flex:1;" placeholder="记录一条想让猫娘记住的事..." />
+          <button class="live-only" onclick="addMemory()">保存</button>
+        </div>
+        <div id="mem-list" style="margin-top:8px;" class="muted">暂无记忆</div>
+      </div>
+    </section>
+
+    <!-- Tab 4: On-demand Camera -->
+    <section id="tab-cam" class="tab-panel">
+      <div class="banner info">
+        📷 <strong>纯按需手动拍照模式</strong>：无持续视频流，你不点拍照就不会推图，平时 0 流量不占带宽。拍完自动压缩（~100 KB）同步到云端相册。
+      </div>
+      <div class="card">
+        <h2>📸 备用机镜头控制 <span class="badge" id="sentry-badge">未布防</span></h2>
+        <div class="row">
+          <button id="snap-btn" class="live-only" onclick="manualSnap()">📷 手动拍一张</button>
+          <button id="sentry-toggle-btn" class="sec live-only" onclick="toggleSentry()">开启移动侦测看家</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>🖼️ 已同步相册 <span class="muted" id="cap-count">0 张</span></h2>
+        <div id="gallery" class="gallery"></div>
+      </div>
+    </section>
+
+    <!-- Tab 5: System Status -->
+    <section id="tab-sys" class="tab-panel">
+      <div class="card">
+        <h2>🖥️ 云端与穿透状态</h2>
+        <div class="grid2">
+          <div class="stat-box">
+            <div class="stat-label">Neko Hub 穿透 (Mode A)</div>
+            <div class="stat-val" id="sys-hub" style="font-size:15px;">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">XiaoMusic 穿透 (:8090)</div>
+            <div class="stat-val" id="sys-xm" style="font-size:15px;">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">阿里云内存占用</div>
+            <div class="stat-val" id="sys-mem" style="font-size:15px;">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">阿里云磁盘空间</div>
+            <div class="stat-val" id="sys-disk" style="font-size:15px;">--</div>
+          </div>
+        </div>
+        <div style="margin-top:12px;font-size:13px;line-height:1.8;color:var(--muted);">
+          <div>最近同步时间：<span id="sys-sync" style="color:var(--text);">--</span></div>
+          <div>云端压缩相册缓存：<span id="sys-cache" style="color:var(--text);">--</span></div>
+          <div>备用机电源状态：<span id="sys-batt-detail" style="color:var(--text);">--</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="active" data-tab="tab-home"><span>🏠</span>总览</button>
+    <button data-tab="tab-ledger"><span>💰</span>记账</button>
+    <button data-tab="tab-todo"><span>✅</span>待办</button>
+    <button data-tab="tab-cam"><span>📷</span>拍照</button>
+    <button data-tab="tab-sys"><span>⚙️</span>状态</button>
+  </nav>
+</div>
+
+<div id="toast"></div>
+<div id="lightbox" class="hidden" onclick="this.classList.add('hidden')">
+  <img id="lightbox-img" src="" alt="preview" />
+</div>
+
+<script>
+let STATE = null;
+let SENTRY_ON = false;
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+    ...opts,
+  });
+  if (res.status === 401) {
+    showLogin();
+    throw new Error("登录已过期，请重新登录");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `请求失败 (${res.status})`);
+  return data;
+}
+
+function showLogin() {
+  document.getElementById("app-view").classList.add("hidden");
+  document.getElementById("login-view").classList.remove("hidden");
+  document.getElementById("login-pwd").focus();
+}
+
+function showApp() {
+  document.getElementById("login-view").classList.add("hidden");
+  document.getElementById("app-view").classList.remove("hidden");
+}
+
+async function doLogin() {
+  const pwd = document.getElementById("login-pwd").value;
+  const errEl = document.getElementById("login-err");
+  const btn = document.getElementById("login-btn");
+  errEl.textContent = "";
+  if (!pwd) { errEl.textContent = "请输入密码"; return; }
+  btn.disabled = true;
+  try {
+    await api("/api/auth/login", { method: "POST", body: JSON.stringify({ password: pwd }) });
+    document.getElementById("login-pwd").value = "";
+    showApp();
+    await refreshAll(false);
+  } catch (e) {
+    errEl.textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function doLogout() {
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+  showLogin();
+}
+
+document.getElementById("login-btn").addEventListener("click", doLogin);
+document.getElementById("login-pwd").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(btn.dataset.tab).classList.add("active");
+  });
+});
+
+function renderState(res) {
+  STATE = res;
+  const online = !!res.phone_online;
+  const data = res.data || {};
+
+  // Header badges
+  const modeBadge = document.getElementById("mode-badge");
+  modeBadge.textContent = online ? "🟢 实时穿透 (Mode A)" : "🟡 云端镜像 (Mode B)";
+  modeBadge.className = "badge " + (online ? "ok" : "warn");
+  document.getElementById("mirror-banner").classList.toggle("hidden", online);
+
+  document.querySelectorAll(".live-only").forEach(el => { el.disabled = !online; });
+
+  // Battery & MCP
+  const health = data.health || {};
+  const batt = (health.bridge || {}).battery || null;
+  const battBadge = document.getElementById("batt-badge");
+  if (batt && batt.percentage !== undefined) {
+    const chg = batt.plugged && batt.plugged !== "UNPLUGGED" ? "⚡" : "🔋";
+    battBadge.textContent = `${chg} ${batt.percentage}%`;
+    document.getElementById("sys-batt-detail").textContent =
+      `${batt.percentage}% · ${batt.status || "--"} · ${batt.temperature ?? "--"}°C`;
+  } else {
+    battBadge.textContent = online ? "🔋 --" : "离线";
+    document.getElementById("sys-batt-detail").textContent = "暂无数据";
+  }
+
+  const mcp = health.mcp || {};
+  const mcpBadge = document.getElementById("mcp-badge");
+  mcpBadge.textContent = mcp.connected ? "MCP 已连通" : "MCP 未连接";
+  mcpBadge.className = "badge " + (mcp.connected ? "ok" : "warn");
+
+  // XiaoMusic link
+  const xmUrl = `http://${location.hostname}:8090/`;
+  const xmLink = document.getElementById("xm-link");
+  xmLink.href = xmUrl;
+  xmLink.textContent = res.xiaomusic_online ? "🎵 打开 XiaoMusic 远程点歌台" : "🎵 XiaoMusic 当前离线";
+
+  // Morning brief & settings
+  const mb = data.morning_brief || {};
+  document.getElementById("brief-text").textContent = mb.brief || "暂无简报数据（等待备用机首次同步）";
+  const cfg = (data.settings || {}).settings || {};
+  if (cfg.city) document.getElementById("cfg-city").value = cfg.city;
+  if (cfg.wakeup_playlist) document.getElementById("cfg-playlist").value = cfg.wakeup_playlist;
+  if (cfg.wakeup_volume) document.getElementById("cfg-vol").value = Math.min(15, Number(cfg.wakeup_volume) || 15);
+
+  // Ledger
+  const lt = (data.ledger_today || {}).summary || {};
+  const lm = (data.ledger_month || {}).summary || {};
+  document.getElementById("stat-today-exp").textContent = `¥${Number(lt.expense || 0).toFixed(2)}`;
+  document.getElementById("stat-month-exp").textContent = `¥${Number(lm.expense || 0).toFixed(2)}`;
+  const ledItems = (data.ledger_month || {}).items || [];
+  const ledBox = document.getElementById("ledger-list");
+  if (!ledItems.length) {
+    ledBox.innerHTML = '<div class="muted">暂无记录</div>';
+  } else {
+    ledBox.innerHTML = ledItems.map(it => `
+      <div class="list-item">
+        <div>
+          <div><strong>${it.entry_type === "income" ? "+" : "-"}¥${Number(it.amount).toFixed(2)}</strong> · ${esc(it.category)} ${it.note ? `<span class="muted">(${esc(it.note)})</span>` : ""}</div>
+          <div class="muted">${esc(it.created_at || "")}</div>
+        </div>
+        <button class="danger live-only" ${online ? "" : "disabled"} onclick="delLedger(${it.id})">删</button>
+      </div>
+    `).join("");
+  }
+
+  // Todos
+  const todoItems = (data.todos || {}).items || [];
+  const todoBox = document.getElementById("todo-list");
+  if (!todoItems.length) {
+    todoBox.innerHTML = '<div class="muted">暂无待办</div>';
+  } else {
+    todoBox.innerHTML = todoItems.map(t => `
+      <div class="list-item">
+        <div style="display:flex;align-items:center;gap:8px;flex:1;">
+          <input type="checkbox" style="width:auto;" ${t.done ? "checked" : ""} ${online ? "" : "disabled"} onchange="toggleTodo(${t.id}, this.checked)" />
+          <span class="${t.done ? "done-text" : ""}">${esc(t.content)}</span>
+        </div>
+        <button class="danger live-only" ${online ? "" : "disabled"} onclick="delTodo(${t.id})">删</button>
+      </div>
+    `).join("");
+  }
+
+  // Memories
+  const memItems = (data.memories || {}).items || [];
+  const memBox = document.getElementById("mem-list");
+  if (!memItems.length) {
+    memBox.innerHTML = '<div class="muted">暂无记忆</div>';
+  } else {
+    memBox.innerHTML = memItems.map(m => `
+      <div class="list-item">
+        <div>
+          <div>${esc(m.content)}</div>
+          <div class="muted">${esc(m.category || "日常")} · ${esc(m.created_at || "")}</div>
+        </div>
+        <button class="danger live-only" ${online ? "" : "disabled"} onclick="delMemory(${m.id})">删</button>
+      </div>
+    `).join("");
+  }
+
+  // Sentry & Gallery
+  const st = (data.sentry_status || {}).sentry || {};
+  SENTRY_ON = !!st.enabled;
+  const sBadge = document.getElementById("sentry-badge");
+  sBadge.textContent = SENTRY_ON ? "布防中" : "未布防（省电）";
+  sBadge.className = "badge " + (SENTRY_ON ? "warn" : "ok");
+  document.getElementById("sentry-toggle-btn").textContent = SENTRY_ON ? "关闭移动侦测" : "开启移动侦测看家";
+
+  const caps = (data.captures || {}).items || [];
+  document.getElementById("cap-count").textContent = `${caps.length} 张`;
+  const gal = document.getElementById("gallery");
+  if (!caps.length) {
+    gal.innerHTML = '<div class="muted">暂无照片，点击上方「手动拍一张」即可按需抓拍</div>';
+  } else {
+    gal.innerHTML = caps.map(c => `
+      <div class="shot">
+        <img loading="lazy" src="/api/captures/${encodeURIComponent(c.filename)}" onclick="openLightbox('/api/captures/${encodeURIComponent(c.filename)}')" alt="capture" />
+        <div class="shot-meta">
+          <div>
+            <div>${c.trigger_type === "manual" ? "手动" : "侦测"} ${c.cached_in_cloud ? "☁️" : ""}</div>
+            <div class="muted">${esc((c.created_at || "").slice(5, 16))}</div>
+          </div>
+          <button class="danger live-only" ${online ? "" : "disabled"} onclick="delCapture(${c.id}, '${esc(c.filename)}')">删</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  // System stats
+  const ecs = res.ecs || {};
+  document.getElementById("sys-hub").textContent = online ? "🟢 在线" : "🔴 离线";
+  document.getElementById("sys-xm").textContent = res.xiaomusic_online ? "🟢 在线" : "🔴 离线";
+  document.getElementById("sys-mem").textContent = `${ecs.mem_used_mb ?? "--"} / ${ecs.mem_total_mb ?? "--"} MB`;
+  document.getElementById("sys-disk").textContent = `剩 ${ecs.disk_free_gb ?? "--"} GB (${ecs.disk_used_pct ?? "--"}%)`;
+  document.getElementById("sys-sync").textContent = res.last_sync_at ? `${res.last_sync_at} (${res.sync_source || "live"})` : "尚未同步";
+  document.getElementById("sys-cache").textContent = `${ecs.cached_photos ?? 0} 张 / ${ecs.cached_photos_mb ?? 0} MB`;
+}
+
+function openLightbox(src) {
+  document.getElementById("lightbox-img").src = src;
+  document.getElementById("lightbox").classList.remove("hidden");
+}
+
+async function refreshAll(showToast = false) {
+  try {
+    const res = await api("/api/dashboard");
+    renderState(res);
+    if (showToast) toast(res.phone_online ? "已同步最新实时数据" : "已加载云端镜像数据");
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function saveSettings() {
+  const city = document.getElementById("cfg-city").value.trim() || "深圳";
+  const wakeup_playlist = document.getElementById("cfg-playlist").value.trim() || "周杰伦";
+  const wakeup_volume = String(Math.max(1, Math.min(15, Number(document.getElementById("cfg-vol").value) || 15)));
+  try {
+    await api("/api/settings", { method: "POST", body: JSON.stringify({ city, wakeup_playlist, wakeup_volume }) });
+    toast("设置已保存并同步");
+    await refreshAll(false);
+  } catch (e) { toast(e.message); }
+}
+
+async function triggerWakeup() {
+  try {
+    await api("/api/alarm/wakeup", { method: "POST", body: JSON.stringify({ delay_sec: 1 }) });
+    toast("已通知小爱以安全音量播放起床歌单");
+  } catch (e) { toast(e.message); }
+}
+
+async function addLedger() {
+  const amount = Number(document.getElementById("led-amt").value);
+  const category = document.getElementById("led-cat").value.trim() || "其他";
+  const note = document.getElementById("led-note").value.trim();
+  const entry_type = document.getElementById("led-type").value;
+  if (!amount || amount <= 0) { toast("请输入正确金额"); return; }
+  try {
+    await api("/api/ledger", { method: "POST", body: JSON.stringify({ amount, category, note, entry_type }) });
+    document.getElementById("led-amt").value = "";
+    document.getElementById("led-note").value = "";
+    toast("已记账并同步云端");
+    await refreshAll(false);
+  } catch (e) { toast(e.message); }
+}
+
+async function delLedger(id) {
+  try {
+    await api(`/api/ledger/${id}`, { method: "DELETE" });
+    toast("已删除");
+    await refreshAll(false);
+  } catch (e) { toast(e.message); }
+}
+
+async function addTodo() {
+  const content = document.getElementById("todo-input").value.trim();
+  if (!content) return;
+  try {
+    await api("/api/todos", { method: "POST", body: JSON.stringify({ content, is_today: true }) });
+    document.getElementById("todo-input").value = "";
+    toast("已添加待办");
+    await refreshAll(false);
+  } catch (e) { toast(e.message); }
+}
+
+async function toggleTodo(id, done) {
+  try {
+    await api(`/api/todos/${id}`, { method: "PATCH", body: JSON.stringify({ done }) });
+    await refreshAll(false);
+  } catch (e) { toast(e.message); }
+}
+
+async function delTodo(id) {
+  try {
+    await api(`/api/todos/${id}`, { method: "DELETE" });
+    toast("已删除待办");
+    await refreshAll(false);
+  } catch (e) { toast(e.message); }
+}
+
+async function addMemory() {
+  const content = document.getElementById("mem-input").value.trim();
+  if (!content) return;
+  try {
+    await api("/api/memories", { method: "POST", body: JSON.stringify({ content, category: "日常" }) });
+    document.getElementById("mem-input").value = "";
+    toast("已写入猫娘长期记忆");
+    await refreshAll(false);
+  } catch (e) { toast(e.message); }
+}
+
+async function delMemory(id) {
+  try {
+    await api(`/api/memories/${id}`, { method: "DELETE" });
+    toast("已删除记忆");
+    await refreshAll(false);
+  } catch (e) { toast(e.message); }
+}
+
+async function manualSnap() {
+  const btn = document.getElementById("snap-btn");
+  btn.disabled = true;
+  btn.textContent = "📷 抓拍并压缩同步中...";
+  try {
+    await api("/api/sentry/snap", { method: "POST" });
+    toast("抓拍成功，已同步至云端相册");
+    await refreshAll(false);
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    btn.textContent = "📷 手动拍一张";
+    btn.disabled = !(STATE && STATE.phone_online);
+  }
+}
+
+async function toggleSentry() {
+  try {
+    await api("/api/sentry/toggle", { method: "POST", body: JSON.stringify({ enabled: !SENTRY_ON }) });
+    toast(!SENTRY_ON ? "已开启移动侦测看家" : "已关闭移动侦测");
+    await refreshAll(false);
+  } catch (e) { toast(e.message); }
+}
+
+async function delCapture(id, filename) {
+  try {
+    await api(`/api/sentry/captures/${id}?filename=${encodeURIComponent(filename)}`, { method: "DELETE" });
+    toast("已删除照片");
+    await refreshAll(false);
+  } catch (e) { toast(e.message); }
+}
+
+(async function boot() {
+  try {
+    const me = await fetch("/api/auth/me").then(r => r.json());
+    if (me.authenticated) {
+      showApp();
+      await refreshAll(false);
+    } else {
+      showLogin();
+    }
+  } catch {
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>
