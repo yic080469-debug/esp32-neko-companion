@@ -3,7 +3,7 @@ set -euo pipefail
 
 # One-click frpc installer & Termux:Boot autostart for OPPO PHJ110
 # Usage:
-#   FRP_SERVER="47.238.187.41" FRP_TOKEN="<your-token>" bash setup_frpc_termux.sh
+#   FRP_SERVER="<your-ecs-ip>" FRP_TOKEN="<your-token>" bash setup_frpc_termux.sh
 # Optional env vars:
 #   FRP_PORT=7000  FRP_VERSION=0.72.0
 
