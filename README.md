@@ -61,4 +61,5 @@ idf.py -p COM7 flash
 
 ## 致谢与上游开源协议
 
-本项目固件底座基于开源项目 [78/xiaozhi-esp32](https://github.com/78/xiaozhi-esp32)（MIT License），原版说明与完整许可协议请见 [README_UPSTREAM.md](README_UPSTREAM.md) 与 [LICENSE](LICENSE)。
+- **固件底座**：基于开源项目 [78/xiaozhi-esp32](https://github.com/78/xiaozhi-esp32)（MIT License），原版说明与完整许可协议请见 [README_UPSTREAM.md](README_UPSTREAM.md) 与 [LICENSE](LICENSE)。
+- **Gemini 猫娘形象来源**：本项目中的 Gemini 猫娘基础立绘与表情差分素材源自开源桌宠项目 [yunjuanyunshu114-byte/antigravity-observer](https://github.com/yunjuanyunshu114-byte/antigravity-observer)（`Gemini 猫娘观察台 / gemini-neko-cockpit`，MIT License），并一并致谢其视觉参考上游 [Void-LifeStream/dsh-gemini-kitten-widget](https://github.com/Void-LifeStream/dsh-gemini-kitten-widget)。本项目在此基础上二次适配与扩展了 160×160 ESP32 屏显动图与日常动作。
