@@ -7,7 +7,6 @@
 <style>
   :root {
     --bg: #0d1117;
-    --bg2: #151b26;
     --card: #171e2b;
     --border: #263144;
     --text: #e8eef8;
@@ -46,7 +45,7 @@
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
   }
   .login-title { font-size: 22px; font-weight: 700; color: var(--accent); margin: 0 0 6px; }
-  .login-sub { font-size: 13px; color: var(--muted); margin: 0 0 20px; line-height: 1.5; }
+  .login-sub { font-size: 13px; color: var(--muted); margin: 0 0 18px; line-height: 1.5; }
   .err-msg { color: var(--danger); font-size: 13px; min-height: 18px; margin-top: 8px; }
 
   /* App layout */
@@ -65,7 +64,7 @@
     gap: 10px;
     flex-wrap: wrap;
   }
-  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .brand h1 { margin: 0; font-size: 17px; color: var(--accent); }
   .header-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .badge {
@@ -79,8 +78,10 @@
   .badge.ok { background: rgba(61, 214, 140, 0.16); color: var(--ok); }
   .badge.warn { background: rgba(245, 185, 66, 0.18); color: var(--warn); }
   .badge.info { background: rgba(88, 196, 221, 0.16); color: var(--accent2); }
+  .badge.pink { background: rgba(255, 126, 182, 0.18); color: var(--accent); }
+  .badge.danger { background: rgba(255, 107, 107, 0.18); color: var(--danger); }
 
-  main { max-width: 880px; margin: 0 auto; padding: 14px; }
+  main { max-width: 900px; margin: 0 auto; padding: 14px; }
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
 
@@ -120,7 +121,7 @@
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  @media (max-width: 560px) { .grid3 { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
 
   .stat-box {
     background: #111722;
@@ -144,6 +145,7 @@
     font-family: inherit;
   }
   input:focus, select:focus, textarea:focus { border-color: var(--accent2); }
+  input[type="checkbox"] { width: auto; accent-color: var(--accent); cursor: pointer; }
 
   button, .btn-link {
     border: none;
@@ -173,27 +175,48 @@
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
     gap: 10px;
+    flex-wrap: wrap;
   }
   .list-item:last-child { border-bottom: none; }
   .muted { color: var(--muted); font-size: 12px; }
   .done-text { text-decoration: line-through; color: var(--muted); }
 
-  /* AI Workspace Styles */
-  .ai-toolbar {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
+  /* Permission Checkboxes */
+  .perm-group {
+    background: #101622;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
     margin-bottom: 10px;
   }
-  .ai-toolbar select { width: auto; flex: 1; min-width: 145px; padding: 7px 10px; font-size: 13px; }
+  .perm-group-title { font-size: 13px; font-weight: 700; color: var(--accent2); margin-bottom: 8px; }
+  .perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  .perm-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: #161e2e;
+    border: 1px solid transparent;
+    cursor: pointer;
+    margin: 0;
+    color: var(--text);
+  }
+  .perm-item:hover { border-color: var(--border); }
+  .perm-item-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .perm-item-desc { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+
+  /* AI Workspace */
+  .ai-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .ai-toolbar select { width: auto; flex: 1; min-width: 140px; padding: 7px 10px; font-size: 13px; }
   .chat-box {
     background: #101621;
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 14px;
-    min-height: 360px;
-    max-height: 58vh;
+    min-height: 340px;
+    max-height: 56vh;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -241,7 +264,6 @@
     font-size: 12.5px;
   }
   .msg pre code { background: transparent; padding: 0; color: #dbeafe; }
-
   .step-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .step-chip {
     font-size: 11.5px;
@@ -273,29 +295,16 @@
     border-radius: 999px;
   }
   .prompt-chip:hover { border-color: var(--accent); color: #fff; }
-  .composer {
-    display: flex;
-    gap: 8px;
-    align-items: flex-end;
-  }
-  .composer textarea {
-    flex: 1;
-    min-height: 46px;
-    max-height: 140px;
-    resize: vertical;
-  }
+  .composer { display: flex; gap: 8px; align-items: flex-end; }
+  .composer textarea { flex: 1; min-height: 46px; max-height: 140px; resize: vertical; }
 
   /* Gallery */
-  .gallery {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
-  }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .shot { background: #101620; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
   .shot img { width: 100%; height: 120px; object-fit: cover; display: block; cursor: pointer; background: #0b0f17; }
   .shot-meta { padding: 7px 8px; font-size: 11px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 
-  /* Bottom navigation */
+  /* Bottom navigation (dynamic flex) */
   nav {
     position: fixed;
     left: 0;
@@ -305,11 +314,11 @@
     background: rgba(18, 24, 35, 0.96);
     backdrop-filter: blur(10px);
     border-top: 1px solid var(--border);
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    display: flex;
     height: 60px;
   }
   nav button {
+    flex: 1;
     background: transparent;
     color: var(--muted);
     border-radius: 0;
@@ -332,21 +341,32 @@
     padding: 9px 16px;
     border-radius: 999px;
     font-size: 13px;
-    z-index: 50;
+    z-index: 70;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.2s;
   }
   #toast.show { opacity: 1; }
-  #lightbox {
+  .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.88);
+    background: rgba(0, 0, 0, 0.78);
     z-index: 60;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 16px;
+    overflow-y: auto;
+  }
+  .modal-box {
+    width: 100%;
+    max-width: 680px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
   }
   #lightbox img { max-width: 100%; max-height: 92vh; border-radius: 10px; }
 </style>
@@ -356,11 +376,13 @@
 <div id="login-view">
   <div class="login-card">
     <h1 class="login-title">🐾 星瞳 Neko Cloud</h1>
-    <p class="login-sub">AI 干活工作台（做 PPT / 写程序 / 生成文档）+ 家庭备用机云端中枢</p>
-    <label for="login-pwd">访问密码</label>
-    <input id="login-pwd" type="password" placeholder="请输入云端访问密码" autocomplete="current-password" />
+    <p class="login-sub">AI 干活工作台 · 多用户权限管理 · 家庭云端中枢</p>
+    <label for="login-user">账号</label>
+    <input id="login-user" type="text" placeholder="请输入账号（默认管理员：admin）" autocomplete="username" />
+    <label for="login-pwd">密码</label>
+    <input id="login-pwd" type="password" placeholder="请输入密码" autocomplete="current-password" />
     <div class="err-msg" id="login-err"></div>
-    <button id="login-btn" style="width:100%;margin-top:10px;">进入控制台</button>
+    <button id="login-btn" style="width:100%;margin-top:12px;">登 录</button>
   </div>
 </div>
 
@@ -368,24 +390,32 @@
   <header>
     <div class="brand">
       <h1>🐾 Neko Cloud</h1>
-      <span class="badge" id="mode-badge">连接中...</span>
+      <span class="badge pink" id="user-badge">--</span>
+      <span class="badge hidden" id="mode-badge">连接中...</span>
     </div>
     <div class="header-right">
-      <span class="badge info" id="batt-badge">电量 --</span>
+      <span class="badge info hidden" id="batt-badge">电量 --</span>
+      <button class="sec sm" onclick="openMyPwdModal()">🔑 改密码</button>
       <button class="sec sm" onclick="refreshAll(true)">刷新</button>
       <button class="sec sm" onclick="doLogout()">退出</button>
     </div>
   </header>
 
   <main>
-    <!-- Tab 1: AI Workspace (Default!) -->
-    <section id="tab-ai" class="tab-panel active">
+    <div id="empty-perm-box" class="card hidden" style="text-align:center;padding:36px 20px;">
+      <div style="font-size:32px;margin-bottom:10px;">🔒</div>
+      <div style="font-size:16px;font-weight:600;margin-bottom:6px;">当前账号尚未分配任何功能权限</div>
+      <div class="muted">请联系管理员为你勾选开通所需功能。</div>
+    </div>
+
+    <!-- Tab 1: AI Workspace -->
+    <section id="tab-ai" class="tab-panel">
       <div class="ai-toolbar">
         <select id="ai-session-select" onchange="loadAISession(this.value)"></select>
         <button class="sec sm" onclick="createAISession()">＋ 新对话</button>
         <button class="danger sm" onclick="deleteCurrentAISession()">删会话</button>
         <select id="ai-model-select" style="max-width:220px;" onchange="onModelQuickChange()"></select>
-        <button class="sec sm" onclick="toggleAISettings()">⚙️ 接口设置</button>
+        <button id="ai-cfg-btn" class="sec sm hidden" onclick="toggleAISettings()">⚙️ 接口设置</button>
       </div>
 
       <div id="ai-settings-card" class="card hidden">
@@ -396,7 +426,7 @@
             <input id="ai-cfg-url" placeholder="https://api.siliconflow.cn/v1" />
           </div>
           <div>
-            <label>默认模型 ID（可填任意模型名）</label>
+            <label>默认模型 ID</label>
             <input id="ai-cfg-model" placeholder="deepseek-ai/DeepSeek-V3.2" />
           </div>
         </div>
@@ -411,7 +441,7 @@
       <div id="ai-chat-box" class="chat-box"></div>
 
       <div class="composer">
-        <textarea id="ai-input" rows="2" placeholder="直接吩咐我干活：比如“做一份 8 页的 AI 项目汇报 PPT”或“写一个可玩的贪吃蛇 HTML 页面”... (Ctrl+Enter 发送)"></textarea>
+        <textarea id="ai-input" rows="2" placeholder="吩咐 AI 干活：做 PPT、写程序、生文档... (Ctrl+Enter 发送)"></textarea>
         <button id="ai-send-btn" onclick="sendAIChat()" style="height:46px;padding:0 18px;">发送</button>
       </div>
 
@@ -427,33 +457,35 @@
         🟡 备用机当前离线，已自动切换至 <strong>云端镜像模式（Mode B）</strong>，历史数据可正常查看。
       </div>
 
-      <div class="card">
-        <h2>☀️ 家庭中枢与小爱点歌 <span class="badge info" id="mcp-badge">MCP --</span></h2>
-        <div id="brief-text" style="font-size:14px;line-height:1.65;margin-bottom:12px;">加载中...</div>
+      <div id="card-hub-main" class="card hidden">
+        <h2>☀️ 家庭中枢与小爱点歌 <span class="badge info hidden" id="mcp-badge">MCP --</span></h2>
+        <div id="brief-text" class="hidden" style="font-size:14px;line-height:1.65;margin-bottom:12px;">加载中...</div>
         <div class="row">
-          <a id="xm-link" class="btn-link cyan" href="#" target="_blank" rel="noopener">🎵 打开 XiaoMusic 远程点歌台</a>
-          <button class="sec live-only" onclick="triggerWakeup()">▶ 安全音量播放起床歌单</button>
+          <a id="xm-link" class="btn-link cyan hidden" href="#" target="_blank" rel="noopener">🎵 打开 XiaoMusic 远程点歌台</a>
+          <button id="btn-wakeup" class="sec live-only hidden" onclick="triggerWakeup()">▶ 安全音量播放起床歌单</button>
         </div>
-        <div class="grid3" style="margin-top:10px;">
-          <div>
-            <label>天气城市</label>
-            <input id="cfg-city" placeholder="深圳" />
+        <div id="hub-settings-area" class="hidden">
+          <div class="grid3" style="margin-top:10px;">
+            <div>
+              <label>天气城市</label>
+              <input id="cfg-city" placeholder="深圳" />
+            </div>
+            <div>
+              <label>起床歌单</label>
+              <input id="cfg-playlist" placeholder="周杰伦" />
+            </div>
+            <div>
+              <label>起床音量 (≤15)</label>
+              <input id="cfg-vol" type="number" min="1" max="15" value="15" />
+            </div>
           </div>
-          <div>
-            <label>起床歌单</label>
-            <input id="cfg-playlist" placeholder="周杰伦" />
+          <div class="row" style="margin-top:10px;">
+            <button class="sm live-only" onclick="saveSettings()">保存早安设置</button>
           </div>
-          <div>
-            <label>起床音量 (≤15)</label>
-            <input id="cfg-vol" type="number" min="1" max="15" value="15" />
-          </div>
-        </div>
-        <div class="row" style="margin-top:10px;">
-          <button class="sm live-only" onclick="saveSettings()">保存早安设置</button>
         </div>
       </div>
 
-      <div class="card">
+      <div id="card-ledger" class="card hidden">
         <h2>💰 记账本</h2>
         <div class="grid2" style="margin-bottom:10px;">
           <div class="stat-box">
@@ -465,26 +497,28 @@
             <div class="stat-val" id="stat-month-exp">¥0.00</div>
           </div>
         </div>
-        <div class="grid3">
-          <div>
-            <label>类型</label>
-            <select id="led-type">
-              <option value="expense">支出</option>
-              <option value="income">收入</option>
-            </select>
+        <div id="ledger-write-area" class="hidden">
+          <div class="grid3">
+            <div>
+              <label>类型</label>
+              <select id="led-type">
+                <option value="expense">支出</option>
+                <option value="income">收入</option>
+              </select>
+            </div>
+            <div>
+              <label>金额</label>
+              <input id="led-amt" type="number" step="0.01" placeholder="25.5" />
+            </div>
+            <div>
+              <label>分类</label>
+              <input id="led-cat" value="餐饮" />
+            </div>
           </div>
-          <div>
-            <label>金额</label>
-            <input id="led-amt" type="number" step="0.01" placeholder="25.5" />
+          <div class="row" style="margin-top:8px;">
+            <input id="led-note" style="flex:1;" placeholder="备注（如午饭、奶茶）" />
+            <button class="live-only" onclick="addLedger()">记一笔</button>
           </div>
-          <div>
-            <label>分类</label>
-            <input id="led-cat" value="餐饮" />
-          </div>
-        </div>
-        <div class="row" style="margin-top:8px;">
-          <input id="led-note" style="flex:1;" placeholder="备注（如午饭、奶茶）" />
-          <button class="live-only" onclick="addLedger()">记一笔</button>
         </div>
         <div id="ledger-list" style="margin-top:10px;" class="muted">暂无记录</div>
       </div>
@@ -492,17 +526,17 @@
 
     <!-- Tab 3: Todos & Memories -->
     <section id="tab-todo" class="tab-panel">
-      <div class="card">
+      <div id="card-todo" class="card hidden">
         <h2>✅ 待办清单</h2>
-        <div class="row">
+        <div id="todo-write-area" class="row hidden">
           <input id="todo-input" style="flex:1;" placeholder="输入新待办..." />
           <button class="live-only" onclick="addTodo()">添加</button>
         </div>
         <div id="todo-list" style="margin-top:8px;" class="muted">暂无待办</div>
       </div>
-      <div class="card">
+      <div id="card-memory" class="card hidden">
         <h2>🧠 猫娘长期记忆</h2>
-        <div class="row">
+        <div id="memory-write-area" class="row hidden">
           <input id="mem-input" style="flex:1;" placeholder="记录一条想让猫娘记住的事..." />
           <button class="live-only" onclick="addMemory()">保存</button>
         </div>
@@ -515,14 +549,14 @@
       <div class="banner info">
         📷 <strong>按需手动拍照</strong>：无视频流、不拍不推，平时 0 流量。拍完自动压缩同步至云端相册。
       </div>
-      <div class="card">
+      <div id="card-cam-ctrl" class="card hidden">
         <h2>📸 备用机镜头 <span class="badge" id="sentry-badge">未布防</span></h2>
         <div class="row">
           <button id="snap-btn" class="live-only" onclick="manualSnap()">📷 手动拍一张</button>
           <button id="sentry-toggle-btn" class="sec live-only" onclick="toggleSentry()">开启移动侦测</button>
         </div>
       </div>
-      <div class="card">
+      <div id="card-cam-gal" class="card hidden">
         <h2>🖼️ 已同步相册 <span class="muted" id="cap-count">0 张</span></h2>
         <div id="gallery" class="gallery"></div>
       </div>
@@ -557,29 +591,116 @@
         </div>
       </div>
     </section>
+
+    <!-- Tab 6: Admin User & Permission Management (Admin Only!) -->
+    <section id="tab-admin" class="tab-panel">
+      <div class="card">
+        <h2>➕ 添加普通账号并分配功能权限</h2>
+        <div class="grid2">
+          <div>
+            <label>新账号用户名（2~32位字母/数字/下划线）</label>
+            <input id="new-u-name" placeholder="例如：friend01 或 xiaoming" />
+          </div>
+          <div>
+            <label>初始登录密码（至少 4 位）</label>
+            <input id="new-u-pwd" type="text" placeholder="设置该账号的密码" />
+          </div>
+        </div>
+
+        <label style="margin-top:12px;">快捷权限模板（点选后仍可逐项微调）</label>
+        <div class="row" style="margin-bottom:10px;">
+          <button class="sec sm" onclick="applyPreset('create-perms', 'ai_office')">仅 AI 办公 (对话+PPT/文档)</button>
+          <button class="sec sm" onclick="applyPreset('create-perms', 'ai_full')">AI 全能 (不含家庭隐私)</button>
+          <button class="sec sm" onclick="applyPreset('create-perms', 'family')">家庭成员 (中枢+点歌+待办)</button>
+          <button class="sec sm" onclick="applyPreset('create-perms', 'all')">全选</button>
+          <button class="sec sm" onclick="applyPreset('create-perms', 'none')">清空</button>
+        </div>
+        <div id="create-perms"></div>
+        <div class="row" style="margin-top:10px;">
+          <button onclick="adminCreateUser()">创建普通账号</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>👥 全部账号与权限管理 <button class="sec sm" onclick="loadAdminUsers()">刷新列表</button></h2>
+        <div id="admin-user-list" class="muted">加载中...</div>
+      </div>
+    </section>
   </main>
 
-  <nav>
-    <button class="active" data-tab="tab-ai"><span>🤖</span>AI助手</button>
-    <button data-tab="tab-home"><span>🏠</span>中枢</button>
-    <button data-tab="tab-todo"><span>✅</span>待办</button>
-    <button data-tab="tab-cam"><span>📷</span>拍照</button>
-    <button data-tab="tab-sys"><span>⚙️</span>状态</button>
-  </nav>
+  <nav id="bottom-nav"></nav>
+</div>
+
+<!-- Edit User Modal (Admin) -->
+<div id="edit-user-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeEditUserModal()">
+  <div class="modal-box">
+    <h2 style="margin:0 0 10px;color:var(--accent2);font-size:17px;">✏️ 编辑账号：<span id="edit-u-title"></span></h2>
+    <div class="grid2" style="margin-bottom:10px;">
+      <div>
+        <label>重置密码（留空则不修改）</label>
+        <input id="edit-u-pwd" type="text" placeholder="输入新密码将强制该账号重新登录" />
+      </div>
+      <div>
+        <label>账号状态</label>
+        <select id="edit-u-enabled">
+          <option value="1">启用（可正常登录）</option>
+          <option value="0">停用（立即踢下线）</option>
+        </select>
+      </div>
+    </div>
+    <label>功能权限勾选</label>
+    <div class="row" style="margin-bottom:10px;">
+      <button class="sec sm" onclick="applyPreset('edit-perms', 'ai_office')">仅 AI 办公</button>
+      <button class="sec sm" onclick="applyPreset('edit-perms', 'ai_full')">AI 全能</button>
+      <button class="sec sm" onclick="applyPreset('edit-perms', 'family')">家庭成员</button>
+      <button class="sec sm" onclick="applyPreset('edit-perms', 'all')">全选</button>
+      <button class="sec sm" onclick="applyPreset('edit-perms', 'none')">清空</button>
+    </div>
+    <div id="edit-perms"></div>
+    <div class="row" style="margin-top:14px;justify-content:flex-end;">
+      <button class="sec" onclick="closeEditUserModal()">取消</button>
+      <button onclick="saveEditUser()">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- Change Own Password Modal -->
+<div id="my-pwd-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeMyPwdModal()">
+  <div class="modal-box" style="max-width:400px;">
+    <h2 style="margin:0 0 10px;color:var(--accent2);font-size:16px;">🔑 修改我的登录密码</h2>
+    <label>原密码</label>
+    <input id="my-old-pwd" type="password" placeholder="输入当前密码" />
+    <label>新密码（至少 4 位）</label>
+    <input id="my-new-pwd" type="password" placeholder="输入新密码" />
+    <div class="row" style="margin-top:14px;justify-content:flex-end;">
+      <button class="sec" onclick="closeMyPwdModal()">取消</button>
+      <button onclick="saveMyPassword()">确认修改</button>
+    </div>
+  </div>
 </div>
 
 <div id="toast"></div>
-<div id="lightbox" class="hidden" onclick="this.classList.add('hidden')">
+<div id="lightbox" class="modal-backdrop hidden" onclick="this.classList.add('hidden')">
   <img id="lightbox-img" src="" alt="preview" />
 </div>
 
 <script>
+let CURRENT_USER = null;
+let PERM_GROUPS = [];
 let STATE = null;
 let SENTRY_ON = false;
 let AI_CONFIG = null;
 let AI_SESSIONS = [];
 let CURRENT_SID = "";
 let ACTIVE_POLL = null;
+let ADMIN_USERS = [];
+let EDITING_UID = null;
+
+function hasPerm(key) {
+  if (!CURRENT_USER) return false;
+  if (CURRENT_USER.is_admin) return true;
+  return (CURRENT_USER.permissions || []).includes(key);
+}
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -624,9 +745,11 @@ async function api(url, opts = {}) {
 }
 
 function showLogin() {
+  CURRENT_USER = null;
+  clearInterval(ACTIVE_POLL);
   document.getElementById("app-view").classList.add("hidden");
   document.getElementById("login-view").classList.remove("hidden");
-  document.getElementById("login-pwd").focus();
+  document.getElementById("login-user").focus();
 }
 
 function showApp() {
@@ -635,17 +758,17 @@ function showApp() {
 }
 
 async function doLogin() {
-  const pwd = document.getElementById("login-pwd").value;
+  const username = document.getElementById("login-user").value.trim();
+  const password = document.getElementById("login-pwd").value;
   const errEl = document.getElementById("login-err");
   const btn = document.getElementById("login-btn");
   errEl.textContent = "";
-  if (!pwd) { errEl.textContent = "请输入密码"; return; }
+  if (!username || !password) { errEl.textContent = "请输入账号和密码"; return; }
   btn.disabled = true;
   try {
-    await api("/api/auth/login", { method: "POST", body: JSON.stringify({ password: pwd }) });
+    await api("/api/auth/login", { method: "POST", body: JSON.stringify({ username, password }) });
     document.getElementById("login-pwd").value = "";
-    showApp();
-    await Promise.all([refreshAll(false), initAI()]);
+    await bootAuthed();
   } catch (e) {
     errEl.textContent = e.message;
   } finally {
@@ -658,20 +781,221 @@ async function doLogout() {
   showLogin();
 }
 
+function openMyPwdModal() {
+  document.getElementById("my-old-pwd").value = "";
+  document.getElementById("my-new-pwd").value = "";
+  document.getElementById("my-pwd-modal").classList.remove("hidden");
+}
+function closeMyPwdModal() { document.getElementById("my-pwd-modal").classList.add("hidden"); }
+async function saveMyPassword() {
+  const old_password = document.getElementById("my-old-pwd").value;
+  const new_password = document.getElementById("my-new-pwd").value;
+  try {
+    await api("/api/auth/password", { method: "POST", body: JSON.stringify({ old_password, new_password }) });
+    toast("密码修改成功");
+    closeMyPwdModal();
+  } catch (e) { toast(e.message); }
+}
+
 document.getElementById("login-btn").addEventListener("click", doLogin);
+document.getElementById("login-user").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("login-pwd").focus(); });
 document.getElementById("login-pwd").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
 document.getElementById("ai-input").addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); sendAIChat(); }
 });
 
-document.querySelectorAll("nav button").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+/* === Dynamic Permission-Aware Layout === */
+function switchTab(tabId) {
+  document.querySelectorAll("#bottom-nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === tabId));
+  if (tabId === "tab-admin") loadAdminUsers();
+}
+
+function applyPermissionUI() {
+  const u = CURRENT_USER;
+  document.getElementById("user-badge").textContent = u.is_admin ? `👑 ${u.username}` : `👤 ${u.username}`;
+
+  const tabs = [];
+  if (hasPerm("ai_chat")) tabs.push({ id: "tab-ai", icon: "🤖", label: "AI助手" });
+  if (hasPerm("hub_overview") || hasPerm("hub_settings") || hasPerm("xiaomusic") || hasPerm("ledger_read") || hasPerm("ledger_write")) {
+    tabs.push({ id: "tab-home", icon: "🏠", label: "中枢" });
+  }
+  if (hasPerm("todo_read") || hasPerm("todo_write") || hasPerm("memory_read") || hasPerm("memory_write")) {
+    tabs.push({ id: "tab-todo", icon: "✅", label: "待办" });
+  }
+  if (hasPerm("camera_view") || hasPerm("camera_snap")) {
+    tabs.push({ id: "tab-cam", icon: "📷", label: "拍照" });
+  }
+  if (hasPerm("system_status")) {
+    tabs.push({ id: "tab-sys", icon: "⚙️", label: "状态" });
+  }
+  if (u.is_admin) {
+    tabs.push({ id: "tab-admin", icon: "👑", label: "管理" });
+  }
+
+  const nav = document.getElementById("bottom-nav");
+  nav.innerHTML = tabs.map(t => `<button data-tab="${t.id}" onclick="switchTab('${t.id}')"><span>${t.icon}</span>${t.label}</button>`).join("");
+
+  const emptyBox = document.getElementById("empty-perm-box");
+  if (!tabs.length) {
+    emptyBox.classList.remove("hidden");
     document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById(btn.dataset.tab).classList.add("active");
-  });
-});
+  } else {
+    emptyBox.classList.add("hidden");
+    switchTab(tabs[0].id);
+  }
+
+  // Fine-grained section visibility
+  document.getElementById("mode-badge").classList.toggle("hidden", !(hasPerm("hub_overview") || hasPerm("system_status")));
+  document.getElementById("batt-badge").classList.toggle("hidden", !hasPerm("system_status"));
+  document.getElementById("ai-cfg-btn").classList.toggle("hidden", !hasPerm("ai_config"));
+  document.getElementById("ai-model-select").disabled = !hasPerm("ai_config");
+
+  const showHubMain = hasPerm("hub_overview") || hasPerm("hub_settings") || hasPerm("xiaomusic");
+  document.getElementById("card-hub-main").classList.toggle("hidden", !showHubMain);
+  document.getElementById("mcp-badge").classList.toggle("hidden", !hasPerm("hub_overview"));
+  document.getElementById("brief-text").classList.toggle("hidden", !hasPerm("hub_overview"));
+  document.getElementById("xm-link").classList.toggle("hidden", !hasPerm("xiaomusic"));
+  document.getElementById("btn-wakeup").classList.toggle("hidden", !hasPerm("hub_settings"));
+  document.getElementById("hub-settings-area").classList.toggle("hidden", !hasPerm("hub_settings"));
+
+  document.getElementById("card-ledger").classList.toggle("hidden", !(hasPerm("ledger_read") || hasPerm("ledger_write")));
+  document.getElementById("ledger-write-area").classList.toggle("hidden", !hasPerm("ledger_write"));
+
+  document.getElementById("card-todo").classList.toggle("hidden", !(hasPerm("todo_read") || hasPerm("todo_write")));
+  document.getElementById("todo-write-area").classList.toggle("hidden", !hasPerm("todo_write"));
+  document.getElementById("card-memory").classList.toggle("hidden", !(hasPerm("memory_read") || hasPerm("memory_write")));
+  document.getElementById("memory-write-area").classList.toggle("hidden", !hasPerm("memory_write"));
+
+  document.getElementById("card-cam-ctrl").classList.toggle("hidden", !hasPerm("camera_snap"));
+  document.getElementById("card-cam-gal").classList.toggle("hidden", !hasPerm("camera_view"));
+
+  if (u.is_admin) {
+    renderPermCheckboxes("create-perms", ["ai_chat", "ai_ppt"]);
+  }
+}
+
+/* === Admin Permission UI === */
+function renderPermCheckboxes(containerId, selectedList) {
+  const selected = new Set(selectedList || []);
+  const box = document.getElementById(containerId);
+  box.innerHTML = PERM_GROUPS.map(grp => `
+    <div class="perm-group">
+      <div class="perm-group-title">${esc(grp.group)}</div>
+      <div class="perm-grid">
+        ${grp.items.map(it => `
+          <label class="perm-item">
+            <input type="checkbox" value="${esc(it.key)}" ${selected.has(it.key) ? "checked" : ""} />
+            <div>
+              <div class="perm-item-title">${esc(it.label)}</div>
+              <div class="perm-item-desc">${esc(it.desc)}</div>
+            </div>
+          </label>
+        `).join("")}
+      </div>
+    </div>
+  `).join("");
+}
+
+function readCheckedPerms(containerId) {
+  return Array.from(document.querySelectorAll(`#${containerId} input[type="checkbox"]:checked`)).map(el => el.value);
+}
+
+function applyPreset(containerId, preset) {
+  const allKeys = PERM_GROUPS.flatMap(g => g.items.map(i => i.key));
+  const map = {
+    all: allKeys,
+    none: [],
+    ai_office: ["ai_chat", "ai_ppt"],
+    ai_full: ["ai_chat", "ai_ppt", "ai_code", "ai_run_python"],
+    family: ["ai_chat", "ai_ppt", "hub_overview", "xiaomusic", "todo_read", "todo_write", "memory_read"],
+  };
+  renderPermCheckboxes(containerId, map[preset] || []);
+}
+
+async function loadAdminUsers() {
+  if (!CURRENT_USER || !CURRENT_USER.is_admin) return;
+  try {
+    const res = await api("/api/admin/users");
+    ADMIN_USERS = res.users || [];
+    if (res.permission_groups) PERM_GROUPS = res.permission_groups;
+    const totalPerms = PERM_GROUPS.flatMap(g => g.items).length;
+    const box = document.getElementById("admin-user-list");
+    box.innerHTML = ADMIN_USERS.map(u => `
+      <div class="list-item">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong>${esc(u.username)}</strong>
+            <span class="badge ${u.is_admin ? "pink" : "info"}">${u.is_admin ? "👑 管理员" : "👤 普通账号"}</span>
+            <span class="badge ${u.enabled ? "ok" : "danger"}">${u.enabled ? "启用" : "已停用"}</span>
+            <span class="badge">权限 ${u.is_admin ? totalPerms : (u.permissions || []).length}/${totalPerms}</span>
+          </div>
+          <div class="muted" style="margin-top:4px;">创建于 ${esc(u.created_at || "")}</div>
+        </div>
+        <div class="row">
+          ${u.is_admin ? '<span class="muted">拥有全部权限</span>' : `
+            <button class="sec sm" onclick="openEditUserModal(${u.id})">✏️ 权限与密码</button>
+            <button class="danger sm" onclick="adminDeleteUser(${u.id}, '${esc(u.username)}')">删除</button>
+          `}
+        </div>
+      </div>
+    `).join("");
+  } catch (e) { toast(e.message); }
+}
+
+async function adminCreateUser() {
+  const username = document.getElementById("new-u-name").value.trim();
+  const password = document.getElementById("new-u-pwd").value;
+  const permissions = readCheckedPerms("create-perms");
+  if (!username || !password) { toast("请填写新账号用户名和密码"); return; }
+  try {
+    await api("/api/admin/users", { method: "POST", body: JSON.stringify({ username, password, permissions, enabled: true }) });
+    document.getElementById("new-u-name").value = "";
+    document.getElementById("new-u-pwd").value = "";
+    toast(`已创建账号 ${username}（分配 ${permissions.length} 项权限）`);
+    await loadAdminUsers();
+  } catch (e) { toast(e.message); }
+}
+
+function openEditUserModal(uid) {
+  const u = ADMIN_USERS.find(x => x.id === uid);
+  if (!u) return;
+  EDITING_UID = uid;
+  document.getElementById("edit-u-title").textContent = u.username;
+  document.getElementById("edit-u-pwd").value = "";
+  document.getElementById("edit-u-enabled").value = u.enabled ? "1" : "0";
+  renderPermCheckboxes("edit-perms", u.permissions || []);
+  document.getElementById("edit-user-modal").classList.remove("hidden");
+}
+
+function closeEditUserModal() {
+  EDITING_UID = null;
+  document.getElementById("edit-user-modal").classList.add("hidden");
+}
+
+async function saveEditUser() {
+  if (!EDITING_UID) return;
+  const permissions = readCheckedPerms("edit-perms");
+  const password = document.getElementById("edit-u-pwd").value.trim();
+  const enabled = document.getElementById("edit-u-enabled").value === "1";
+  const body = { permissions, enabled };
+  if (password) body.password = password;
+  try {
+    await api(`/api/admin/users/${EDITING_UID}`, { method: "PATCH", body: JSON.stringify(body) });
+    toast("账号权限与设置已更新");
+    closeEditUserModal();
+    await loadAdminUsers();
+  } catch (e) { toast(e.message); }
+}
+
+async function adminDeleteUser(uid, uname) {
+  if (!confirm(`确定删除普通账号「${uname}」及其所有 AI 对话文件吗？`)) return;
+  try {
+    await api(`/api/admin/users/${uid}`, { method: "DELETE" });
+    toast(`已删除账号 ${uname}`);
+    await loadAdminUsers();
+  } catch (e) { toast(e.message); }
+}
 
 /* === AI Workspace Logic === */
 function toggleAISettings() {
@@ -679,6 +1003,7 @@ function toggleAISettings() {
 }
 
 async function initAI() {
+  if (!hasPerm("ai_chat")) return;
   try {
     const [cfgRes, sessRes] = await Promise.all([api("/api/ai/config"), api("/api/ai/sessions")]);
     AI_CONFIG = cfgRes.config;
@@ -694,19 +1019,18 @@ async function initAI() {
     }
     document.getElementById("ai-session-select").value = CURRENT_SID;
     await loadAISession(CURRENT_SID);
-  } catch (e) {
-    toast("AI 初始化失败: " + e.message);
-  }
+  } catch (e) { toast("AI 初始化失败: " + e.message); }
 }
 
 function renderAIConfig() {
   if (!AI_CONFIG) return;
-  document.getElementById("ai-cfg-url").value = AI_CONFIG.base_url || "";
-  document.getElementById("ai-cfg-model").value = AI_CONFIG.model || "";
-  document.getElementById("ai-key-status").textContent = AI_CONFIG.api_key_configured
-    ? `当前 Key: ${AI_CONFIG.api_key_masked}`
-    : "⚠️ 未配置 API Key";
-
+  if (AI_CONFIG.can_edit) {
+    document.getElementById("ai-cfg-url").value = AI_CONFIG.base_url || "";
+    document.getElementById("ai-cfg-model").value = AI_CONFIG.model || "";
+    document.getElementById("ai-key-status").textContent = AI_CONFIG.api_key_configured
+      ? `当前 Key: ${AI_CONFIG.api_key_masked}`
+      : "⚠️ 未配置 API Key";
+  }
   const sel = document.getElementById("ai-model-select");
   const presets = AI_CONFIG.preset_models || [];
   const hasCur = presets.some(p => p.id === AI_CONFIG.model);
@@ -717,6 +1041,7 @@ function renderAIConfig() {
 }
 
 async function onModelQuickChange() {
+  if (!hasPerm("ai_config")) return;
   const mdl = document.getElementById("ai-model-select").value;
   document.getElementById("ai-cfg-model").value = mdl;
   try {
@@ -789,17 +1114,29 @@ function artifactCardHTML(a) {
 function renderChatMessages(messages, runningJob = null) {
   const box = document.getElementById("ai-chat-box");
   if (!messages.length && !runningJob) {
+    const chips = [];
+    if (hasPerm("ai_ppt")) {
+      chips.push(`<button class="prompt-chip" onclick="useQuickPrompt('帮我制作一份 8 页的《项目进展汇报》PPT，深蓝科技风，包含背景、架构、亮点与规划，直接生成 .pptx 文件')">📊 做一份 8 页 PPT</button>`);
+      chips.push(`<button class="prompt-chip" onclick="useQuickPrompt('帮我生成一份《月度个人计划表》Excel (.xlsx)，包含任务、优先级、截止日期和状态')">📑 生成 Excel 计划表</button>`);
+    }
+    if (hasPerm("ai_code")) {
+      chips.push(`<button class="prompt-chip" onclick="useQuickPrompt('帮我写一个高颜值暗黑霓虹风格的贪吃蛇单文件网页游戏 snake.html，支持键盘和触屏操作')">🎮 写可在线玩的网页游戏</button>`);
+    }
+    if (hasPerm("ai_code") && hasPerm("ai_run_python")) {
+      chips.push(`<button class="prompt-chip" onclick="useQuickPrompt('帮我写一个 Python 文本词频统计脚本并在沙盒里实际运行测试一下')">🐍 写 Python 程序并测试</button>`);
+    }
+    const caps = [];
+    if (hasPerm("ai_ppt")) caps.push("PPT/Word/Excel");
+    if (hasPerm("ai_code")) caps.push("写代码/网页预览");
+    if (hasPerm("ai_run_python")) caps.push("沙盒运行 Python");
+    if (hasPerm("ai_hub_tool")) caps.push("家庭中枢联动");
+
     box.innerHTML = `
       <div style="text-align:center;padding:24px 10px;color:var(--muted);">
         <div style="font-size:28px;margin-bottom:8px;">🤖✨</div>
-        <div style="font-size:15px;color:var(--text);font-weight:600;margin-bottom:6px;">星瞳 AI 干活工作台已就绪（硅基流动 · DeepSeek）</div>
-        <div style="font-size:13px;">直接让我生成 <strong>.pptx 幻灯片</strong>、<strong>写并测试运行 Python 程序</strong>、<strong>写可预览 HTML 网页</strong>、<strong>生成 Word / Excel</strong>，产物一键下载！</div>
-        <div class="prompt-chips" style="justify-content:center;">
-          <button class="prompt-chip" onclick="useQuickPrompt('帮我制作一份 8 页的《智能硬件与 AI 助手项目汇报》PPT，使用深蓝科技风，包含背景、架构、核心功能、成果数据与后续规划，直接生成 .pptx 文件')">📊 做一份 8 页科技风 PPT</button>
-          <button class="prompt-chip" onclick="useQuickPrompt('帮我写一个高颜值暗黑霓虹风格的贪吃蛇网页小游戏，做成单文件 snake.html，支持键盘和触屏操作，方便我直接在线预览')">🎮 写一个可在线玩的网页游戏</button>
-          <button class="prompt-chip" onclick="useQuickPrompt('帮我写一个 Python 脚本，能统计一段文本的字数、词频并输出 JSON 报告，写好后请在沙盒里实际运行测试一下')">🐍 写 Python 程序并自动测试</button>
-          <button class="prompt-chip" onclick="useQuickPrompt('帮我生成一份《月度个人学习与项目推进计划》Excel 表格（.xlsx），包含任务、优先级、截止日期和状态列')">📑 生成规划 Excel 表格</button>
-        </div>
+        <div style="font-size:15px;color:var(--text);font-weight:600;margin-bottom:6px;">星瞳 AI 工作台已就绪</div>
+        <div style="font-size:13px;">当前账号已开通工具：<strong>${caps.length ? caps.join(" · ") : "纯文本对话"}</strong></div>
+        <div class="prompt-chips" style="justify-content:center;">${chips.join("")}</div>
       </div>
     `;
     return;
@@ -820,7 +1157,7 @@ function renderChatMessages(messages, runningJob = null) {
 
   if (runningJob) {
     const stepsHtml = (runningJob.steps || []).map(st => `<span class="step-chip">${esc(st)}</span>`).join("");
-    html += `<div class="msg assistant"><div class="step-chips">${stepsHtml}</div><div class="muted">⏳ 正在执行中，复杂 PPT 或多文件代码可能需要 15~45 秒...</div></div>`;
+    html += `<div class="msg assistant"><div class="step-chips">${stepsHtml}</div><div class="muted">⏳ 正在执行中...</div></div>`;
   }
   box.innerHTML = html;
   box.scrollTop = box.scrollHeight;
@@ -830,10 +1167,7 @@ function renderSessionFiles(files) {
   const card = document.getElementById("ai-files-card");
   const list = document.getElementById("ai-files-list");
   document.getElementById("ai-files-count").textContent = `${files.length} 个`;
-  if (!files.length) {
-    card.classList.add("hidden");
-    return;
-  }
+  if (!files.length) { card.classList.add("hidden"); return; }
   card.classList.remove("hidden");
   list.innerHTML = files.map(artifactCardHTML).join("");
 }
@@ -861,7 +1195,7 @@ async function sendAIChat() {
 
   btn.disabled = true;
   input.value = "";
-  const model = document.getElementById("ai-model-select").value;
+  const model = hasPerm("ai_config") ? document.getElementById("ai-model-select").value : undefined;
   try {
     const startRes = await api("/api/ai/chat", {
       method: "POST",
@@ -949,6 +1283,7 @@ function renderState(res) {
   if (cfg.wakeup_playlist) document.getElementById("cfg-playlist").value = cfg.wakeup_playlist;
   if (cfg.wakeup_volume) document.getElementById("cfg-vol").value = Math.min(15, Number(cfg.wakeup_volume) || 15);
 
+  const canLedW = hasPerm("ledger_write");
   const lt = (data.ledger_today || {}).summary || {};
   const lm = (data.ledger_month || {}).summary || {};
   document.getElementById("stat-today-exp").textContent = `¥${Number(lt.expense || 0).toFixed(2)}`;
@@ -962,23 +1297,25 @@ function renderState(res) {
           <div><strong>${it.entry_type === "income" ? "+" : "-"}¥${Number(it.amount).toFixed(2)}</strong> · ${esc(it.category)} ${it.note ? `<span class="muted">(${esc(it.note)})</span>` : ""}</div>
           <div class="muted">${esc(it.created_at || "")}</div>
         </div>
-        <button class="danger live-only" ${online ? "" : "disabled"} onclick="delLedger(${it.id})">删</button>
+        ${canLedW ? `<button class="danger live-only" ${online ? "" : "disabled"} onclick="delLedger(${it.id})">删</button>` : ""}
       </div>
     `).join("");
 
+  const canTodoW = hasPerm("todo_write");
   const todoItems = (data.todos || {}).items || [];
   document.getElementById("todo-list").innerHTML = !todoItems.length
     ? '<div class="muted">暂无待办</div>'
     : todoItems.map(t => `
       <div class="list-item">
         <div style="display:flex;align-items:center;gap:8px;flex:1;">
-          <input type="checkbox" style="width:auto;" ${t.done ? "checked" : ""} ${online ? "" : "disabled"} onchange="toggleTodo(${t.id}, this.checked)" />
+          <input type="checkbox" ${t.done ? "checked" : ""} ${(online && canTodoW) ? "" : "disabled"} onchange="toggleTodo(${t.id}, this.checked)" />
           <span class="${t.done ? "done-text" : ""}">${esc(t.content)}</span>
         </div>
-        <button class="danger live-only" ${online ? "" : "disabled"} onclick="delTodo(${t.id})">删</button>
+        ${canTodoW ? `<button class="danger live-only" ${online ? "" : "disabled"} onclick="delTodo(${t.id})">删</button>` : ""}
       </div>
     `).join("");
 
+  const canMemW = hasPerm("memory_write");
   const memItems = (data.memories || {}).items || [];
   document.getElementById("mem-list").innerHTML = !memItems.length
     ? '<div class="muted">暂无记忆</div>'
@@ -988,7 +1325,7 @@ function renderState(res) {
           <div>${esc(m.content)}</div>
           <div class="muted">${esc(m.category || "日常")} · ${esc(m.created_at || "")}</div>
         </div>
-        <button class="danger live-only" ${online ? "" : "disabled"} onclick="delMemory(${m.id})">删</button>
+        ${canMemW ? `<button class="danger live-only" ${online ? "" : "disabled"} onclick="delMemory(${m.id})">删</button>` : ""}
       </div>
     `).join("");
 
@@ -999,6 +1336,7 @@ function renderState(res) {
   sBadge.className = "badge " + (SENTRY_ON ? "warn" : "ok");
   document.getElementById("sentry-toggle-btn").textContent = SENTRY_ON ? "关闭移动侦测" : "开启移动侦测";
 
+  const canSnap = hasPerm("camera_snap");
   const caps = (data.captures || {}).items || [];
   document.getElementById("cap-count").textContent = `${caps.length} 张`;
   document.getElementById("gallery").innerHTML = !caps.length
@@ -1011,7 +1349,7 @@ function renderState(res) {
             <div>${c.trigger_type === "manual" ? "手动" : "侦测"} ${c.cached_in_cloud ? "☁️" : ""}</div>
             <div class="muted">${esc((c.created_at || "").slice(5, 16))}</div>
           </div>
-          <button class="danger live-only" ${online ? "" : "disabled"} onclick="delCapture(${c.id}, '${esc(c.filename)}')">删</button>
+          ${canSnap ? `<button class="danger live-only" ${online ? "" : "disabled"} onclick="delCapture(${c.id}, '${esc(c.filename)}')">删</button>` : ""}
         </div>
       </div>
     `).join("");
@@ -1034,7 +1372,7 @@ async function refreshAll(showToast = false) {
   try {
     const res = await api("/api/dashboard");
     renderState(res);
-    if (showToast) toast(res.phone_online ? "已同步最新实时数据" : "已加载云端镜像数据");
+    if (showToast) toast("已刷新最新状态");
   } catch (e) { toast(e.message); }
 }
 
@@ -1048,14 +1386,9 @@ async function saveSettings() {
     await refreshAll(false);
   } catch (e) { toast(e.message); }
 }
-
 async function triggerWakeup() {
-  try {
-    await api("/api/alarm/wakeup", { method: "POST", body: JSON.stringify({ delay_sec: 1 }) });
-    toast("已通知小爱以安全音量播放起床歌单");
-  } catch (e) { toast(e.message); }
+  try { await api("/api/alarm/wakeup", { method: "POST", body: JSON.stringify({ delay_sec: 1 }) }); toast("已通知小爱播放起床歌单"); } catch (e) { toast(e.message); }
 }
-
 async function addLedger() {
   const amount = Number(document.getElementById("led-amt").value);
   const category = document.getElementById("led-cat").value.trim() || "其他";
@@ -1070,85 +1403,41 @@ async function addLedger() {
     await refreshAll(false);
   } catch (e) { toast(e.message); }
 }
-
-async function delLedger(id) {
-  try { await api(`/api/ledger/${id}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); }
-}
-
+async function delLedger(id) { try { await api(`/api/ledger/${id}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); } }
 async function addTodo() {
   const content = document.getElementById("todo-input").value.trim();
   if (!content) return;
-  try {
-    await api("/api/todos", { method: "POST", body: JSON.stringify({ content, is_today: true }) });
-    document.getElementById("todo-input").value = "";
-    await refreshAll(false);
-  } catch (e) { toast(e.message); }
+  try { await api("/api/todos", { method: "POST", body: JSON.stringify({ content, is_today: true }) }); document.getElementById("todo-input").value = ""; await refreshAll(false); } catch (e) { toast(e.message); }
 }
-
-async function toggleTodo(id, done) {
-  try { await api(`/api/todos/${id}`, { method: "PATCH", body: JSON.stringify({ done }) }); await refreshAll(false); } catch (e) { toast(e.message); }
-}
-
-async function delTodo(id) {
-  try { await api(`/api/todos/${id}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); }
-}
-
+async function toggleTodo(id, done) { try { await api(`/api/todos/${id}`, { method: "PATCH", body: JSON.stringify({ done }) }); await refreshAll(false); } catch (e) { toast(e.message); } }
+async function delTodo(id) { try { await api(`/api/todos/${id}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); } }
 async function addMemory() {
   const content = document.getElementById("mem-input").value.trim();
   if (!content) return;
-  try {
-    await api("/api/memories", { method: "POST", body: JSON.stringify({ content, category: "日常" }) });
-    document.getElementById("mem-input").value = "";
-    await refreshAll(false);
-  } catch (e) { toast(e.message); }
+  try { await api("/api/memories", { method: "POST", body: JSON.stringify({ content, category: "日常" }) }); document.getElementById("mem-input").value = ""; await refreshAll(false); } catch (e) { toast(e.message); }
 }
-
-async function delMemory(id) {
-  try { await api(`/api/memories/${id}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); }
-}
-
+async function delMemory(id) { try { await api(`/api/memories/${id}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); } }
 async function manualSnap() {
   const btn = document.getElementById("snap-btn");
   btn.disabled = true;
   btn.textContent = "📷 抓拍同步中...";
-  try {
-    await api("/api/sentry/snap", { method: "POST" });
-    toast("抓拍成功并同步云端");
-    await refreshAll(false);
-  } catch (e) { toast(e.message); }
-  finally {
-    btn.textContent = "📷 手动拍一张";
-    btn.disabled = !(STATE && STATE.phone_online);
-  }
+  try { await api("/api/sentry/snap", { method: "POST" }); toast("抓拍成功并同步云端"); await refreshAll(false); } catch (e) { toast(e.message); }
+  finally { btn.textContent = "📷 手动拍一张"; btn.disabled = !(STATE && STATE.phone_online); }
+}
+async function toggleSentry() { try { await api("/api/sentry/toggle", { method: "POST", body: JSON.stringify({ enabled: !SENTRY_ON }) }); await refreshAll(false); } catch (e) { toast(e.message); } }
+async function delCapture(id, filename) { try { await api(`/api/sentry/captures/${id}?filename=${encodeURIComponent(filename)}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); } }
+
+async function bootAuthed() {
+  const me = await fetch("/api/auth/me").then(r => r.json());
+  if (!me.authenticated) { showLogin(); return; }
+  CURRENT_USER = me.user;
+  PERM_GROUPS = me.permission_groups || [];
+  showApp();
+  applyPermissionUI();
+  await Promise.all([refreshAll(false), initAI()]);
 }
 
-async function toggleSentry() {
-  try {
-    await api("/api/sentry/toggle", { method: "POST", body: JSON.stringify({ enabled: !SENTRY_ON }) });
-    await refreshAll(false);
-  } catch (e) { toast(e.message); }
-}
-
-async function delCapture(id, filename) {
-  try {
-    await api(`/api/sentry/captures/${id}?filename=${encodeURIComponent(filename)}`, { method: "DELETE" });
-    await refreshAll(false);
-  } catch (e) { toast(e.message); }
-}
-
-(async function boot() {
-  try {
-    const me = await fetch("/api/auth/me").then(r => r.json());
-    if (me.authenticated) {
-      showApp();
-      await Promise.all([refreshAll(false), initAI()]);
-    } else {
-      showLogin();
-    }
-  } catch {
-    showLogin();
-  }
-})();
+bootAuthed().catch(() => showLogin());
 </script>
 </body>
 </html>

@@ -306,6 +306,19 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
 ]
 
 
+TOOL_REQUIRED_PERM: dict[str, str] = {
+    "create_ppt": "ai_ppt",
+    "create_docx": "ai_ppt",
+    "create_excel": "ai_ppt",
+    "write_file": "ai_code",
+    "read_file": "ai_code",
+    "list_files": "ai_code",
+    "package_zip": "ai_code",
+    "run_python": "ai_run_python",
+    "neko_hub_action": "ai_hub_tool",
+}
+
+
 def _now_str() -> str:
     return datetime.now(CN_TZ).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -556,6 +569,7 @@ class AIAgentManager:
                 """
                 CREATE TABLE IF NOT EXISTS ai_sessions (
                     id TEXT PRIMARY KEY,
+                    owner_id INTEGER NOT NULL DEFAULT 1,
                     title TEXT NOT NULL,
                     model TEXT NOT NULL,
                     created_at TEXT NOT NULL,
@@ -563,6 +577,9 @@ class AIAgentManager:
                 )
                 """
             )
+            cols = {r[1] for r in self.conn.execute("PRAGMA table_info(ai_sessions)").fetchall()}
+            if "owner_id" not in cols:
+                self.conn.execute("ALTER TABLE ai_sessions ADD COLUMN owner_id INTEGER NOT NULL DEFAULT 1")
             self.conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS ai_messages (
@@ -659,34 +676,42 @@ class AIAgentManager:
                 )
         return items
 
-    def list_sessions(self) -> list[dict[str, Any]]:
+    def list_sessions(self, owner_id: int) -> list[dict[str, Any]]:
         with self.db_lock:
             rows = self.conn.execute(
-                "SELECT id, title, model, created_at, updated_at FROM ai_sessions ORDER BY updated_at DESC LIMIT 30"
+                "SELECT id, title, model, created_at, updated_at FROM ai_sessions WHERE owner_id=? ORDER BY updated_at DESC LIMIT 30",
+                (owner_id,),
             ).fetchall()
         return [
             {"id": r[0], "title": r[1], "model": r[2], "created_at": r[3], "updated_at": r[4]}
             for r in rows
         ]
 
-    def create_session(self, title: str = "新对话", model: str | None = None) -> dict[str, Any]:
+    def create_session(self, owner_id: int, title: str = "新对话", model: str | None = None) -> dict[str, Any]:
         sid = uuid.uuid4().hex[:12]
         now = _now_str()
         mdl = (model or self.get_config()["model"]).strip()
         with self.db_lock:
             self.conn.execute(
-                "INSERT INTO ai_sessions (id, title, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-                (sid, title[:60], mdl, now, now),
+                "INSERT INTO ai_sessions (id, owner_id, title, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (sid, owner_id, title[:60], mdl, now, now),
             )
             self.conn.commit()
         self._session_dir(sid)
-        return {"id": sid, "title": title[:60], "model": mdl, "created_at": now, "updated_at": now}
+        return {"id": sid, "owner_id": owner_id, "title": title[:60], "model": mdl, "created_at": now, "updated_at": now}
 
-    def get_session_detail(self, sid: str) -> dict[str, Any] | None:
+    def is_session_owner(self, sid: str, owner_id: int) -> bool:
+        safe = self._safe_session_id(sid)
+        with self.db_lock:
+            row = self.conn.execute("SELECT owner_id FROM ai_sessions WHERE id=?", (safe,)).fetchone()
+        return bool(row and int(row[0]) == int(owner_id))
+
+    def get_session_detail(self, sid: str, owner_id: int) -> dict[str, Any] | None:
         safe = self._safe_session_id(sid)
         with self.db_lock:
             srow = self.conn.execute(
-                "SELECT id, title, model, created_at, updated_at FROM ai_sessions WHERE id=?", (safe,)
+                "SELECT id, title, model, created_at, updated_at FROM ai_sessions WHERE id=? AND owner_id=?",
+                (safe, owner_id),
             ).fetchone()
             if not srow:
                 return None
@@ -712,16 +737,31 @@ class AIAgentManager:
             "files": self.list_workspace_files(safe),
         }
 
-    def delete_session(self, sid: str) -> bool:
+    def delete_session(self, sid: str, owner_id: int) -> bool:
         safe = self._safe_session_id(sid)
         with self.db_lock:
+            row = self.conn.execute("SELECT id FROM ai_sessions WHERE id=? AND owner_id=?", (safe, owner_id)).fetchone()
+            if not row:
+                return False
             self.conn.execute("DELETE FROM ai_messages WHERE session_id=?", (safe,))
-            cur = self.conn.execute("DELETE FROM ai_sessions WHERE id=?", (safe,))
+            cur = self.conn.execute("DELETE FROM ai_sessions WHERE id=? AND owner_id=?", (safe, owner_id))
             self.conn.commit()
         wdir = self.workspace_root / safe
         if wdir.is_dir():
             shutil.rmtree(wdir, ignore_errors=True)
         return cur.rowcount > 0
+
+    def delete_user_sessions(self, owner_id: int) -> None:
+        with self.db_lock:
+            sids = [r[0] for r in self.conn.execute("SELECT id FROM ai_sessions WHERE owner_id=?", (owner_id,)).fetchall()]
+            for sid in sids:
+                self.conn.execute("DELETE FROM ai_messages WHERE session_id=?", (sid,))
+            self.conn.execute("DELETE FROM ai_sessions WHERE owner_id=?", (owner_id,))
+            self.conn.commit()
+        for sid in sids:
+            wdir = self.workspace_root / sid
+            if wdir.is_dir():
+                shutil.rmtree(wdir, ignore_errors=True)
 
     def _add_message(self, sid: str, role: str, content: str, artifacts: list[dict] | None = None, steps: list[str] | None = None) -> None:
         now = _now_str()
@@ -800,8 +840,11 @@ class AIAgentManager:
             return {"ok": False, "error": str(exc)}
 
     async def _execute_tool(
-        self, sid: str, name: str, raw_args: str, produced: list[dict[str, Any]]
+        self, sid: str, name: str, raw_args: str, produced: list[dict[str, Any]], allowed_perms: set[str]
     ) -> dict[str, Any]:
+        req_perm = TOOL_REQUIRED_PERM.get(name)
+        if req_perm and req_perm not in allowed_perms:
+            return {"ok": False, "error": f"当前账号未获授权使用工具 {name}（缺少权限 {req_perm}）"}
         try:
             args = json.loads(raw_args) if isinstance(raw_args, str) and raw_args.strip() else {}
         except Exception as exc:
@@ -918,11 +961,20 @@ class AIAgentManager:
             logger.exception("tool %s error", name)
             return {"ok": False, "error": str(exc)}
 
-    def start_chat_job(self, sid: str, user_text: str, model_override: str | None = None) -> dict[str, Any]:
+    def start_chat_job(
+        self,
+        sid: str,
+        owner_id: int,
+        user_text: str,
+        allowed_perms: set[str],
+        model_override: str | None = None,
+    ) -> dict[str, Any]:
         safe_sid = self._safe_session_id(sid)
+        if not self.is_session_owner(safe_sid, owner_id):
+            raise ValueError("无权访问该会话")
         cfg = self.get_config()
         if not cfg["api_key"]:
-            raise ValueError("尚未配置 AI API Key，请先在右上角 AI 设置中填写")
+            raise ValueError("尚未配置 AI API Key，请联系管理员配置")
 
         model = (model_override or cfg["model"] or DEFAULT_MODEL).strip()
         self._update_title_if_default(safe_sid, user_text)
@@ -931,6 +983,7 @@ class AIAgentManager:
         job_id = uuid.uuid4().hex[:12]
         job: dict[str, Any] = {
             "id": job_id,
+            "owner_id": owner_id,
             "session_id": safe_sid,
             "status": "running",
             "steps": [f"🧠 正在调用 {model.split('/')[-1]} 思考..."],
@@ -940,26 +993,42 @@ class AIAgentManager:
             "created_at": time.time(),
         }
         self._jobs[job_id] = job
-        # Keep only recent 40 jobs in memory
         if len(self._jobs) > 40:
             oldest = sorted(self._jobs.items(), key=lambda kv: kv[1]["created_at"])[:-30]
             for old_id, _ in oldest:
                 self._jobs.pop(old_id, None)
 
-        asyncio.create_task(self._run_job(job, safe_sid, cfg["base_url"], cfg["api_key"], model))
+        asyncio.create_task(self._run_job(job, safe_sid, owner_id, cfg["base_url"], cfg["api_key"], model, set(allowed_perms)))
         return {"job_id": job_id, "session_id": safe_sid, "status": "running"}
 
-    def get_job(self, job_id: str) -> dict[str, Any] | None:
-        return self._jobs.get(job_id)
+    def get_job(self, job_id: str, owner_id: int) -> dict[str, Any] | None:
+        job = self._jobs.get(job_id)
+        if not job or int(job.get("owner_id", -1)) != int(owner_id):
+            return None
+        return job
 
     async def _run_job(
-        self, job: dict[str, Any], sid: str, base_url: str, api_key: str, model: str
+        self,
+        job: dict[str, Any],
+        sid: str,
+        owner_id: int,
+        base_url: str,
+        api_key: str,
+        model: str,
+        allowed_perms: set[str],
     ) -> None:
         try:
-            detail = self.get_session_detail(sid)
+            detail = self.get_session_detail(sid, owner_id)
             history = (detail or {}).get("messages") or []
-            llm_messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
-            # Keep last 14 messages to bound token usage
+            allowed_tools = [
+                td for td in TOOL_DEFINITIONS
+                if TOOL_REQUIRED_PERM.get(td["function"]["name"], "") in allowed_perms
+            ]
+            sys_prompt = SYSTEM_PROMPT
+            if not allowed_tools:
+                sys_prompt += "\n当前用户仅开通了纯文本对话权限，无法生成/执行文件工具，请直接用文字高质量回答。"
+
+            llm_messages: list[dict[str, Any]] = [{"role": "system", "content": sys_prompt}]
             for m in history[-14:]:
                 if m["role"] in {"user", "assistant"}:
                     content = m["content"]
@@ -977,10 +1046,11 @@ class AIAgentManager:
                     payload: dict[str, Any] = {
                         "model": model,
                         "messages": llm_messages,
-                        "tools": TOOL_DEFINITIONS,
                         "temperature": 0.4,
                         "max_tokens": 4096,
                     }
+                    if allowed_tools:
+                        payload["tools"] = allowed_tools
                     r = await client.post(f"{base_url}/chat/completions", headers=headers, json=payload)
                     if r.status_code != 200:
                         err_txt = r.text[:300]
@@ -1014,7 +1084,7 @@ class AIAgentManager:
                         except Exception:
                             pass
                         job["steps"].append(step_label)
-                        result = await self._execute_tool(sid, fn_name, fn_args, produced)
+                        result = await self._execute_tool(sid, fn_name, fn_args, produced, allowed_perms)
                         llm_messages.append(
                             {
                                 "role": "tool",
@@ -1026,7 +1096,6 @@ class AIAgentManager:
                 else:
                     final_text = "已完成多步工具调用，请查看下方生成的文件。"
 
-            # Deduplicate artifacts by path (keep latest)
             dedup: dict[str, dict[str, Any]] = {}
             for a in produced:
                 dedup[a["path"]] = a

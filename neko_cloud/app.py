@@ -1,4 +1,4 @@
-"""Neko Cloud Portal — Unified Mode A (Live FRP Proxy) + Mode B (Cloud Mirror) gateway."""
+"""Neko Cloud Portal — RBAC Multi-User AI Workspace + Mode A/B Home Hub Gateway."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image, ImageOps
 
 from ai_agent import AIAgentManager
+from auth_rbac import PERMISSION_GROUPS, RBACManager
 
 logging.basicConfig(
     level=logging.INFO,
@@ -58,6 +59,7 @@ def _load_env(path: Path) -> None:
 _load_env(BASE_DIR / ".env")
 _load_env(DATA_DIR / ".env")
 
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin").strip() or "admin"
 PORTAL_PASSWORD = os.environ.get("PORTAL_PASSWORD", "")
 COOKIE_SECRET = os.environ.get("COOKIE_SECRET", "") or hashlib.sha256(
     (PORTAL_PASSWORD + ":neko-cloud-cookie").encode("utf-8")
@@ -100,6 +102,8 @@ def _init_db() -> sqlite3.Connection:
 
 
 _CONN = _init_db()
+rbac = RBACManager(conn=_CONN, db_lock=_DB_LOCK, cookie_secret=COOKIE_SECRET, session_ttl_sec=SESSION_TTL_SEC)
+rbac.ensure_default_admin(ADMIN_USERNAME, PORTAL_PASSWORD)
 
 
 def mirror_set_many(items: dict[str, Any], sync_source: str = "live") -> str:
@@ -194,26 +198,6 @@ def _save_capture(filename: str, raw: bytes) -> int:
     return len(out)
 
 
-def _sign_session(ts: int) -> str:
-    msg = f"neko:{ts}".encode("utf-8")
-    sig = hmac.new(COOKIE_SECRET.encode("utf-8"), msg, hashlib.sha256).hexdigest()
-    return f"{ts}.{sig}"
-
-
-def _verify_session(cookie_val: str | None) -> bool:
-    if not cookie_val or "." not in cookie_val:
-        return False
-    ts_str, sig = cookie_val.split(".", 1)
-    try:
-        ts = int(ts_str)
-    except ValueError:
-        return False
-    if ts > int(time.time()) + 60 or int(time.time()) - ts > SESSION_TTL_SEC:
-        return False
-    expected = _sign_session(ts).split(".", 1)[1]
-    return hmac.compare_digest(sig, expected)
-
-
 def _client_ip(request: Request) -> str:
     xff = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
     if xff:
@@ -238,14 +222,42 @@ def _record_login_fail(ip: str) -> None:
         _LOGIN_FAILS[ip] = hits
 
 
-def require_auth(request: Request) -> None:
-    if not _verify_session(request.cookies.get(COOKIE_NAME)):
+def get_current_user(request: Request) -> dict[str, Any]:
+    user = rbac.verify_session(request.cookies.get(COOKIE_NAME))
+    if not user:
         raise HTTPException(status_code=401, detail="请先登录")
+    return user
+
+
+def require_admin(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    if not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="仅管理员可执行此操作")
+    return user
+
+
+def require_perm(perm_key: str):
+    def _checker(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+        if not rbac.has_perm(user, perm_key):
+            raise HTTPException(status_code=403, detail=f"当前账号缺少权限（{perm_key}），请联系管理员开通")
+        return user
+
+    return _checker
 
 
 def require_sync_token(x_sync_token: str | None = Header(default=None)) -> None:
     if not SYNC_TOKEN or not x_sync_token or not hmac.compare_digest(x_sync_token, SYNC_TOKEN):
         raise HTTPException(status_code=401, detail="invalid sync token")
+
+
+def _set_session_cookie(response: Response, user: dict[str, Any]) -> None:
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=rbac.sign_session(user),
+        max_age=SESSION_TTL_SEC,
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
 
 
 def _tcp_open(host: str, port: int, timeout: float = 1.0) -> bool:
@@ -342,7 +354,7 @@ async def _refresh_live_mirror(sections: list[str] | None = None) -> tuple[bool,
     return True, fetched, ts
 
 
-app = FastAPI(title="Neko Cloud Portal", version="2.1.0")
+app = FastAPI(title="Neko Cloud Portal", version="3.0.0")
 
 ai_agent = AIAgentManager(
     conn=_CONN,
@@ -361,15 +373,31 @@ async def index() -> FileResponse:
 
 
 @app.get("/internal/auth-check")
-async def internal_auth_check(request: Request) -> Response:
-    if _verify_session(request.cookies.get(COOKIE_NAME)):
-        return Response(status_code=200)
-    return Response(status_code=401)
+async def internal_auth_check(request: Request, perm: str = Query(default="")) -> Response:
+    user = rbac.verify_session(request.cookies.get(COOKIE_NAME))
+    if not user:
+        return Response(status_code=401)
+    if perm and not rbac.has_perm(user, perm):
+        return Response(status_code=403)
+    return Response(status_code=200)
 
 
 @app.get("/api/auth/me")
 async def auth_me(request: Request) -> dict[str, Any]:
-    return {"authenticated": _verify_session(request.cookies.get(COOKIE_NAME))}
+    user = rbac.verify_session(request.cookies.get(COOKIE_NAME))
+    if not user:
+        return {"authenticated": False}
+    return {
+        "authenticated": True,
+        "user": {
+            "id": user["id"],
+            "username": user["username"],
+            "role": user["role"],
+            "is_admin": user["is_admin"],
+            "permissions": user["permissions"],
+        },
+        "permission_groups": PERMISSION_GROUPS if user["is_admin"] else [],
+    }
 
 
 @app.post("/api/auth/login")
@@ -380,20 +408,23 @@ async def auth_login(request: Request, response: Response) -> dict[str, Any]:
         body = await request.json()
     except Exception:
         raise HTTPException(status_code=400, detail="invalid payload")
+    username = str(body.get("username", "")).strip()
     pwd = str(body.get("password", ""))
-    if not PORTAL_PASSWORD or not hmac.compare_digest(pwd, PORTAL_PASSWORD):
+    user, err = rbac.authenticate(username, pwd)
+    if not user:
         _record_login_fail(ip)
-        raise HTTPException(status_code=401, detail="密码错误")
-    token = _sign_session(int(time.time()))
-    response.set_cookie(
-        key=COOKIE_NAME,
-        value=token,
-        max_age=SESSION_TTL_SEC,
-        httponly=True,
-        samesite="lax",
-        path="/",
-    )
-    return {"ok": True}
+        raise HTTPException(status_code=401, detail=err or "账号或密码错误")
+    _set_session_cookie(response, user)
+    return {
+        "ok": True,
+        "user": {
+            "id": user["id"],
+            "username": user["username"],
+            "role": user["role"],
+            "is_admin": user["is_admin"],
+            "permissions": user["permissions"],
+        },
+    }
 
 
 @app.post("/api/auth/logout")
@@ -402,40 +433,153 @@ async def auth_logout(response: Response) -> dict[str, Any]:
     return {"ok": True}
 
 
-@app.get("/api/dashboard", dependencies=[Depends(require_auth)])
-async def dashboard() -> dict[str, Any]:
-    online, live_data, live_ts = await _refresh_live_mirror()
-    cached_data, meta = mirror_get_all()
-    if online:
-        merged = {**cached_data, **live_data}
-        mode = "live"
-        last_sync_at = live_ts or meta.get("last_sync_at")
-    else:
-        merged = cached_data
-        mode = "mirror"
-        last_sync_at = meta.get("last_sync_at")
+@app.post("/api/auth/password")
+async def change_my_password(
+    request: Request, response: Response, user: dict[str, Any] = Depends(get_current_user)
+) -> dict[str, Any]:
+    body = await request.json()
+    old_pwd = str(body.get("old_password", ""))
+    new_pwd = str(body.get("new_password", ""))
+    try:
+        updated = rbac.change_own_password(user["id"], old_pwd, new_pwd)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    _set_session_cookie(response, updated)
+    return {"ok": True}
 
-    xm_online = await asyncio.to_thread(_tcp_open, XIAOMUSIC_HOST, XIAOMUSIC_PORT, 1.0)
-    cached_names = {p.name for p in CAPTURES_DIR.iterdir() if p.is_file()}
-    caps = merged.get("captures") or {}
-    if isinstance(caps.get("items"), list):
-        for item in caps["items"]:
-            item["cached_in_cloud"] = item.get("filename") in cached_names
 
+# === Admin User & Permission Management ===
+
+@app.get("/api/admin/users")
+async def admin_list_users(_admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     return {
         "ok": True,
-        "mode": mode,
-        "phone_online": online,
-        "xiaomusic_online": xm_online,
-        "last_sync_at": last_sync_at,
-        "sync_source": meta.get("source"),
-        "max_safe_volume": MAX_SAFE_VOLUME,
-        "ecs": _ecs_stats(),
-        "data": merged,
+        "users": rbac.list_users(),
+        "permission_groups": PERMISSION_GROUPS,
     }
 
 
-@app.post("/api/ledger", dependencies=[Depends(require_auth)])
+@app.post("/api/admin/users")
+async def admin_create_user(request: Request, _admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    body = await request.json()
+    try:
+        created = rbac.create_user(
+            username=str(body.get("username", "")),
+            password=str(body.get("password", "")),
+            permissions=body.get("permissions") or [],
+            enabled=bool(body.get("enabled", True)),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": True, "user": created}
+
+
+@app.patch("/api/admin/users/{uid}")
+async def admin_update_user(
+    uid: int, request: Request, _admin: dict[str, Any] = Depends(require_admin)
+) -> dict[str, Any]:
+    body = await request.json()
+    try:
+        updated = rbac.update_user(
+            uid=uid,
+            permissions=body.get("permissions") if "permissions" in body else None,
+            password=body.get("password") if "password" in body else None,
+            enabled=bool(body["enabled"]) if "enabled" in body else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": True, "user": updated}
+
+
+@app.delete("/api/admin/users/{uid}")
+async def admin_delete_user(uid: int, _admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    try:
+        ok = rbac.delete_user(uid)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if ok:
+        ai_agent.delete_user_sessions(uid)
+    return {"ok": ok}
+
+
+# === Dashboard & Home Hub (Permission-Filtered) ===
+
+@app.get("/api/dashboard")
+async def dashboard(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    has = lambda p: rbac.has_perm(user, p)
+    needs_hub = any(
+        has(p)
+        for p in (
+            "hub_overview",
+            "hub_settings",
+            "ledger_read",
+            "ledger_write",
+            "todo_read",
+            "todo_write",
+            "memory_read",
+            "memory_write",
+            "camera_view",
+            "camera_snap",
+            "system_status",
+        )
+    )
+    online = False
+    merged: dict[str, Any] = {}
+    last_sync_at = None
+    sync_source = None
+
+    if needs_hub:
+        online, live_data, live_ts = await _refresh_live_mirror()
+        cached_data, meta = mirror_get_all()
+        merged = {**cached_data, **live_data} if online else cached_data
+        last_sync_at = (live_ts or meta.get("last_sync_at")) if online else meta.get("last_sync_at")
+        sync_source = meta.get("source")
+
+    filtered: dict[str, Any] = {}
+    if has("hub_overview") or has("system_status"):
+        health = merged.get("health") or {}
+        if not has("system_status"):
+            health = {k: v for k, v in health.items() if k != "bridge"}
+        filtered["health"] = health
+    if has("hub_overview") or has("hub_settings"):
+        filtered["morning_brief"] = merged.get("morning_brief") or {}
+        filtered["settings"] = merged.get("settings") or {}
+    if has("ledger_read") or has("ledger_write"):
+        filtered["ledger_today"] = merged.get("ledger_today") or {}
+        filtered["ledger_month"] = merged.get("ledger_month") or {}
+    if has("todo_read") or has("todo_write"):
+        filtered["todos"] = merged.get("todos") or {}
+    if has("memory_read") or has("memory_write"):
+        filtered["memories"] = merged.get("memories") or {}
+    if has("camera_view") or has("camera_snap"):
+        filtered["sentry_status"] = merged.get("sentry_status") or {}
+        caps = merged.get("captures") or {}
+        if has("camera_view") and isinstance(caps.get("items"), list):
+            cached_names = {p.name for p in CAPTURES_DIR.iterdir() if p.is_file()}
+            for item in caps["items"]:
+                item["cached_in_cloud"] = item.get("filename") in cached_names
+            filtered["captures"] = caps
+
+    xm_online = (
+        await asyncio.to_thread(_tcp_open, XIAOMUSIC_HOST, XIAOMUSIC_PORT, 1.0)
+        if (has("xiaomusic") or has("system_status"))
+        else False
+    )
+
+    return {
+        "ok": True,
+        "mode": "live" if online else "mirror",
+        "phone_online": online if needs_hub else False,
+        "xiaomusic_online": xm_online,
+        "last_sync_at": last_sync_at if has("system_status") else None,
+        "sync_source": sync_source if has("system_status") else None,
+        "max_safe_volume": MAX_SAFE_VOLUME,
+        "ecs": _ecs_stats() if has("system_status") else None,
+        "data": filtered,
+    }
+
+
+@app.post("/api/ledger", dependencies=[Depends(require_perm("ledger_write"))])
 async def add_ledger(request: Request) -> Any:
     body = await request.json()
     res = await _proxy_write("POST", "/api/ledger", body)
@@ -443,14 +587,14 @@ async def add_ledger(request: Request) -> Any:
     return res
 
 
-@app.delete("/api/ledger/{entry_id}", dependencies=[Depends(require_auth)])
+@app.delete("/api/ledger/{entry_id}", dependencies=[Depends(require_perm("ledger_write"))])
 async def del_ledger(entry_id: int) -> Any:
     res = await _proxy_write("DELETE", f"/api/ledger/{entry_id}")
     await _refresh_live_mirror(["ledger_today", "ledger_month"])
     return res
 
 
-@app.post("/api/todos", dependencies=[Depends(require_auth)])
+@app.post("/api/todos", dependencies=[Depends(require_perm("todo_write"))])
 async def add_todo(request: Request) -> Any:
     body = await request.json()
     res = await _proxy_write("POST", "/api/todos", body)
@@ -458,7 +602,7 @@ async def add_todo(request: Request) -> Any:
     return res
 
 
-@app.patch("/api/todos/{todo_id}", dependencies=[Depends(require_auth)])
+@app.patch("/api/todos/{todo_id}", dependencies=[Depends(require_perm("todo_write"))])
 async def patch_todo(todo_id: int, request: Request) -> Any:
     body = await request.json()
     res = await _proxy_write("PATCH", f"/api/todos/{todo_id}", body)
@@ -466,14 +610,14 @@ async def patch_todo(todo_id: int, request: Request) -> Any:
     return res
 
 
-@app.delete("/api/todos/{todo_id}", dependencies=[Depends(require_auth)])
+@app.delete("/api/todos/{todo_id}", dependencies=[Depends(require_perm("todo_write"))])
 async def del_todo(todo_id: int) -> Any:
     res = await _proxy_write("DELETE", f"/api/todos/{todo_id}")
     await _refresh_live_mirror(["todos", "morning_brief"])
     return res
 
 
-@app.post("/api/memories", dependencies=[Depends(require_auth)])
+@app.post("/api/memories", dependencies=[Depends(require_perm("memory_write"))])
 async def add_memory(request: Request) -> Any:
     body = await request.json()
     res = await _proxy_write("POST", "/api/memories", body)
@@ -481,14 +625,14 @@ async def add_memory(request: Request) -> Any:
     return res
 
 
-@app.delete("/api/memories/{mem_id}", dependencies=[Depends(require_auth)])
+@app.delete("/api/memories/{mem_id}", dependencies=[Depends(require_perm("memory_write"))])
 async def del_memory(mem_id: int) -> Any:
     res = await _proxy_write("DELETE", f"/api/memories/{mem_id}")
     await _refresh_live_mirror(["memories"])
     return res
 
 
-@app.post("/api/settings", dependencies=[Depends(require_auth)])
+@app.post("/api/settings", dependencies=[Depends(require_perm("hub_settings"))])
 async def update_settings(request: Request) -> Any:
     body = await request.json()
     if "wakeup_volume" in body:
@@ -501,7 +645,7 @@ async def update_settings(request: Request) -> Any:
     return res
 
 
-@app.post("/api/alarm/wakeup", dependencies=[Depends(require_auth)])
+@app.post("/api/alarm/wakeup", dependencies=[Depends(require_perm("hub_settings"))])
 async def trigger_wakeup(request: Request) -> Any:
     try:
         body = await request.json()
@@ -510,7 +654,7 @@ async def trigger_wakeup(request: Request) -> Any:
     return await _proxy_write("POST", "/api/alarm/wakeup", body)
 
 
-@app.post("/api/sentry/toggle", dependencies=[Depends(require_auth)])
+@app.post("/api/sentry/toggle", dependencies=[Depends(require_perm("camera_snap"))])
 async def toggle_sentry(request: Request) -> Any:
     body = await request.json()
     res = await _proxy_write("POST", "/api/sentry/toggle", body)
@@ -518,7 +662,7 @@ async def toggle_sentry(request: Request) -> Any:
     return res
 
 
-@app.post("/api/sentry/snap", dependencies=[Depends(require_auth)])
+@app.post("/api/sentry/snap", dependencies=[Depends(require_perm("camera_snap"))])
 async def manual_snap() -> Any:
     res = await _proxy_write("POST", "/api/sentry/snap", timeout=15.0)
     filename = None
@@ -537,7 +681,7 @@ async def manual_snap() -> Any:
     return res
 
 
-@app.delete("/api/sentry/captures/{cap_id}", dependencies=[Depends(require_auth)])
+@app.delete("/api/sentry/captures/{cap_id}", dependencies=[Depends(require_perm("camera_snap"))])
 async def delete_capture(cap_id: int, filename: str | None = None) -> Any:
     res = await _proxy_write("DELETE", f"/api/sentry/captures/{cap_id}")
     if filename:
@@ -552,7 +696,7 @@ async def delete_capture(cap_id: int, filename: str | None = None) -> Any:
     return res
 
 
-@app.get("/api/captures/{filename}", dependencies=[Depends(require_auth)])
+@app.get("/api/captures/{filename}", dependencies=[Depends(require_perm("camera_view"))])
 async def get_capture(filename: str) -> Response:
     safe = _safe_filename(filename)
     local_path = CAPTURES_DIR / safe
@@ -568,6 +712,8 @@ async def get_capture(filename: str) -> Response:
         pass
     raise HTTPException(status_code=404, detail="照片未同步且备用机离线")
 
+
+# === Mode B Phone Sync ===
 
 @app.post("/api/sync/snapshot", dependencies=[Depends(require_sync_token)])
 async def sync_snapshot(request: Request) -> dict[str, Any]:
@@ -610,14 +756,25 @@ async def sync_photo(filename: str, request: Request) -> dict[str, Any]:
     return {"ok": True, "filename": safe, "stored_bytes": size}
 
 
-# === AI Workspace Routes ===
+# === AI Workspace Routes (Per-User Isolated + Tool-Level RBAC) ===
 
-@app.get("/api/ai/config", dependencies=[Depends(require_auth)])
-async def ai_get_config() -> dict[str, Any]:
-    return {"ok": True, "config": ai_agent.get_public_config()}
+@app.get("/api/ai/config")
+async def ai_get_config(user: dict[str, Any] = Depends(require_perm("ai_chat"))) -> dict[str, Any]:
+    pub = ai_agent.get_public_config()
+    if not rbac.has_perm(user, "ai_config"):
+        return {
+            "ok": True,
+            "config": {
+                "model": pub["model"],
+                "api_key_configured": pub["api_key_configured"],
+                "preset_models": pub["preset_models"],
+                "can_edit": False,
+            },
+        }
+    return {"ok": True, "config": {**pub, "can_edit": True}}
 
 
-@app.post("/api/ai/config", dependencies=[Depends(require_auth)])
+@app.post("/api/ai/config", dependencies=[Depends(require_perm("ai_config"))])
 async def ai_update_config(request: Request) -> dict[str, Any]:
     body = await request.json()
     cfg = ai_agent.update_config(
@@ -625,28 +782,29 @@ async def ai_update_config(request: Request) -> dict[str, Any]:
         api_key=body.get("api_key"),
         model=body.get("model"),
     )
-    return {"ok": True, "config": cfg}
+    return {"ok": True, "config": {**cfg, "can_edit": True}}
 
 
-@app.get("/api/ai/sessions", dependencies=[Depends(require_auth)])
-async def ai_list_sessions() -> dict[str, Any]:
-    return {"ok": True, "sessions": ai_agent.list_sessions()}
+@app.get("/api/ai/sessions")
+async def ai_list_sessions(user: dict[str, Any] = Depends(require_perm("ai_chat"))) -> dict[str, Any]:
+    return {"ok": True, "sessions": ai_agent.list_sessions(owner_id=user["id"])}
 
 
-@app.post("/api/ai/sessions", dependencies=[Depends(require_auth)])
-async def ai_create_session(request: Request) -> dict[str, Any]:
+@app.post("/api/ai/sessions")
+async def ai_create_session(request: Request, user: dict[str, Any] = Depends(require_perm("ai_chat"))) -> dict[str, Any]:
     try:
         body = await request.json()
     except Exception:
         body = {}
-    sess = ai_agent.create_session(title=body.get("title") or "新对话", model=body.get("model"))
+    model_arg = body.get("model") if rbac.has_perm(user, "ai_config") else None
+    sess = ai_agent.create_session(owner_id=user["id"], title=body.get("title") or "新对话", model=model_arg)
     return {"ok": True, "session": sess}
 
 
-@app.get("/api/ai/sessions/{sid}", dependencies=[Depends(require_auth)])
-async def ai_get_session(sid: str) -> dict[str, Any]:
+@app.get("/api/ai/sessions/{sid}")
+async def ai_get_session(sid: str, user: dict[str, Any] = Depends(require_perm("ai_chat"))) -> dict[str, Any]:
     try:
-        detail = ai_agent.get_session_detail(sid)
+        detail = ai_agent.get_session_detail(sid, owner_id=user["id"])
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     if not detail:
@@ -654,47 +812,57 @@ async def ai_get_session(sid: str) -> dict[str, Any]:
     return {"ok": True, **detail}
 
 
-@app.delete("/api/ai/sessions/{sid}", dependencies=[Depends(require_auth)])
-async def ai_delete_session(sid: str) -> dict[str, Any]:
+@app.delete("/api/ai/sessions/{sid}")
+async def ai_delete_session(sid: str, user: dict[str, Any] = Depends(require_perm("ai_chat"))) -> dict[str, Any]:
     try:
-        ok = ai_agent.delete_session(sid)
+        ok = ai_agent.delete_session(sid, owner_id=user["id"])
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return {"ok": ok}
 
 
-@app.post("/api/ai/chat", dependencies=[Depends(require_auth)])
-async def ai_chat(request: Request) -> dict[str, Any]:
+@app.post("/api/ai/chat")
+async def ai_chat(request: Request, user: dict[str, Any] = Depends(require_perm("ai_chat"))) -> dict[str, Any]:
     body = await request.json()
     text = str(body.get("message") or "").strip()
     if not text:
         raise HTTPException(status_code=400, detail="消息不能为空")
     sid = str(body.get("session_id") or "").strip()
-    model = body.get("model")
-    if not sid:
-        sess = ai_agent.create_session(title=text[:24], model=model)
-        sid = sess["id"]
-    elif not ai_agent.get_session_detail(sid):
-        sess = ai_agent.create_session(title=text[:24], model=model)
+    model = body.get("model") if rbac.has_perm(user, "ai_config") else None
+    if not sid or not ai_agent.get_session_detail(sid, owner_id=user["id"]):
+        sess = ai_agent.create_session(owner_id=user["id"], title=text[:24], model=model)
         sid = sess["id"]
     try:
-        job_info = ai_agent.start_chat_job(sid, text, model_override=model)
+        job_info = ai_agent.start_chat_job(
+            sid=sid,
+            owner_id=user["id"],
+            user_text=text,
+            allowed_perms=set(user["permissions"]),
+            model_override=model,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return {"ok": True, **job_info}
 
 
-@app.get("/api/ai/jobs/{job_id}", dependencies=[Depends(require_auth)])
-async def ai_job_status(job_id: str) -> dict[str, Any]:
-    job = ai_agent.get_job(job_id)
+@app.get("/api/ai/jobs/{job_id}")
+async def ai_job_status(job_id: str, user: dict[str, Any] = Depends(require_perm("ai_chat"))) -> dict[str, Any]:
+    job = ai_agent.get_job(job_id, owner_id=user["id"])
     if not job:
         raise HTTPException(status_code=404, detail="job not found")
     return {"ok": True, "job": job}
 
 
-@app.get("/api/ai/files/{sid}/{file_path:path}", dependencies=[Depends(require_auth)])
-async def ai_serve_file(sid: str, file_path: str, download: int = Query(0, ge=0, le=1)) -> FileResponse:
+@app.get("/api/ai/files/{sid}/{file_path:path}")
+async def ai_serve_file(
+    sid: str,
+    file_path: str,
+    download: int = Query(0, ge=0, le=1),
+    user: dict[str, Any] = Depends(require_perm("ai_chat")),
+) -> FileResponse:
     try:
+        if not ai_agent.is_session_owner(sid, user["id"]):
+            raise HTTPException(status_code=403, detail="无权访问他人会话文件")
         target = ai_agent.resolve_workspace_file(sid, file_path)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
