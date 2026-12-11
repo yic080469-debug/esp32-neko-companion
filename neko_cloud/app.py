@@ -20,9 +20,11 @@ from typing import Any
 
 import httpx
 import uvicorn
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image, ImageOps
+
+from ai_agent import AIAgentManager
 
 logging.basicConfig(
     level=logging.INFO,
@@ -340,7 +342,15 @@ async def _refresh_live_mirror(sections: list[str] | None = None) -> tuple[bool,
     return True, fetched, ts
 
 
-app = FastAPI(title="Neko Cloud Portal", version="2.0.0")
+app = FastAPI(title="Neko Cloud Portal", version="2.1.0")
+
+ai_agent = AIAgentManager(
+    conn=_CONN,
+    db_lock=_DB_LOCK,
+    data_dir=DATA_DIR,
+    mirror_getter=mirror_get_all,
+    hub_writer=_proxy_write,
+)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -598,6 +608,101 @@ async def sync_photo(filename: str, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="invalid photo size")
     size = _save_capture(safe, raw)
     return {"ok": True, "filename": safe, "stored_bytes": size}
+
+
+# === AI Workspace Routes ===
+
+@app.get("/api/ai/config", dependencies=[Depends(require_auth)])
+async def ai_get_config() -> dict[str, Any]:
+    return {"ok": True, "config": ai_agent.get_public_config()}
+
+
+@app.post("/api/ai/config", dependencies=[Depends(require_auth)])
+async def ai_update_config(request: Request) -> dict[str, Any]:
+    body = await request.json()
+    cfg = ai_agent.update_config(
+        base_url=body.get("base_url"),
+        api_key=body.get("api_key"),
+        model=body.get("model"),
+    )
+    return {"ok": True, "config": cfg}
+
+
+@app.get("/api/ai/sessions", dependencies=[Depends(require_auth)])
+async def ai_list_sessions() -> dict[str, Any]:
+    return {"ok": True, "sessions": ai_agent.list_sessions()}
+
+
+@app.post("/api/ai/sessions", dependencies=[Depends(require_auth)])
+async def ai_create_session(request: Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    sess = ai_agent.create_session(title=body.get("title") or "新对话", model=body.get("model"))
+    return {"ok": True, "session": sess}
+
+
+@app.get("/api/ai/sessions/{sid}", dependencies=[Depends(require_auth)])
+async def ai_get_session(sid: str) -> dict[str, Any]:
+    try:
+        detail = ai_agent.get_session_detail(sid)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not detail:
+        raise HTTPException(status_code=404, detail="session not found")
+    return {"ok": True, **detail}
+
+
+@app.delete("/api/ai/sessions/{sid}", dependencies=[Depends(require_auth)])
+async def ai_delete_session(sid: str) -> dict[str, Any]:
+    try:
+        ok = ai_agent.delete_session(sid)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": ok}
+
+
+@app.post("/api/ai/chat", dependencies=[Depends(require_auth)])
+async def ai_chat(request: Request) -> dict[str, Any]:
+    body = await request.json()
+    text = str(body.get("message") or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="消息不能为空")
+    sid = str(body.get("session_id") or "").strip()
+    model = body.get("model")
+    if not sid:
+        sess = ai_agent.create_session(title=text[:24], model=model)
+        sid = sess["id"]
+    elif not ai_agent.get_session_detail(sid):
+        sess = ai_agent.create_session(title=text[:24], model=model)
+        sid = sess["id"]
+    try:
+        job_info = ai_agent.start_chat_job(sid, text, model_override=model)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": True, **job_info}
+
+
+@app.get("/api/ai/jobs/{job_id}", dependencies=[Depends(require_auth)])
+async def ai_job_status(job_id: str) -> dict[str, Any]:
+    job = ai_agent.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="job not found")
+    return {"ok": True, "job": job}
+
+
+@app.get("/api/ai/files/{sid}/{file_path:path}", dependencies=[Depends(require_auth)])
+async def ai_serve_file(sid: str, file_path: str, download: int = Query(0, ge=0, le=1)) -> FileResponse:
+    try:
+        target = ai_agent.resolve_workspace_file(sid, file_path)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="file not found")
+    if download:
+        return FileResponse(target, filename=target.name)
+    return FileResponse(target)
 
 
 if __name__ == "__main__":

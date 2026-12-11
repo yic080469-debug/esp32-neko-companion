@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
-<title>星瞳 Neko Cloud · 私人云端中枢</title>
+<title>星瞳 Neko Cloud · AI 工作台 & 家庭中枢</title>
 <style>
   :root {
     --bg: #0d1117;
@@ -28,7 +28,7 @@
   }
   .hidden { display: none !important; }
 
-  /* Login screen */
+  /* Login */
   #login-view {
     min-height: 100vh;
     display: flex;
@@ -55,8 +55,8 @@
     position: sticky;
     top: 0;
     z-index: 20;
-    padding: 12px 16px;
-    background: rgba(18, 24, 35, 0.92);
+    padding: 11px 16px;
+    background: rgba(18, 24, 35, 0.93);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--border);
     display: flex;
@@ -67,7 +67,7 @@
   }
   .brand { display: flex; align-items: center; gap: 8px; }
   .brand h1 { margin: 0; font-size: 17px; color: var(--accent); }
-  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .header-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .badge {
     font-size: 12px;
     padding: 3px 9px;
@@ -80,13 +80,13 @@
   .badge.warn { background: rgba(245, 185, 66, 0.18); color: var(--warn); }
   .badge.info { background: rgba(88, 196, 221, 0.16); color: var(--accent2); }
 
-  main { max-width: 820px; margin: 0 auto; padding: 14px; }
+  main { max-width: 880px; margin: 0 auto; padding: 14px; }
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
 
   .banner {
     border-radius: 12px;
-    padding: 11px 14px;
+    padding: 10px 14px;
     font-size: 13px;
     margin-bottom: 12px;
     line-height: 1.55;
@@ -115,6 +115,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
   }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -130,16 +131,17 @@
   .stat-label { font-size: 12px; color: var(--muted); }
   .stat-val { font-size: 19px; font-weight: 700; margin-top: 4px; }
 
-  label { display: block; font-size: 12px; color: var(--muted); margin: 9px 0 4px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
   input, select, textarea {
     width: 100%;
-    padding: 10px 11px;
+    padding: 9px 11px;
     border-radius: 9px;
     border: 1px solid var(--border);
     background: #0f1520;
     color: var(--text);
     font-size: 14px;
     outline: none;
+    font-family: inherit;
   }
   input:focus, select:focus, textarea:focus { border-color: var(--accent2); }
 
@@ -156,13 +158,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 5px;
   }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
   button.sec, .btn-link.sec { background: #263246; color: var(--text); }
   button.cyan, .btn-link.cyan { background: var(--accent2); color: #0c141c; }
   button.danger { background: rgba(255, 107, 107, 0.16); color: var(--danger); padding: 5px 9px; font-size: 12px; }
-  button.sm { padding: 6px 10px; font-size: 12px; }
+  button.sm, .btn-link.sm { padding: 6px 10px; font-size: 12px; }
 
   .list-item {
     display: flex;
@@ -176,33 +178,122 @@
   .muted { color: var(--muted); font-size: 12px; }
   .done-text { text-decoration: line-through; color: var(--muted); }
 
+  /* AI Workspace Styles */
+  .ai-toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .ai-toolbar select { width: auto; flex: 1; min-width: 145px; padding: 7px 10px; font-size: 13px; }
+  .chat-box {
+    background: #101621;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    min-height: 360px;
+    max-height: 58vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .msg {
+    max-width: 92%;
+    padding: 11px 14px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.65;
+    word-break: break-word;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: linear-gradient(135deg, #3b2645, #2b2345);
+    border: 1px solid rgba(255, 126, 182, 0.35);
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.assistant {
+    align-self: flex-start;
+    background: #172030;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+    width: 100%;
+    max-width: 100%;
+  }
+  .msg pre {
+    background: #0b0f17;
+    border: 1px solid #263144;
+    border-radius: 8px;
+    padding: 10px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    margin: 8px 0;
+  }
+  .msg code {
+    background: rgba(88, 196, 221, 0.14);
+    color: #9ce6f8;
+    padding: 1px 5px;
+    border-radius: 5px;
+    font-size: 12.5px;
+  }
+  .msg pre code { background: transparent; padding: 0; color: #dbeafe; }
+
+  .step-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .step-chip {
+    font-size: 11.5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(88, 196, 221, 0.12);
+    border: 1px solid rgba(88, 196, 221, 0.25);
+    color: #a5e6f7;
+  }
+  .artifact-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .artifact-card {
+    background: #101724;
+    border: 1px solid rgba(255, 126, 182, 0.35);
+    border-radius: 10px;
+    padding: 8px 11px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .prompt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .prompt-chip {
+    background: #1a2334;
+    border: 1px solid var(--border);
+    color: #cbd5e1;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 7px 11px;
+    border-radius: 999px;
+  }
+  .prompt-chip:hover { border-color: var(--accent); color: #fff; }
+  .composer {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  .composer textarea {
+    flex: 1;
+    min-height: 46px;
+    max-height: 140px;
+    resize: vertical;
+  }
+
+  /* Gallery */
   .gallery {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 10px;
   }
-  .shot {
-    background: #101620;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-  }
-  .shot img {
-    width: 100%;
-    height: 120px;
-    object-fit: cover;
-    display: block;
-    cursor: pointer;
-    background: #0b0f17;
-  }
-  .shot-meta {
-    padding: 7px 8px;
-    font-size: 11px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-  }
+  .shot { background: #101620; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .shot img { width: 100%; height: 120px; object-fit: cover; display: block; cursor: pointer; background: #0b0f17; }
+  .shot-meta { padding: 7px 8px; font-size: 11px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 
   /* Bottom navigation */
   nav {
@@ -228,12 +319,8 @@
     gap: 2px;
     padding: 6px 4px;
   }
-  nav button.active {
-    color: var(--accent);
-    border-top: 2px solid var(--accent);
-  }
+  nav button.active { color: var(--accent); border-top: 2px solid var(--accent); }
 
-  /* Toast & Lightbox */
   #toast {
     position: fixed;
     left: 50%;
@@ -261,11 +348,7 @@
     justify-content: center;
     padding: 16px;
   }
-  #lightbox img {
-    max-width: 100%;
-    max-height: 92vh;
-    border-radius: 10px;
-  }
+  #lightbox img { max-width: 100%; max-height: 92vh; border-radius: 10px; }
 </style>
 </head>
 <body>
@@ -273,7 +356,7 @@
 <div id="login-view">
   <div class="login-card">
     <h1 class="login-title">🐾 星瞳 Neko Cloud</h1>
-    <p class="login-sub">阿里云香港私有中枢 · 实时穿透家中备用机 & 云端镜像同步</p>
+    <p class="login-sub">AI 干活工作台（做 PPT / 写程序 / 生成文档）+ 家庭备用机云端中枢</p>
     <label for="login-pwd">访问密码</label>
     <input id="login-pwd" type="password" placeholder="请输入云端访问密码" autocomplete="current-password" />
     <div class="err-msg" id="login-err"></div>
@@ -295,25 +378,63 @@
   </header>
 
   <main>
-    <div id="mirror-banner" class="banner hidden">
-      🟡 备用机当前离线，已自动切换至 <strong>云端镜像模式（Mode B）</strong>。你仍可查看已同步的历史记账、待办、记忆与照片；写操作和手动拍照需待备用机上线。
-    </div>
+    <!-- Tab 1: AI Workspace (Default!) -->
+    <section id="tab-ai" class="tab-panel active">
+      <div class="ai-toolbar">
+        <select id="ai-session-select" onchange="loadAISession(this.value)"></select>
+        <button class="sec sm" onclick="createAISession()">＋ 新对话</button>
+        <button class="danger sm" onclick="deleteCurrentAISession()">删会话</button>
+        <select id="ai-model-select" style="max-width:220px;" onchange="onModelQuickChange()"></select>
+        <button class="sec sm" onclick="toggleAISettings()">⚙️ 接口设置</button>
+      </div>
 
-    <!-- Tab 1: Overview & XiaoAi -->
-    <section id="tab-home" class="tab-panel active">
+      <div id="ai-settings-card" class="card hidden">
+        <h2>⚙️ 模型与 API 接口配置 <span class="muted" id="ai-key-status"></span></h2>
+        <div class="grid2">
+          <div>
+            <label>OpenAI 兼容 Base URL</label>
+            <input id="ai-cfg-url" placeholder="https://api.siliconflow.cn/v1" />
+          </div>
+          <div>
+            <label>默认模型 ID（可填任意模型名）</label>
+            <input id="ai-cfg-model" placeholder="deepseek-ai/DeepSeek-V3.2" />
+          </div>
+        </div>
+        <label>API Key（留空则保持当前已存 Key 不变）</label>
+        <input id="ai-cfg-key" type="password" placeholder="输入新的 API Key 可随时替换" />
+        <div class="row" style="margin-top:10px;">
+          <button onclick="saveAIConfig()">保存接口配置</button>
+          <button class="sec" onclick="toggleAISettings()">收起</button>
+        </div>
+      </div>
+
+      <div id="ai-chat-box" class="chat-box"></div>
+
+      <div class="composer">
+        <textarea id="ai-input" rows="2" placeholder="直接吩咐我干活：比如“做一份 8 页的 AI 项目汇报 PPT”或“写一个可玩的贪吃蛇 HTML 页面”... (Ctrl+Enter 发送)"></textarea>
+        <button id="ai-send-btn" onclick="sendAIChat()" style="height:46px;padding:0 18px;">发送</button>
+      </div>
+
+      <div id="ai-files-card" class="card hidden" style="margin-top:12px;">
+        <h2>📁 本会话产出文件 <span class="muted" id="ai-files-count">0 个</span></h2>
+        <div id="ai-files-list" class="artifact-grid"></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Home Hub (XiaoAi + Morning + Ledger) -->
+    <section id="tab-home" class="tab-panel">
+      <div id="mirror-banner" class="banner hidden">
+        🟡 备用机当前离线，已自动切换至 <strong>云端镜像模式（Mode B）</strong>，历史数据可正常查看。
+      </div>
+
       <div class="card">
-        <h2>☀️ 今日简报与小爱联动 <span class="badge info" id="mcp-badge">MCP --</span></h2>
+        <h2>☀️ 家庭中枢与小爱点歌 <span class="badge info" id="mcp-badge">MCP --</span></h2>
         <div id="brief-text" style="font-size:14px;line-height:1.65;margin-bottom:12px;">加载中...</div>
         <div class="row">
           <a id="xm-link" class="btn-link cyan" href="#" target="_blank" rel="noopener">🎵 打开 XiaoMusic 远程点歌台</a>
           <button class="sec live-only" onclick="triggerWakeup()">▶ 安全音量播放起床歌单</button>
         </div>
-        <div class="muted" style="margin-top:8px;">小爱安全音量锁已全局硬限制 ≤ 15；点歌台与本页共享登录态，无需重复输密码。</div>
-      </div>
-
-      <div class="card">
-        <h2>⚙️ 城市与早安设置</h2>
-        <div class="grid3">
+        <div class="grid3" style="margin-top:10px;">
           <div>
             <label>天气城市</label>
             <input id="cfg-city" placeholder="深圳" />
@@ -323,21 +444,18 @@
             <input id="cfg-playlist" placeholder="周杰伦" />
           </div>
           <div>
-            <label>起床音量 (1~15)</label>
+            <label>起床音量 (≤15)</label>
             <input id="cfg-vol" type="number" min="1" max="15" value="15" />
           </div>
         </div>
-        <div class="row" style="margin-top:12px;">
-          <button class="live-only" onclick="saveSettings()">保存设置</button>
+        <div class="row" style="margin-top:10px;">
+          <button class="sm live-only" onclick="saveSettings()">保存早安设置</button>
         </div>
       </div>
-    </section>
 
-    <!-- Tab 2: Ledger -->
-    <section id="tab-ledger" class="tab-panel">
       <div class="card">
-        <h2>💰 收支统计</h2>
-        <div class="grid2">
+        <h2>💰 记账本</h2>
+        <div class="grid2" style="margin-bottom:10px;">
           <div class="stat-box">
             <div class="stat-label">今日支出</div>
             <div class="stat-val" id="stat-today-exp">¥0.00</div>
@@ -347,10 +465,6 @@
             <div class="stat-val" id="stat-month-exp">¥0.00</div>
           </div>
         </div>
-      </div>
-
-      <div class="card">
-        <h2>➕ 记一笔</h2>
         <div class="grid3">
           <div>
             <label>类型</label>
@@ -360,7 +474,7 @@
             </select>
           </div>
           <div>
-            <label>金额 (元)</label>
+            <label>金额</label>
             <input id="led-amt" type="number" step="0.01" placeholder="25.5" />
           </div>
           <div>
@@ -368,16 +482,11 @@
             <input id="led-cat" value="餐饮" />
           </div>
         </div>
-        <label>备注</label>
-        <input id="led-note" placeholder="例如：午饭、奶茶" />
-        <div class="row" style="margin-top:10px;">
-          <button class="live-only" onclick="addLedger()">写入记账本</button>
+        <div class="row" style="margin-top:8px;">
+          <input id="led-note" style="flex:1;" placeholder="备注（如午饭、奶茶）" />
+          <button class="live-only" onclick="addLedger()">记一笔</button>
         </div>
-      </div>
-
-      <div class="card">
-        <h2>🧾 本月明细</h2>
-        <div id="ledger-list" class="muted">暂无记录</div>
+        <div id="ledger-list" style="margin-top:10px;" class="muted">暂无记录</div>
       </div>
     </section>
 
@@ -391,7 +500,6 @@
         </div>
         <div id="todo-list" style="margin-top:8px;" class="muted">暂无待办</div>
       </div>
-
       <div class="card">
         <h2>🧠 猫娘长期记忆</h2>
         <div class="row">
@@ -405,13 +513,13 @@
     <!-- Tab 4: On-demand Camera -->
     <section id="tab-cam" class="tab-panel">
       <div class="banner info">
-        📷 <strong>纯按需手动拍照模式</strong>：无持续视频流，你不点拍照就不会推图，平时 0 流量不占带宽。拍完自动压缩（~100 KB）同步到云端相册。
+        📷 <strong>按需手动拍照</strong>：无视频流、不拍不推，平时 0 流量。拍完自动压缩同步至云端相册。
       </div>
       <div class="card">
-        <h2>📸 备用机镜头控制 <span class="badge" id="sentry-badge">未布防</span></h2>
+        <h2>📸 备用机镜头 <span class="badge" id="sentry-badge">未布防</span></h2>
         <div class="row">
           <button id="snap-btn" class="live-only" onclick="manualSnap()">📷 手动拍一张</button>
-          <button id="sentry-toggle-btn" class="sec live-only" onclick="toggleSentry()">开启移动侦测看家</button>
+          <button id="sentry-toggle-btn" class="sec live-only" onclick="toggleSentry()">开启移动侦测</button>
         </div>
       </div>
       <div class="card">
@@ -423,7 +531,7 @@
     <!-- Tab 5: System Status -->
     <section id="tab-sys" class="tab-panel">
       <div class="card">
-        <h2>🖥️ 云端与穿透状态</h2>
+        <h2>🖥️ 服务器与穿透状态</h2>
         <div class="grid2">
           <div class="stat-box">
             <div class="stat-label">Neko Hub 穿透 (Mode A)</div>
@@ -443,17 +551,17 @@
           </div>
         </div>
         <div style="margin-top:12px;font-size:13px;line-height:1.8;color:var(--muted);">
-          <div>最近同步时间：<span id="sys-sync" style="color:var(--text);">--</span></div>
-          <div>云端压缩相册缓存：<span id="sys-cache" style="color:var(--text);">--</span></div>
-          <div>备用机电源状态：<span id="sys-batt-detail" style="color:var(--text);">--</span></div>
+          <div>最近云端同步：<span id="sys-sync" style="color:var(--text);">--</span></div>
+          <div>云端相册缓存：<span id="sys-cache" style="color:var(--text);">--</span></div>
+          <div>备用机电池：<span id="sys-batt-detail" style="color:var(--text);">--</span></div>
         </div>
       </div>
     </section>
   </main>
 
   <nav>
-    <button class="active" data-tab="tab-home"><span>🏠</span>总览</button>
-    <button data-tab="tab-ledger"><span>💰</span>记账</button>
+    <button class="active" data-tab="tab-ai"><span>🤖</span>AI助手</button>
+    <button data-tab="tab-home"><span>🏠</span>中枢</button>
     <button data-tab="tab-todo"><span>✅</span>待办</button>
     <button data-tab="tab-cam"><span>📷</span>拍照</button>
     <button data-tab="tab-sys"><span>⚙️</span>状态</button>
@@ -468,9 +576,29 @@
 <script>
 let STATE = null;
 let SENTRY_ON = false;
+let AI_CONFIG = null;
+let AI_SESSIONS = [];
+let CURRENT_SID = "";
+let ACTIVE_POLL = null;
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function fmtSize(n) {
+  if (!n) return "0 B";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function renderMd(text) {
+  let s = esc(text || "");
+  s = s.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre><code>${code}</code></pre>`);
+  s = s.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/\n/g, "<br>");
+  return s;
 }
 
 function toast(msg) {
@@ -517,7 +645,7 @@ async function doLogin() {
     await api("/api/auth/login", { method: "POST", body: JSON.stringify({ password: pwd }) });
     document.getElementById("login-pwd").value = "";
     showApp();
-    await refreshAll(false);
+    await Promise.all([refreshAll(false), initAI()]);
   } catch (e) {
     errEl.textContent = e.message;
   } finally {
@@ -532,6 +660,9 @@ async function doLogout() {
 
 document.getElementById("login-btn").addEventListener("click", doLogin);
 document.getElementById("login-pwd").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+document.getElementById("ai-input").addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); sendAIChat(); }
+});
 
 document.querySelectorAll("nav button").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -542,28 +673,261 @@ document.querySelectorAll("nav button").forEach(btn => {
   });
 });
 
+/* === AI Workspace Logic === */
+function toggleAISettings() {
+  document.getElementById("ai-settings-card").classList.toggle("hidden");
+}
+
+async function initAI() {
+  try {
+    const [cfgRes, sessRes] = await Promise.all([api("/api/ai/config"), api("/api/ai/sessions")]);
+    AI_CONFIG = cfgRes.config;
+    renderAIConfig();
+    AI_SESSIONS = sessRes.sessions || [];
+    if (!AI_SESSIONS.length) {
+      const created = await api("/api/ai/sessions", { method: "POST", body: JSON.stringify({ title: "新对话" }) });
+      AI_SESSIONS = [created.session];
+    }
+    renderAISessionOptions();
+    if (!CURRENT_SID || !AI_SESSIONS.some(s => s.id === CURRENT_SID)) {
+      CURRENT_SID = AI_SESSIONS[0].id;
+    }
+    document.getElementById("ai-session-select").value = CURRENT_SID;
+    await loadAISession(CURRENT_SID);
+  } catch (e) {
+    toast("AI 初始化失败: " + e.message);
+  }
+}
+
+function renderAIConfig() {
+  if (!AI_CONFIG) return;
+  document.getElementById("ai-cfg-url").value = AI_CONFIG.base_url || "";
+  document.getElementById("ai-cfg-model").value = AI_CONFIG.model || "";
+  document.getElementById("ai-key-status").textContent = AI_CONFIG.api_key_configured
+    ? `当前 Key: ${AI_CONFIG.api_key_masked}`
+    : "⚠️ 未配置 API Key";
+
+  const sel = document.getElementById("ai-model-select");
+  const presets = AI_CONFIG.preset_models || [];
+  const hasCur = presets.some(p => p.id === AI_CONFIG.model);
+  const opts = [...presets];
+  if (AI_CONFIG.model && !hasCur) opts.unshift({ id: AI_CONFIG.model, label: AI_CONFIG.model });
+  sel.innerHTML = opts.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("");
+  sel.value = AI_CONFIG.model;
+}
+
+async function onModelQuickChange() {
+  const mdl = document.getElementById("ai-model-select").value;
+  document.getElementById("ai-cfg-model").value = mdl;
+  try {
+    const res = await api("/api/ai/config", { method: "POST", body: JSON.stringify({ model: mdl }) });
+    AI_CONFIG = res.config;
+    toast(`已切换模型：${mdl.split("/").pop()}`);
+  } catch (e) { toast(e.message); }
+}
+
+async function saveAIConfig() {
+  const base_url = document.getElementById("ai-cfg-url").value.trim();
+  const model = document.getElementById("ai-cfg-model").value.trim();
+  const api_key = document.getElementById("ai-cfg-key").value.trim();
+  try {
+    const body = { base_url, model };
+    if (api_key) body.api_key = api_key;
+    const res = await api("/api/ai/config", { method: "POST", body: JSON.stringify(body) });
+    AI_CONFIG = res.config;
+    document.getElementById("ai-cfg-key").value = "";
+    renderAIConfig();
+    toast("AI 接口配置已保存");
+    toggleAISettings();
+  } catch (e) { toast(e.message); }
+}
+
+function renderAISessionOptions() {
+  const sel = document.getElementById("ai-session-select");
+  sel.innerHTML = AI_SESSIONS.map(s => `<option value="${esc(s.id)}">${esc(s.title)} (${esc((s.updated_at||"").slice(5,16))})</option>`).join("");
+}
+
+async function createAISession() {
+  try {
+    const res = await api("/api/ai/sessions", { method: "POST", body: JSON.stringify({ title: "新对话" }) });
+    AI_SESSIONS.unshift(res.session);
+    CURRENT_SID = res.session.id;
+    renderAISessionOptions();
+    document.getElementById("ai-session-select").value = CURRENT_SID;
+    await loadAISession(CURRENT_SID);
+  } catch (e) { toast(e.message); }
+}
+
+async function deleteCurrentAISession() {
+  if (!CURRENT_SID) return;
+  try {
+    await api(`/api/ai/sessions/${CURRENT_SID}`, { method: "DELETE" });
+    AI_SESSIONS = AI_SESSIONS.filter(s => s.id !== CURRENT_SID);
+    CURRENT_SID = "";
+    toast("会话及关联文件已清理");
+    await initAI();
+  } catch (e) { toast(e.message); }
+}
+
+function artifactCardHTML(a) {
+  const dlUrl = `${a.url}?download=1`;
+  const previewBtn = a.previewable
+    ? `<a class="btn-link sec sm" href="${esc(a.url)}" target="_blank" rel="noopener">👁️ 预览</a>`
+    : "";
+  return `
+    <div class="artifact-card">
+      <div>
+        <div style="font-weight:600;">📄 ${esc(a.name || a.path)}</div>
+        <div class="muted">${fmtSize(a.size)}</div>
+      </div>
+      ${previewBtn}
+      <a class="btn-link cyan sm" href="${esc(dlUrl)}" download>⬇️ 下载</a>
+    </div>
+  `;
+}
+
+function renderChatMessages(messages, runningJob = null) {
+  const box = document.getElementById("ai-chat-box");
+  if (!messages.length && !runningJob) {
+    box.innerHTML = `
+      <div style="text-align:center;padding:24px 10px;color:var(--muted);">
+        <div style="font-size:28px;margin-bottom:8px;">🤖✨</div>
+        <div style="font-size:15px;color:var(--text);font-weight:600;margin-bottom:6px;">星瞳 AI 干活工作台已就绪（硅基流动 · DeepSeek）</div>
+        <div style="font-size:13px;">直接让我生成 <strong>.pptx 幻灯片</strong>、<strong>写并测试运行 Python 程序</strong>、<strong>写可预览 HTML 网页</strong>、<strong>生成 Word / Excel</strong>，产物一键下载！</div>
+        <div class="prompt-chips" style="justify-content:center;">
+          <button class="prompt-chip" onclick="useQuickPrompt('帮我制作一份 8 页的《智能硬件与 AI 助手项目汇报》PPT，使用深蓝科技风，包含背景、架构、核心功能、成果数据与后续规划，直接生成 .pptx 文件')">📊 做一份 8 页科技风 PPT</button>
+          <button class="prompt-chip" onclick="useQuickPrompt('帮我写一个高颜值暗黑霓虹风格的贪吃蛇网页小游戏，做成单文件 snake.html，支持键盘和触屏操作，方便我直接在线预览')">🎮 写一个可在线玩的网页游戏</button>
+          <button class="prompt-chip" onclick="useQuickPrompt('帮我写一个 Python 脚本，能统计一段文本的字数、词频并输出 JSON 报告，写好后请在沙盒里实际运行测试一下')">🐍 写 Python 程序并自动测试</button>
+          <button class="prompt-chip" onclick="useQuickPrompt('帮我生成一份《月度个人学习与项目推进计划》Excel 表格（.xlsx），包含任务、优先级、截止日期和状态列')">📑 生成规划 Excel 表格</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  let html = messages.map(m => {
+    if (m.role === "user") {
+      return `<div class="msg user">${esc(m.content).replace(/\n/g, "<br>")}</div>`;
+    }
+    const stepsHtml = (m.steps && m.steps.length)
+      ? `<div class="step-chips">${m.steps.map(st => `<span class="step-chip">${esc(st)}</span>`).join("")}</div>`
+      : "";
+    const artsHtml = (m.artifacts && m.artifacts.length)
+      ? `<div class="artifact-grid">${m.artifacts.map(artifactCardHTML).join("")}</div>`
+      : "";
+    return `<div class="msg assistant">${stepsHtml}<div>${renderMd(m.content)}</div>${artsHtml}</div>`;
+  }).join("");
+
+  if (runningJob) {
+    const stepsHtml = (runningJob.steps || []).map(st => `<span class="step-chip">${esc(st)}</span>`).join("");
+    html += `<div class="msg assistant"><div class="step-chips">${stepsHtml}</div><div class="muted">⏳ 正在执行中，复杂 PPT 或多文件代码可能需要 15~45 秒...</div></div>`;
+  }
+  box.innerHTML = html;
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderSessionFiles(files) {
+  const card = document.getElementById("ai-files-card");
+  const list = document.getElementById("ai-files-list");
+  document.getElementById("ai-files-count").textContent = `${files.length} 个`;
+  if (!files.length) {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+  list.innerHTML = files.map(artifactCardHTML).join("");
+}
+
+function useQuickPrompt(text) {
+  document.getElementById("ai-input").value = text;
+  sendAIChat();
+}
+
+async function loadAISession(sid) {
+  if (!sid) return;
+  CURRENT_SID = sid;
+  try {
+    const res = await api(`/api/ai/sessions/${sid}`);
+    renderChatMessages(res.messages || []);
+    renderSessionFiles(res.files || []);
+  } catch (e) { toast(e.message); }
+}
+
+async function sendAIChat() {
+  const input = document.getElementById("ai-input");
+  const btn = document.getElementById("ai-send-btn");
+  const text = input.value.trim();
+  if (!text || btn.disabled) return;
+
+  btn.disabled = true;
+  input.value = "";
+  const model = document.getElementById("ai-model-select").value;
+  try {
+    const startRes = await api("/api/ai/chat", {
+      method: "POST",
+      body: JSON.stringify({ session_id: CURRENT_SID, message: text, model }),
+    });
+    CURRENT_SID = startRes.session_id;
+    const jobId = startRes.job_id;
+    const detail = await api(`/api/ai/sessions/${CURRENT_SID}`);
+    renderChatMessages(detail.messages || [], { steps: ["🧠 已提交任务，等待模型响应..."] });
+
+    clearInterval(ACTIVE_POLL);
+    ACTIVE_POLL = setInterval(async () => {
+      try {
+        const jr = await api(`/api/ai/jobs/${jobId}`);
+        const job = jr.job;
+        if (job.status === "running") {
+          renderChatMessages(detail.messages || [], job);
+        } else {
+          clearInterval(ACTIVE_POLL);
+          ACTIVE_POLL = null;
+          btn.disabled = false;
+          const [sessList, updated] = await Promise.all([
+            api("/api/ai/sessions"),
+            api(`/api/ai/sessions/${CURRENT_SID}`),
+          ]);
+          AI_SESSIONS = sessList.sessions || [];
+          renderAISessionOptions();
+          document.getElementById("ai-session-select").value = CURRENT_SID;
+          renderChatMessages(updated.messages || []);
+          renderSessionFiles(updated.files || []);
+          if (job.status === "error") toast("执行出错: " + job.error);
+          else if ((job.artifacts || []).length) toast(`已生成 ${job.artifacts.length} 个成品文件`);
+        }
+      } catch (pollErr) {
+        clearInterval(ACTIVE_POLL);
+        ACTIVE_POLL = null;
+        btn.disabled = false;
+        toast(pollErr.message);
+      }
+    }, 1200);
+  } catch (e) {
+    btn.disabled = false;
+    input.value = text;
+    toast(e.message);
+  }
+}
+
+/* === Home Hub Logic === */
 function renderState(res) {
   STATE = res;
   const online = !!res.phone_online;
   const data = res.data || {};
 
-  // Header badges
   const modeBadge = document.getElementById("mode-badge");
-  modeBadge.textContent = online ? "🟢 实时穿透 (Mode A)" : "🟡 云端镜像 (Mode B)";
+  modeBadge.textContent = online ? "🟢 实时穿透" : "🟡 云端镜像";
   modeBadge.className = "badge " + (online ? "ok" : "warn");
   document.getElementById("mirror-banner").classList.toggle("hidden", online);
-
   document.querySelectorAll(".live-only").forEach(el => { el.disabled = !online; });
 
-  // Battery & MCP
   const health = data.health || {};
   const batt = (health.bridge || {}).battery || null;
   const battBadge = document.getElementById("batt-badge");
   if (batt && batt.percentage !== undefined) {
     const chg = batt.plugged && batt.plugged !== "UNPLUGGED" ? "⚡" : "🔋";
     battBadge.textContent = `${chg} ${batt.percentage}%`;
-    document.getElementById("sys-batt-detail").textContent =
-      `${batt.percentage}% · ${batt.status || "--"} · ${batt.temperature ?? "--"}°C`;
+    document.getElementById("sys-batt-detail").textContent = `${batt.percentage}% · ${batt.status || "--"} · ${batt.temperature ?? "--"}°C`;
   } else {
     battBadge.textContent = online ? "🔋 --" : "离线";
     document.getElementById("sys-batt-detail").textContent = "暂无数据";
@@ -574,31 +938,25 @@ function renderState(res) {
   mcpBadge.textContent = mcp.connected ? "MCP 已连通" : "MCP 未连接";
   mcpBadge.className = "badge " + (mcp.connected ? "ok" : "warn");
 
-  // XiaoMusic link
-  const xmUrl = `http://${location.hostname}:8090/`;
   const xmLink = document.getElementById("xm-link");
-  xmLink.href = xmUrl;
+  xmLink.href = `http://${location.hostname}:8090/`;
   xmLink.textContent = res.xiaomusic_online ? "🎵 打开 XiaoMusic 远程点歌台" : "🎵 XiaoMusic 当前离线";
 
-  // Morning brief & settings
   const mb = data.morning_brief || {};
-  document.getElementById("brief-text").textContent = mb.brief || "暂无简报数据（等待备用机首次同步）";
+  document.getElementById("brief-text").textContent = mb.brief || "暂无简报数据";
   const cfg = (data.settings || {}).settings || {};
   if (cfg.city) document.getElementById("cfg-city").value = cfg.city;
   if (cfg.wakeup_playlist) document.getElementById("cfg-playlist").value = cfg.wakeup_playlist;
   if (cfg.wakeup_volume) document.getElementById("cfg-vol").value = Math.min(15, Number(cfg.wakeup_volume) || 15);
 
-  // Ledger
   const lt = (data.ledger_today || {}).summary || {};
   const lm = (data.ledger_month || {}).summary || {};
   document.getElementById("stat-today-exp").textContent = `¥${Number(lt.expense || 0).toFixed(2)}`;
   document.getElementById("stat-month-exp").textContent = `¥${Number(lm.expense || 0).toFixed(2)}`;
   const ledItems = (data.ledger_month || {}).items || [];
-  const ledBox = document.getElementById("ledger-list");
-  if (!ledItems.length) {
-    ledBox.innerHTML = '<div class="muted">暂无记录</div>';
-  } else {
-    ledBox.innerHTML = ledItems.map(it => `
+  document.getElementById("ledger-list").innerHTML = !ledItems.length
+    ? '<div class="muted">暂无记录</div>'
+    : ledItems.map(it => `
       <div class="list-item">
         <div>
           <div><strong>${it.entry_type === "income" ? "+" : "-"}¥${Number(it.amount).toFixed(2)}</strong> · ${esc(it.category)} ${it.note ? `<span class="muted">(${esc(it.note)})</span>` : ""}</div>
@@ -607,15 +965,11 @@ function renderState(res) {
         <button class="danger live-only" ${online ? "" : "disabled"} onclick="delLedger(${it.id})">删</button>
       </div>
     `).join("");
-  }
 
-  // Todos
   const todoItems = (data.todos || {}).items || [];
-  const todoBox = document.getElementById("todo-list");
-  if (!todoItems.length) {
-    todoBox.innerHTML = '<div class="muted">暂无待办</div>';
-  } else {
-    todoBox.innerHTML = todoItems.map(t => `
+  document.getElementById("todo-list").innerHTML = !todoItems.length
+    ? '<div class="muted">暂无待办</div>'
+    : todoItems.map(t => `
       <div class="list-item">
         <div style="display:flex;align-items:center;gap:8px;flex:1;">
           <input type="checkbox" style="width:auto;" ${t.done ? "checked" : ""} ${online ? "" : "disabled"} onchange="toggleTodo(${t.id}, this.checked)" />
@@ -624,15 +978,11 @@ function renderState(res) {
         <button class="danger live-only" ${online ? "" : "disabled"} onclick="delTodo(${t.id})">删</button>
       </div>
     `).join("");
-  }
 
-  // Memories
   const memItems = (data.memories || {}).items || [];
-  const memBox = document.getElementById("mem-list");
-  if (!memItems.length) {
-    memBox.innerHTML = '<div class="muted">暂无记忆</div>';
-  } else {
-    memBox.innerHTML = memItems.map(m => `
+  document.getElementById("mem-list").innerHTML = !memItems.length
+    ? '<div class="muted">暂无记忆</div>'
+    : memItems.map(m => `
       <div class="list-item">
         <div>
           <div>${esc(m.content)}</div>
@@ -641,23 +991,19 @@ function renderState(res) {
         <button class="danger live-only" ${online ? "" : "disabled"} onclick="delMemory(${m.id})">删</button>
       </div>
     `).join("");
-  }
 
-  // Sentry & Gallery
   const st = (data.sentry_status || {}).sentry || {};
   SENTRY_ON = !!st.enabled;
   const sBadge = document.getElementById("sentry-badge");
   sBadge.textContent = SENTRY_ON ? "布防中" : "未布防（省电）";
   sBadge.className = "badge " + (SENTRY_ON ? "warn" : "ok");
-  document.getElementById("sentry-toggle-btn").textContent = SENTRY_ON ? "关闭移动侦测" : "开启移动侦测看家";
+  document.getElementById("sentry-toggle-btn").textContent = SENTRY_ON ? "关闭移动侦测" : "开启移动侦测";
 
   const caps = (data.captures || {}).items || [];
   document.getElementById("cap-count").textContent = `${caps.length} 张`;
-  const gal = document.getElementById("gallery");
-  if (!caps.length) {
-    gal.innerHTML = '<div class="muted">暂无照片，点击上方「手动拍一张」即可按需抓拍</div>';
-  } else {
-    gal.innerHTML = caps.map(c => `
+  document.getElementById("gallery").innerHTML = !caps.length
+    ? '<div class="muted">暂无照片</div>'
+    : caps.map(c => `
       <div class="shot">
         <img loading="lazy" src="/api/captures/${encodeURIComponent(c.filename)}" onclick="openLightbox('/api/captures/${encodeURIComponent(c.filename)}')" alt="capture" />
         <div class="shot-meta">
@@ -669,9 +1015,7 @@ function renderState(res) {
         </div>
       </div>
     `).join("");
-  }
 
-  // System stats
   const ecs = res.ecs || {};
   document.getElementById("sys-hub").textContent = online ? "🟢 在线" : "🔴 离线";
   document.getElementById("sys-xm").textContent = res.xiaomusic_online ? "🟢 在线" : "🔴 离线";
@@ -691,9 +1035,7 @@ async function refreshAll(showToast = false) {
     const res = await api("/api/dashboard");
     renderState(res);
     if (showToast) toast(res.phone_online ? "已同步最新实时数据" : "已加载云端镜像数据");
-  } catch (e) {
-    toast(e.message);
-  }
+  } catch (e) { toast(e.message); }
 }
 
 async function saveSettings() {
@@ -702,7 +1044,7 @@ async function saveSettings() {
   const wakeup_volume = String(Math.max(1, Math.min(15, Number(document.getElementById("cfg-vol").value) || 15)));
   try {
     await api("/api/settings", { method: "POST", body: JSON.stringify({ city, wakeup_playlist, wakeup_volume }) });
-    toast("设置已保存并同步");
+    toast("设置已保存");
     await refreshAll(false);
   } catch (e) { toast(e.message); }
 }
@@ -724,17 +1066,13 @@ async function addLedger() {
     await api("/api/ledger", { method: "POST", body: JSON.stringify({ amount, category, note, entry_type }) });
     document.getElementById("led-amt").value = "";
     document.getElementById("led-note").value = "";
-    toast("已记账并同步云端");
+    toast("已记账");
     await refreshAll(false);
   } catch (e) { toast(e.message); }
 }
 
 async function delLedger(id) {
-  try {
-    await api(`/api/ledger/${id}`, { method: "DELETE" });
-    toast("已删除");
-    await refreshAll(false);
-  } catch (e) { toast(e.message); }
+  try { await api(`/api/ledger/${id}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); }
 }
 
 async function addTodo() {
@@ -743,24 +1081,16 @@ async function addTodo() {
   try {
     await api("/api/todos", { method: "POST", body: JSON.stringify({ content, is_today: true }) });
     document.getElementById("todo-input").value = "";
-    toast("已添加待办");
     await refreshAll(false);
   } catch (e) { toast(e.message); }
 }
 
 async function toggleTodo(id, done) {
-  try {
-    await api(`/api/todos/${id}`, { method: "PATCH", body: JSON.stringify({ done }) });
-    await refreshAll(false);
-  } catch (e) { toast(e.message); }
+  try { await api(`/api/todos/${id}`, { method: "PATCH", body: JSON.stringify({ done }) }); await refreshAll(false); } catch (e) { toast(e.message); }
 }
 
 async function delTodo(id) {
-  try {
-    await api(`/api/todos/${id}`, { method: "DELETE" });
-    toast("已删除待办");
-    await refreshAll(false);
-  } catch (e) { toast(e.message); }
+  try { await api(`/api/todos/${id}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); }
 }
 
 async function addMemory() {
@@ -769,30 +1099,24 @@ async function addMemory() {
   try {
     await api("/api/memories", { method: "POST", body: JSON.stringify({ content, category: "日常" }) });
     document.getElementById("mem-input").value = "";
-    toast("已写入猫娘长期记忆");
     await refreshAll(false);
   } catch (e) { toast(e.message); }
 }
 
 async function delMemory(id) {
-  try {
-    await api(`/api/memories/${id}`, { method: "DELETE" });
-    toast("已删除记忆");
-    await refreshAll(false);
-  } catch (e) { toast(e.message); }
+  try { await api(`/api/memories/${id}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); }
 }
 
 async function manualSnap() {
   const btn = document.getElementById("snap-btn");
   btn.disabled = true;
-  btn.textContent = "📷 抓拍并压缩同步中...";
+  btn.textContent = "📷 抓拍同步中...";
   try {
     await api("/api/sentry/snap", { method: "POST" });
-    toast("抓拍成功，已同步至云端相册");
+    toast("抓拍成功并同步云端");
     await refreshAll(false);
-  } catch (e) {
-    toast(e.message);
-  } finally {
+  } catch (e) { toast(e.message); }
+  finally {
     btn.textContent = "📷 手动拍一张";
     btn.disabled = !(STATE && STATE.phone_online);
   }
@@ -801,7 +1125,6 @@ async function manualSnap() {
 async function toggleSentry() {
   try {
     await api("/api/sentry/toggle", { method: "POST", body: JSON.stringify({ enabled: !SENTRY_ON }) });
-    toast(!SENTRY_ON ? "已开启移动侦测看家" : "已关闭移动侦测");
     await refreshAll(false);
   } catch (e) { toast(e.message); }
 }
@@ -809,7 +1132,6 @@ async function toggleSentry() {
 async function delCapture(id, filename) {
   try {
     await api(`/api/sentry/captures/${id}?filename=${encodeURIComponent(filename)}`, { method: "DELETE" });
-    toast("已删除照片");
     await refreshAll(false);
   } catch (e) { toast(e.message); }
 }
@@ -819,7 +1141,7 @@ async function delCapture(id, filename) {
     const me = await fetch("/api/auth/me").then(r => r.json());
     if (me.authenticated) {
       showApp();
-      await refreshAll(false);
+      await Promise.all([refreshAll(false), initAI()]);
     } else {
       showLogin();
     }
