@@ -29,6 +29,8 @@
 
 
 #define BUILTIN_LED_GPIO        GPIO_NUM_48
+#define LED_RING_GPIO           GPIO_NUM_9
+#define LED_RING_COUNT          9
 #define BOOT_BUTTON_GPIO        GPIO_NUM_0
 #define TOUCH_BUTTON_GPIO       GPIO_NUM_NC
 #define VOLUME_UP_BUTTON_GPIO   GPIO_NUM_NC

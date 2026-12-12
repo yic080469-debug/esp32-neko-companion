@@ -12,6 +12,8 @@
 #include "lvgl_theme.h"
 #include "settings.h"
 #include "xiaoai_music_client.h"
+#include "neko_led_ring.h"
+#include "neko_led_web.h"
 
 #include <memory>
 #include <string>
@@ -73,6 +75,8 @@ private:
     std::unique_ptr<Knob> knob_;
     NekoDeskDisplay* display_;
     XiaoAiMusicClient xiaoai_music_;
+    NekoLedRing led_ring_{LED_RING_GPIO};
+    NekoLedWebServer led_web_{led_ring_};
 
     void AdjustVolume(int delta) {
         auto codec = GetAudioCodec();
@@ -429,6 +433,29 @@ private:
                 }
                 return result;
             });
+
+        mcp_server.AddTool(
+            "self.led_ring.control",
+            "Control the 9-LED WS2812B circular ambient light ring on GPIO 9 (power on/off, effect mode, color, brightness 0-100, speed 1-100, solder test, or query status & web UI URL). action: 'set', 'on', 'off', 'test', or 'status'. mode: 'rainbow', 'breathe', 'solid', 'chase', 'sparkle', 'aurora', 'follow_ai', or 'custom'. color: hex like '#ff69b4' or name (pink/sakura/red/orange/warm/yellow/green/mint/cyan/blue/purple/white).",
+            PropertyList({Property("action", kPropertyTypeString, std::string("set")),
+                          Property("mode", kPropertyTypeString, std::string("")),
+                          Property("color", kPropertyTypeString, std::string("")),
+                          Property("brightness", kPropertyTypeInteger, -1, -1, 100),
+                          Property("speed", kPropertyTypeInteger, -1, -1, 100)}),
+            [this](const PropertyList& properties) -> ReturnValue {
+                const auto& action = properties["action"].value<std::string>();
+                const auto& mode = properties["mode"].value<std::string>();
+                const auto& color = properties["color"].value<std::string>();
+                int brightness = properties["brightness"].value<int>();
+                int speed = properties["speed"].value<int>();
+                std::string res = led_ring_.ControlFromMcp(action, mode, color, brightness, speed);
+                std::string url = led_web_.GetUrl();
+                if (!url.empty() && !res.empty() && res.back() == '}') {
+                    res.pop_back();
+                    res += ",\"web_url\":\"" + url + "\"}";
+                }
+                return res;
+            });
     }
 
 public:
@@ -437,12 +464,24 @@ public:
         ec11_button_(ENCODER_KEY_GPIO) {
         InitializeSpi();
         InitializeLcdDisplay();
+        led_ring_.Initialize();
+        display_->SetNightModeCallback([this](bool night) {
+            led_ring_.SetNightSuppressed(night);
+        });
         InitializeButtons();
         InitializeTools();
         if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
             GetBacklight()->RestoreBrightness();
         }
-        
+    }
+
+    virtual void StartNetwork() override {
+        WifiBoard::StartNetwork();
+        led_web_.StartWhenWifiReady([this](const std::string& url) {
+            if (display_ != nullptr) {
+                display_->ShowNotification("灯环控制 " + url, 5000);
+            }
+        });
     }
 
     virtual Led* GetLed() override {

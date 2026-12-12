@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -779,6 +780,10 @@ public:
 
     void ClearNightModeFlag() { night_mode_.store(false); }
 
+    void SetNightModeCallback(std::function<void(bool)> cb) {
+        night_mode_callback_ = std::move(cb);
+    }
+
     std::string SetNightMode(bool enabled) {
         auto& board = Board::GetInstance();
         auto* bl = board.GetBacklight();
@@ -825,6 +830,10 @@ public:
             SetPage(DeskPage::kChat);
             SetEmotionImmediate("happy");
             ShowNotification("早安！星瞳醒来啦~", 3500);
+        }
+
+        if (night_mode_callback_) {
+            night_mode_callback_(enabled);
         }
 
         char buf[128];
@@ -932,6 +941,7 @@ private:
     std::atomic<bool> music_poll_in_flight_{false};
     std::atomic<bool> night_stop_in_flight_{false};
     std::atomic<int> music_poll_countdown_{0};
+    std::function<void(bool)> night_mode_callback_;
 
     // Persistent desk state, alarm dispatch & autonomous scheduler (guarded by leaf state_mutex_)
     std::mutex state_mutex_;
