@@ -11,6 +11,13 @@
 #include <cctype>
 #include <string>
 
+#if __has_include("xiaoai_token_local.h")
+#include "xiaoai_token_local.h"
+#endif
+#ifndef XIAOAI_DEFAULT_API_TOKEN
+#define XIAOAI_DEFAULT_API_TOKEN ""
+#endif
+
 struct XiaoAiMusicStatus {
     bool online = false;
     bool is_playing = false;
@@ -22,8 +29,9 @@ struct XiaoAiMusicStatus {
 
 class XiaoAiMusicClient {
 public:
-    static constexpr const char* kDefaultBaseUrl = "http://192.168.1.3:8090";
+    static constexpr const char* kDefaultBaseUrl = "http://47.238.187.41:8090";
     static constexpr const char* kDefaultDid = "2120882838";
+    static constexpr const char* kDefaultApiToken = XIAOAI_DEFAULT_API_TOKEN;
     static constexpr int kMaxSafeVolume = 15;
 
     static std::string GetHubBaseUrl() {
@@ -37,12 +45,16 @@ public:
         size_t colon = authority.rfind(':');
         std::string host = (colon == std::string::npos) ? authority : authority.substr(0, colon);
         if (host.empty()) {
-            return "http://192.168.1.3:8091";
+            return std::string(kDefaultBaseUrl) + "/hub";
         }
-        return "http://" + host + ":8091";
+        // Private LAN host keeps legacy :8091 direct neko-hub port; public cloud host routes via /hub on :8090.
+        if (host.rfind("192.168.", 0) == 0 || host.rfind("10.", 0) == 0 || host == "127.0.0.1") {
+            return "http://" + host + ":8091";
+        }
+        return url + "/hub";
     }
 
-    bool FetchMorningBrief(std::string& out_brief, int timeout_ms = 2000) {
+    bool FetchMorningBrief(std::string& out_brief, int timeout_ms = 4000) {
         out_brief.clear();
         std::string resp;
         int status = 0;
@@ -61,7 +73,7 @@ public:
         return false;
     }
 
-    bool TriggerAlarmWakeup(int delay_sec = 12, int timeout_ms = 2000) {
+    bool TriggerAlarmWakeup(int delay_sec = 12, int timeout_ms = 4000) {
         CJsonUniquePtr body(cJSON_CreateObject());
         if (!body) {
             return false;
@@ -74,7 +86,7 @@ public:
                            body_str ? body_str.get() : "{}", resp, status, timeout_ms);
     }
 
-    bool StopPlayback(int timeout_ms = 1500) {
+    bool StopPlayback(int timeout_ms = 3000) {
         CJsonUniquePtr body(cJSON_CreateObject());
         if (!body) {
             return false;
@@ -87,7 +99,7 @@ public:
                            body_str ? body_str.get() : "{}", resp, status, timeout_ms);
     }
 
-    bool FetchStatus(XiaoAiMusicStatus& out, int timeout_ms = 2000) {
+    bool FetchStatus(XiaoAiMusicStatus& out, int timeout_ms = 3500) {
         out = XiaoAiMusicStatus{};
         const std::string base_url = GetBaseUrl();
         const std::string did = GetDid();
@@ -339,7 +351,16 @@ private:
     static std::string GetBaseUrl() {
         Settings settings("xiaoai", false);
         std::string url = settings.GetString("base_url", kDefaultBaseUrl);
-        return url.empty() ? std::string(kDefaultBaseUrl) : url;
+        if (url.empty() || url == "http://192.168.1.3:8090" || url == "http://192.168.1.4:8090") {
+            return std::string(kDefaultBaseUrl);
+        }
+        return url;
+    }
+
+    static std::string GetApiToken() {
+        Settings settings("xiaoai", false);
+        std::string tok = settings.GetString("api_token", kDefaultApiToken);
+        return tok.empty() ? std::string(kDefaultApiToken) : tok;
     }
 
     static std::string GetDid() {
@@ -461,7 +482,7 @@ private:
     }
 
     bool HttpRequest(const std::string& method, const std::string& url, std::string body,
-                     std::string& resp_out, int& status_out, int timeout_ms = 4000) {
+                     std::string& resp_out, int& status_out, int timeout_ms = 6000) {
         auto network = Board::GetInstance().GetNetwork();
         if (network == nullptr) {
             resp_out = MakeErrorJson("network not initialized");
@@ -473,6 +494,10 @@ private:
             return false;
         }
         http->SetTimeout(timeout_ms);
+        std::string api_token = GetApiToken();
+        if (!api_token.empty()) {
+            http->SetHeader("X-Neko-Token", api_token);
+        }
         if (method == "POST") {
             http->SetHeader("Content-Type", "application/json");
             http->SetContent(std::move(body));

@@ -1822,8 +1822,8 @@ private:
         std::unique_ptr<AlarmWakeupCtx> ctx(static_cast<AlarmWakeupCtx*>(arg));
         XiaoAiMusicClient client;
         std::string brief;
-        client.FetchMorningBrief(brief, 2000);
-        client.TriggerAlarmWakeup(12, 2000);
+        client.FetchMorningBrief(brief, 3500);
+        client.TriggerAlarmWakeup(12, 3500);
 
         std::string clean_brief = SanitizeAlarmPromptLabel(brief, 180);
         std::string prompt = BuildAlarmWakePrompt(ctx->label);

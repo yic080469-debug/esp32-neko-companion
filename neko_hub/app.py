@@ -325,5 +325,6 @@ async def serve_capture(filename: str) -> FileResponse:
 
 
 if __name__ == "__main__":
+    host = os.environ.get("NEKO_HUB_HOST", "0.0.0.0").strip() or "0.0.0.0"
     port = int(os.environ.get("NEKO_HUB_PORT", "8091"))
-    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
+    uvicorn.run(app, host=host, port=port, log_level="info")

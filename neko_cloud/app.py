@@ -65,6 +65,16 @@ COOKIE_SECRET = os.environ.get("COOKIE_SECRET", "") or hashlib.sha256(
     (PORTAL_PASSWORD + ":neko-cloud-cookie").encode("utf-8")
 ).hexdigest()
 SYNC_TOKEN = os.environ.get("SYNC_TOKEN", "")
+DEVICE_API_TOKEN = os.environ.get("DEVICE_API_TOKEN", "").strip()
+DEVICE_ALLOWED_PATHS = (
+    "/cmd",
+    "/playingmusic",
+    "/device/stop",
+    "/setvolume",
+    "/musiclist",
+    "/hub/api/morning-brief",
+    "/hub/api/alarm/wakeup",
+)
 NEKO_HUB_UPSTREAM = os.environ.get("NEKO_HUB_UPSTREAM", "http://127.0.0.1:18091").rstrip("/")
 XIAOMUSIC_HOST = os.environ.get("XIAOMUSIC_HOST", "127.0.0.1")
 XIAOMUSIC_PORT = int(os.environ.get("XIAOMUSIC_PORT", "18090"))
@@ -374,6 +384,12 @@ async def index() -> FileResponse:
 
 @app.get("/internal/auth-check")
 async def internal_auth_check(request: Request, perm: str = Query(default="")) -> Response:
+    dev_token = (request.headers.get("x-neko-token") or "").strip()
+    orig_uri = (request.headers.get("x-original-uri") or "").split("?", 1)[0]
+    if DEVICE_API_TOKEN and dev_token and hmac.compare_digest(dev_token, DEVICE_API_TOKEN):
+        if orig_uri in DEVICE_ALLOWED_PATHS:
+            return Response(status_code=200)
+        return Response(status_code=403)
     user = rbac.verify_session(request.cookies.get(COOKIE_NAME))
     if not user:
         return Response(status_code=401)

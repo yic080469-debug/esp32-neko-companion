@@ -30,3 +30,4 @@ neko_cloud/data/
 neko_cloud/*.db
 neko_cloud/*.log
 __pycache__/
+main/boards/bread-compact-wifi-lcd/xiaoai_token_local.h
