@@ -90,7 +90,8 @@ Ota::~Ota() {
 std::string Ota::GetCheckVersionUrl() {
     Settings settings("wifi", false);
     std::string url = settings.GetString("ota_url");
-    if (url.find("/ota-bootstrap") != std::string::npos) {
+    if (url.find("/ota-bootstrap") != std::string::npos ||
+        url.find("/ota-cloud") != std::string::npos) {
         ESP_LOGI(TAG, "Clearing one-shot bootstrap OTA URL (%s) -> restoring default", url.c_str());
         Settings rw("wifi", true);
         rw.EraseKey("ota_url");

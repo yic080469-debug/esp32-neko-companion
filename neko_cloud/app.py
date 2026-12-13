@@ -389,21 +389,25 @@ async def index() -> FileResponse:
 
 @app.api_route("/ota-bootstrap/", methods=["GET", "POST"])
 @app.api_route("/ota-bootstrap", methods=["GET", "POST"])
+@app.api_route("/ota-cloud/", methods=["GET", "POST"])
+@app.api_route("/ota-cloud", methods=["GET", "POST"])
 async def ota_bootstrap_check(request: Request) -> dict[str, Any]:
     ota_bin = DATA_DIR / "ota" / "xiaozhi.bin"
     if not ota_bin.is_file():
         raise HTTPException(status_code=404, detail="no bootstrap firmware staged")
     host = request.headers.get("host") or "47.238.187.41"
+    prefix = "/ota-cloud" if request.url.path.startswith("/ota-cloud") else "/ota-bootstrap"
     return {
         "firmware": {
             "version": "9.9.9",
             "force": 1,
-            "url": f"http://{host}/ota-bootstrap/xiaozhi.bin",
+            "url": f"http://{host}{prefix}/xiaozhi.bin",
         }
     }
 
 
 @app.get("/ota-bootstrap/xiaozhi.bin")
+@app.get("/ota-cloud/xiaozhi.bin")
 async def ota_bootstrap_bin() -> FileResponse:
     ota_bin = DATA_DIR / "ota" / "xiaozhi.bin"
     if not ota_bin.is_file():
