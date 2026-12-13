@@ -195,6 +195,19 @@ async def update_settings(payload: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "settings": updated, "max_safe_volume": MAX_SAFE_VOLUME}
 
 
+@app.post("/api/device/checkin")
+async def device_checkin(payload: dict[str, Any]) -> dict[str, Any]:
+    updates: dict[str, Any] = {}
+    for k in ("esp32_web_url", "pc_web_url"):
+        val = str(payload.get(k) or "").strip()
+        if val.startswith(("http://", "https://")) and len(val) <= 128:
+            updates[k] = val.rstrip("/")
+    if updates:
+        db.update_settings(updates)
+        cloud_sync.notify_change()
+    return {"ok": True, "updated": updates}
+
+
 @app.get("/api/playlists")
 async def get_playlists() -> dict[str, Any]:
     return await xiaoai.list_playlists()

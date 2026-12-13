@@ -483,6 +483,15 @@ public:
             if (display_ != nullptr) {
                 display_->ShowNotification("星瞳控制台 " + url, 5000);
             }
+            auto* url_copy = new std::string(url);
+            xTaskCreate(
+                [](void* arg) {
+                    std::unique_ptr<std::string> u(static_cast<std::string*>(arg));
+                    XiaoAiMusicClient xm;
+                    xm.ReportEsp32WebUrl(*u, 5000);
+                    vTaskDelete(nullptr);
+                },
+                "neko_checkin", 4096, url_copy, 2, nullptr);
         });
     }
 

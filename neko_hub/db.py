@@ -24,6 +24,8 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "sentry_xiaoai_warn": "0",
     "sentry_camera_id": "0",
     "camera_url": "",
+    "esp32_web_url": "",
+    "pc_web_url": "http://192.168.1.8:8095",
 }
 
 

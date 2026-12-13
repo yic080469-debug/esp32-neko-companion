@@ -133,6 +133,18 @@ public:
                            body_str ? body_str.get() : "{}", resp, status, timeout_ms);
     }
 
+    bool ReportEsp32WebUrl(const std::string& web_url, int timeout_ms = 4000) {
+        if (web_url.empty()) return false;
+        CJsonUniquePtr body(cJSON_CreateObject());
+        if (!body) return false;
+        cJSON_AddStringToObject(body.get(), "esp32_web_url", web_url.c_str());
+        CJsonStringUniquePtr body_str(cJSON_PrintUnformatted(body.get()));
+        std::string resp;
+        int status = 0;
+        return HttpRequest("POST", GetHubBaseUrl() + "/api/device/checkin",
+                           body_str ? body_str.get() : "{}", resp, status, timeout_ms);
+    }
+
     bool StopPlayback(int timeout_ms = 3000) {
         CJsonUniquePtr body(cJSON_CreateObject());
         if (!body) {

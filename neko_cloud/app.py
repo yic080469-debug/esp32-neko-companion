@@ -75,6 +75,7 @@ DEVICE_ALLOWED_PATHS = (
     "/musiclist",
     "/hub/api/morning-brief",
     "/hub/api/alarm/wakeup",
+    "/hub/api/device/checkin",
 )
 NEKO_HUB_UPSTREAM = os.environ.get("NEKO_HUB_UPSTREAM", "http://127.0.0.1:18091").rstrip("/")
 XIAOMUSIC_HOST = os.environ.get("XIAOMUSIC_HOST", "127.0.0.1")
