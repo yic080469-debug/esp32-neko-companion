@@ -117,7 +117,16 @@ public:
         if (on_ready_) {
             on_ready_(url);
         }
+        StartCloudBridge();
         return true;
+    }
+
+    void StartCloudBridge() {
+        bool expected = false;
+        if (!cloud_bridge_started_.compare_exchange_strong(expected, true)) {
+            return;
+        }
+        xTaskCreate(CloudBridgeTask, "neko_cloud_poll", 6144, this, 2, nullptr);
     }
 
     void Stop() {
@@ -144,6 +153,7 @@ private:
     httpd_handle_t server_ = nullptr;
     esp_timer_handle_t watch_timer_ = nullptr;
     std::atomic<bool> start_scheduled_{false};
+    std::atomic<bool> cloud_bridge_started_{false};
     std::function<void(const std::string&)> on_ready_;
 
     void CheckWifiAndStart() {
@@ -401,6 +411,94 @@ private:
         return httpd_resp_send(req, out.c_str(), out.size());
     }
 
+    static std::string BuildCloudTelemetryJson(NekoLedWebServer* self) {
+        std::string base = BuildFullStatusJson(self);
+        cJSON* root = cJSON_Parse(base.c_str());
+        if (root == nullptr) return base;
+        if (self->display_ != nullptr) {
+            AddRawJsonField(root, "pomodoro", self->display_->GetPomodoroStatusJson());
+            AddRawJsonField(root, "alarms", self->display_->ManageAlarms("list", 0));
+            AddRawJsonField(root, "memos", self->display_->ManageMemos("list", "", 0));
+            AddRawJsonField(root, "neko", self->display_->GetNekoStatusJson());
+            AddRawJsonField(root, "kittens", self->display_->ManageKittens("list", 0, "random", 0));
+        }
+        char* raw = cJSON_PrintUnformatted(root);
+        std::string out = raw ? raw : base;
+        if (raw) cJSON_free(raw);
+        cJSON_Delete(root);
+        return out;
+    }
+
+    static void ExecuteCloudCommand(NekoLedWebServer* self, cJSON* cmd_obj) {
+        if (!cmd_obj || !cJSON_IsObject(cmd_obj)) return;
+        std::string type = GetStrField(cmd_obj, "type");
+        cJSON* payload = cJSON_GetObjectItemCaseSensitive(cmd_obj, "payload");
+        if (!payload || !cJSON_IsObject(payload)) return;
+
+        if (type == "led") {
+            char* raw = cJSON_PrintUnformatted(payload);
+            if (raw) {
+                self->ring_.ApplyJsonCommand(raw, true);
+                cJSON_free(raw);
+            }
+        } else if (type == "audio") {
+            if (auto* item = cJSON_GetObjectItemCaseSensitive(payload, "xiaozhi_volume"); cJSON_IsNumber(item)) {
+                int v = std::clamp(static_cast<int>(item->valuedouble), 0, 100);
+                if (auto* codec = Board::GetInstance().GetAudioCodec()) {
+                    codec->SetOutputVolume(v);
+                }
+            }
+            if (auto* item = cJSON_GetObjectItemCaseSensitive(payload, "xiaoai_max_volume"); cJSON_IsNumber(item)) {
+                XiaoAiMusicClient::SetMaxSafeVolume(static_cast<int>(item->valuedouble));
+            }
+            if (auto* item = cJSON_GetObjectItemCaseSensitive(payload, "xiaoai_volume"); cJSON_IsNumber(item)) {
+                int applied = 0;
+                XiaoAiMusicClient local_xm;
+                XiaoAiMusicClient& xm = self->xiaoai_ ? *self->xiaoai_ : local_xm;
+                xm.SetVolume(static_cast<int>(item->valuedouble), false, applied, 4000);
+            }
+        } else if (type == "desk") {
+            ExecuteDeskObj(self, payload);
+        } else if (type == "ota_url") {
+            std::string url = GetStrField(payload, "url");
+            if (url.rfind("http://", 0) == 0 || url.rfind("https://", 0) == 0) {
+                ESP_LOGI(kTag, "Cloud remote OTA triggered: %s", url.c_str());
+                Application::GetInstance().Schedule([url]() {
+                    Application::GetInstance().UpgradeFirmware(url, "CloudOTA");
+                });
+            }
+        }
+    }
+
+    static void CloudBridgeTask(void* arg) {
+        auto* self = static_cast<NekoLedWebServer*>(arg);
+        vTaskDelay(pdMS_TO_TICKS(2500));
+        while (true) {
+            bool had_cmd = false;
+            auto& wifi = WifiManager::GetInstance();
+            if (wifi.IsConnected() && !wifi.IsConfigMode()) {
+                std::string body = BuildCloudTelemetryJson(self);
+                std::string resp;
+                XiaoAiMusicClient xm;
+                if (xm.PostHubJson("/api/esp32/poll", body, resp, 4000)) {
+                    cJSON* parsed = cJSON_Parse(resp.c_str());
+                    if (parsed && cJSON_IsObject(parsed)) {
+                        cJSON* cmds = cJSON_GetObjectItemCaseSensitive(parsed, "commands");
+                        if (cJSON_IsArray(cmds)) {
+                            cJSON* item = nullptr;
+                            cJSON_ArrayForEach(item, cmds) {
+                                ExecuteCloudCommand(self, item);
+                                had_cmd = true;
+                            }
+                        }
+                    }
+                    if (parsed) cJSON_Delete(parsed);
+                }
+            }
+            vTaskDelay(pdMS_TO_TICKS(had_cmd ? 400 : 3000));
+        }
+    }
+
     static esp_err_t HandleGetDeskState(httpd_req_t* req) {
         auto* self = static_cast<NekoLedWebServer*>(req->user_ctx);
         AddCorsHeaders(req);
@@ -445,27 +543,11 @@ private:
         return def;
     }
 
-    static esp_err_t HandleDeskCmd(httpd_req_t* req) {
-        auto* self = static_cast<NekoLedWebServer*>(req->user_ctx);
-        AddCorsHeaders(req);
-        httpd_resp_set_type(req, "application/json");
-        std::string body;
-        if (!ReadSmallBody(req, body, 2048)) {
-            httpd_resp_set_status(req, "400 Bad Request");
-            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid body\"}");
-        }
-        cJSON* root = cJSON_Parse(body.c_str());
-        if (!root || !cJSON_IsObject(root)) {
-            if (root) cJSON_Delete(root);
-            httpd_resp_set_status(req, "400 Bad Request");
-            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid json\"}");
-        }
+    static std::string ExecuteDeskObj(NekoLedWebServer* self, cJSON* root) {
         std::string cmd = GetStrField(root, "cmd");
         std::string res = "{\"ok\":true}";
 
         if (cmd == "sys_reboot") {
-            cJSON_Delete(root);
-            httpd_resp_sendstr(req, "{\"ok\":true,\"message\":\"rebooting\"}");
             esp_timer_handle_t rt = nullptr;
             esp_timer_create_args_t ta = {};
             ta.callback = [](void*) { esp_restart(); };
@@ -475,7 +557,7 @@ private:
             } else {
                 esp_restart();
             }
-            return ESP_OK;
+            return "{\"ok\":true,\"message\":\"rebooting\"}";
         } else if (cmd == "set_brightness") {
             int br = std::clamp(GetIntField(root, "brightness", 80), 0, 100);
             if (auto* bl = Board::GetInstance().GetBacklight()) {
@@ -567,6 +649,25 @@ private:
         } else {
             res = "{\"ok\":false,\"error\":\"unknown cmd\"}";
         }
+        return res;
+    }
+
+    static esp_err_t HandleDeskCmd(httpd_req_t* req) {
+        auto* self = static_cast<NekoLedWebServer*>(req->user_ctx);
+        AddCorsHeaders(req);
+        httpd_resp_set_type(req, "application/json");
+        std::string body;
+        if (!ReadSmallBody(req, body, 2048)) {
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid body\"}");
+        }
+        cJSON* root = cJSON_Parse(body.c_str());
+        if (!root || !cJSON_IsObject(root)) {
+            if (root) cJSON_Delete(root);
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid json\"}");
+        }
+        std::string res = ExecuteDeskObj(self, root);
         cJSON_Delete(root);
         return httpd_resp_send(req, res.c_str(), res.size());
     }

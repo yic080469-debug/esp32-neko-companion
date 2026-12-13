@@ -145,6 +145,12 @@ public:
                            body_str ? body_str.get() : "{}", resp, status, timeout_ms);
     }
 
+    bool PostHubJson(const std::string& path, const std::string& json_body,
+                     std::string& resp_out, int timeout_ms = 4000) {
+        int status = 0;
+        return HttpRequest("POST", GetHubBaseUrl() + path, json_body, resp_out, status, timeout_ms);
+    }
+
     bool StopPlayback(int timeout_ms = 3000) {
         CJsonUniquePtr body(cJSON_CreateObject());
         if (!body) {

@@ -7,6 +7,8 @@ import logging
 import os
 import socket
 import threading
+import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -268,8 +270,75 @@ def start_web_server(logger: logging.Logger | None = None, port: int | None = No
         t.start()
         if logger:
             logger.info("Windows PC Web Remote UI listening on http://%s:%d", _lan_ip(), bind_port)
+        start_cloud_bridge(logger, bind_port)
         return srv
     except OSError as exc:
         if logger:
             logger.warning("pc_web failed to bind port %d: %s", bind_port, exc)
+        start_cloud_bridge(logger, bind_port)
         return None
+
+
+def _execute_pc_command(kind: str, body: dict[str, Any]) -> None:
+    if kind == "volume":
+        win_control.control_volume(
+            str(body.get("action", "get")),
+            body.get("level"),
+            int(body.get("step", 10)),
+        )
+    elif kind == "media":
+        win_control.send_media_action(str(body.get("action", "play_pause")))
+    elif kind == "power":
+        win_control.control_power(str(body.get("action", "")), int(body.get("minutes", 30)))
+    elif kind == "open":
+        win_control.open_target(str(body.get("target", "")))
+    elif kind == "apps_save":
+        _save_apps_raw(body.get("websites") or {}, body.get("app_aliases") or {})
+
+
+def start_cloud_bridge(logger: logging.Logger | None = None, bind_port: int = 8095) -> None:
+    cloud_url = (os.environ.get("PC_CLOUD_URL") or "").strip().rstrip("/")
+    cloud_token = (os.environ.get("PC_CLOUD_TOKEN") or "").strip()
+    if not cloud_url or not cloud_token:
+        if logger:
+            logger.info("pc_cloud_bridge disabled (PC_CLOUD_URL/PC_CLOUD_TOKEN not set)")
+        return
+
+    def _loop() -> None:
+        endpoint = f"{cloud_url}/api/pc/poll"
+        if logger:
+            logger.info("pc_cloud_bridge started -> %s", endpoint)
+        while True:
+            quick_next = False
+            try:
+                vol = win_control.control_volume("get")
+                apps = _load_apps_raw()
+                payload = json.dumps({
+                    "volume": vol.get("volume"),
+                    "muted": vol.get("muted"),
+                    "lan_url": f"http://{_lan_ip()}:{bind_port}",
+                    "websites": apps.get("websites") or {},
+                    "app_aliases": apps.get("app_aliases") or {},
+                }, ensure_ascii=False).encode("utf-8")
+                req = urllib.request.Request(
+                    endpoint,
+                    data=payload,
+                    headers={"Content-Type": "application/json", "X-Neko-Token": cloud_token},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=6.0) as resp:
+                    res = json.loads(resp.read().decode("utf-8"))
+                cmds = res.get("commands") or []
+                for c in cmds:
+                    try:
+                        _execute_pc_command(str(c.get("type") or ""), c.get("payload") or {})
+                        quick_next = True
+                    except Exception as exc:
+                        if logger:
+                            logger.warning("pc_cloud_bridge cmd error: %s", exc)
+            except Exception as exc:
+                if logger:
+                    logger.debug("pc_cloud_bridge poll error: %s", exc)
+            time.sleep(0.5 if quick_next else 3.0)
+
+    threading.Thread(target=_loop, daemon=True, name="pc_cloud_bridge").start()

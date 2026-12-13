@@ -9,6 +9,7 @@ import io
 import json
 import logging
 import os
+import secrets
 import shutil
 import socket
 import sqlite3
@@ -76,6 +77,8 @@ DEVICE_ALLOWED_PATHS = (
     "/hub/api/morning-brief",
     "/hub/api/alarm/wakeup",
     "/hub/api/device/checkin",
+    "/hub/api/esp32/poll",
+    "/hub/api/pc/poll",
 )
 NEKO_HUB_UPSTREAM = os.environ.get("NEKO_HUB_UPSTREAM", "http://127.0.0.1:18091").rstrip("/")
 XIAOMUSIC_HOST = os.environ.get("XIAOMUSIC_HOST", "127.0.0.1")
@@ -712,6 +715,62 @@ async def get_xiaoai_status() -> Any:
 async def run_xiaoai_cmd(request: Request) -> Any:
     body = await request.json()
     return await _proxy_write("POST", "/api/xiaoai/cmd", body)
+
+
+# === Remote ESP32 & Windows PC Cloud Control Relay ===
+
+_OTA_STAGE_TOKEN: str = ""
+_OTA_STAGE_EXPIRES: float = 0.0
+
+
+@app.get("/api/esp32/state", dependencies=[Depends(require_perm("hub_overview"))])
+async def get_esp32_state() -> Any:
+    return await _proxy_write("GET", "/api/esp32/state")
+
+
+@app.post("/api/esp32/cmd", dependencies=[Depends(require_perm("hub_settings"))])
+async def send_esp32_cmd(request: Request) -> Any:
+    body = await request.json()
+    return await _proxy_write("POST", "/api/esp32/cmd", body)
+
+
+@app.post("/api/esp32/ota-upload", dependencies=[Depends(require_admin)])
+async def upload_esp32_ota(request: Request) -> Any:
+    global _OTA_STAGE_TOKEN, _OTA_STAGE_EXPIRES
+    raw = await request.body()
+    if len(raw) < 65536 or len(raw) > 0x3F0000:
+        raise HTTPException(status_code=400, detail="无效固件大小（应为 xiaozhi.bin，64KB~4MB）")
+    ota_dir = DATA_DIR / "ota"
+    ota_dir.mkdir(parents=True, exist_ok=True)
+    target = ota_dir / "cloud_ota.bin"
+    target.write_bytes(raw)
+    _OTA_STAGE_TOKEN = secrets.token_hex(16)
+    _OTA_STAGE_EXPIRES = time.time() + 600.0
+    host = request.headers.get("host") or "47.238.187.41"
+    ota_url = f"http://{host}/api/esp32/ota-file/{_OTA_STAGE_TOKEN}"
+    await _proxy_write("POST", "/api/esp32/cmd", {"type": "ota_url", "payload": {"url": ota_url}})
+    return {"ok": True, "size": len(raw), "message": "固件已暂存并下发至 ESP32，3 秒内自动开始无线升级"}
+
+
+@app.get("/api/esp32/ota-file/{token}")
+async def serve_esp32_ota(token: str) -> FileResponse:
+    if not _OTA_STAGE_TOKEN or time.time() > _OTA_STAGE_EXPIRES or not hmac.compare_digest(token, _OTA_STAGE_TOKEN):
+        raise HTTPException(status_code=404, detail="ota token expired or invalid")
+    target = DATA_DIR / "ota" / "cloud_ota.bin"
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="ota binary missing")
+    return FileResponse(target, media_type="application/octet-stream", filename="xiaozhi.bin")
+
+
+@app.get("/api/pc/state", dependencies=[Depends(require_perm("hub_overview"))])
+async def get_pc_state() -> Any:
+    return await _proxy_write("GET", "/api/pc/state")
+
+
+@app.post("/api/pc/cmd", dependencies=[Depends(require_perm("hub_settings"))])
+async def send_pc_cmd(request: Request) -> Any:
+    body = await request.json()
+    return await _proxy_write("POST", "/api/pc/cmd", body)
 
 
 @app.post("/api/alarm/wakeup", dependencies=[Depends(require_perm("hub_settings"))])

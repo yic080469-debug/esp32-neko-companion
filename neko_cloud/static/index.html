@@ -462,8 +462,8 @@
         <div id="brief-text" class="hidden" style="font-size:14px;line-height:1.65;margin-bottom:12px;">加载中...</div>
         <div class="row">
           <a id="xm-link" class="btn-link cyan hidden" href="#" target="_blank" rel="noopener">🎵 打开 XiaoMusic 远程点歌台</a>
-          <a id="esp-link" class="btn-link" href="#" target="_blank" rel="noopener" onclick="return openEspLink(event)" style="background:linear-gradient(135deg,#ec4899,#a855f7);color:#fff;">🐱 星瞳 ESP32 控制台 (:8080)</a>
-          <a id="pc-link" class="btn-link" href="http://192.168.1.8:8095/" target="_blank" rel="noopener" style="background:rgba(88,196,221,.18);border:1px solid rgba(88,196,221,.45);color:#bae6fd;">💻 电脑遥控台 (:8095)</a>
+          <button class="sm" onclick="switchTab('tab-esp32')" style="background:linear-gradient(135deg,#ec4899,#a855f7);color:#fff;border:none;">🐱 星瞳 ESP32 云端控制台</button>
+          <button class="sm" onclick="switchTab('tab-pc')" style="background:rgba(88,196,221,.18);border:1px solid rgba(88,196,221,.45);color:#bae6fd;">💻 电脑云端遥控台</button>
           <button id="btn-wakeup" class="sec live-only hidden" onclick="triggerWakeup()">▶ 播放起床歌单</button>
         </div>
         <div id="xiaoai-vol-box" style="margin-top:12px;padding:12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
@@ -626,6 +626,164 @@
           <div>云端相册缓存：<span id="sys-cache" style="color:var(--text);">--</span></div>
           <div>备用机电池：<span id="sys-batt-detail" style="color:var(--text);">--</span></div>
         </div>
+      </div>
+    </section>
+
+    <!-- Tab ESP32: Remote Cloud Control for ESP32-S3 (Works Anywhere via 4G/5G!) -->
+    <section id="tab-esp32" class="tab-panel">
+      <div class="card">
+        <h2>🐱 星瞳 ESP32 云端远程控制 <span class="badge warn" id="esp-online-badge">检测中...</span></h2>
+        <div class="row" style="margin-bottom:10px;justify-content:space-between;">
+          <span class="muted" id="esp-meta-txt" style="font-size:12px;">等待 ESP32 上报状态（刷新最新固件后自动 3 秒同步）</span>
+          <div class="row" style="gap:6px;">
+            <a id="esp-link" class="btn-link" href="#" target="_blank" rel="noopener" onclick="return openEspLink(event)" style="padding:5px 10px;font-size:12px;background:rgba(255,255,255,.08);">局域网 :8080</a>
+            <button class="sm sec" onclick="loadEsp32State(true)">刷新</button>
+          </div>
+        </div>
+        <div class="grid2">
+          <div>
+            <label>🐱 小智本机喇叭音量：<strong id="c-xz-vol-v" style="color:#f472b6;">--%</strong></label>
+            <div class="row" style="margin-top:4px;">
+              <input id="c-xz-vol" type="range" min="0" max="100" value="70" style="flex:1;accent-color:#ec4899;" oninput="document.getElementById('c-xz-vol-v').textContent=this.value+'%'" onchange="espCmd('audio',{xiaozhi_volume:+this.value},'小智音量 '+this.value+'%')" />
+              <button class="sm sec" onclick="document.getElementById('c-xz-vol').value=0;document.getElementById('c-xz-vol-v').textContent='0%';espCmd('audio',{xiaozhi_volume:0},'小智已静音')">静音</button>
+            </div>
+          </div>
+          <div>
+            <label>🔒 小爱语音安全上限：<strong id="c-xa-max-v" style="color:#a855f7;">15%</strong></label>
+            <input id="c-xa-max" type="range" min="1" max="100" value="15" style="width:100%;margin-top:8px;accent-color:#a855f7;" oninput="document.getElementById('c-xa-max-v').textContent=this.value+'%'" onchange="espCmd('audio',{xiaoai_max_volume:+this.value},'小爱安全上限 '+this.value+'%')" />
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label>☀️ 屏幕背光亮度：<strong id="c-lcd-br-v" style="color:#58c4dd;">80%</strong> · <span id="c-night-tag" class="muted">日间模式</span></label>
+          <input id="c-lcd-br" type="range" min="0" max="100" value="80" style="width:100%;margin-top:4px;accent-color:#58c4dd;" oninput="document.getElementById('c-lcd-br-v').textContent=this.value+'%'" onchange="espCmd('desk',{cmd:'set_brightness',brightness:+this.value},'屏幕亮度 '+this.value+'%')" />
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'switch_page',page:'chat'},'切到猫娘页')">🐱 猫娘</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'switch_page',page:'clock'},'切到时钟页')">🕒 时钟</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'switch_page',page:'pomodoro'},'切到番茄钟')">🍅 番茄</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'switch_page',page:'memo'},'切到便签页')">📝 便签</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'switch_page',page:'music'},'切到音乐页')">🎵 音乐</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'set_theme',theme:'dark'},'深色主题')">🌑 深色</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'set_theme',theme:'light'},'浅色主题')">☀️ 浅色</button>
+          <button class="sm danger" onclick="espCmd('desk',{cmd:'night_mode',enabled:true},'已发晚安息屏+停小爱')">🌙 晚安</button>
+          <button class="sm" onclick="espCmd('desk',{cmd:'night_mode',enabled:false},'已发早安唤醒')">🌅 唤醒</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🌈 9 珠 WS2812B 灯环遥控</h2>
+        <div class="row" style="margin-bottom:10px;">
+          <button class="sm" onclick="espCmd('led',{power:true,save:true},'开启灯环')">💡 开灯</button>
+          <button class="sm sec" onclick="espCmd('led',{power:false,save:true},'关闭灯环')">🌑 关灯</button>
+          <button class="sm sec" onclick="espCmd('led',{mode:'rainbow',power:true,save:true},'彩虹流光')">🌈 彩虹</button>
+          <button class="sm sec" onclick="espCmd('led',{mode:'breathe',power:true,save:true},'呼吸灯')">💗 呼吸</button>
+          <button class="sm sec" onclick="espCmd('led',{mode:'solid',power:true,save:true},'纯色常亮')">🎨 纯色</button>
+          <button class="sm sec" onclick="espCmd('led',{mode:'chase',power:true,save:true},'彗星跑马')">☄️ 跑马</button>
+          <button class="sm sec" onclick="espCmd('led',{mode:'sparkle',power:true,save:true},'星光闪烁')">✨ 星光</button>
+          <button class="sm sec" onclick="espCmd('led',{mode:'aurora',power:true,save:true},'极光流影')">🌌 极光</button>
+          <button class="sm sec" onclick="espCmd('led',{mode:'follow_ai',power:true,save:true},'跟随猫娘')">🐱 跟随</button>
+        </div>
+        <div class="grid2">
+          <div>
+            <label>灯环亮度：<strong id="c-led-br-v">45%</strong></label>
+            <input id="c-led-br" type="range" min="0" max="100" value="45" style="width:100%;" oninput="document.getElementById('c-led-br-v').textContent=this.value+'%'" onchange="espCmd('led',{brightness:+this.value,power:true,save:true},'灯环亮度 '+this.value+'%')" />
+          </div>
+          <div>
+            <label>动画速度：<strong id="c-led-sp-v">50%</strong> · 选色 <input id="c-led-col" type="color" value="#ff69b4" style="vertical-align:middle;width:36px;height:22px;border:none;background:none;" onchange="espCmd('led',{color:this.value,power:true,save:true},'灯环颜色 '+this.value)" /></label>
+            <input id="c-led-sp" type="range" min="1" max="100" value="50" style="width:100%;" oninput="document.getElementById('c-led-sp-v').textContent=this.value+'%'" onchange="espCmd('led',{speed:+this.value,save:true},'灯环速度 '+this.value+'%')" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>⏰ 闹钟 · 番茄钟 · 桌面便签</h2>
+        <div class="row" style="margin-bottom:10px;">
+          <strong style="font-size:13px;">🍅 番茄钟：</strong><span id="c-pomo-st" class="muted">待机</span>
+          <input id="c-pomo-min" type="number" min="1" max="90" value="25" style="width:68px;" />
+          <button class="sm" onclick="espCmd('desk',{cmd:'pomodoro_start',minutes:+document.getElementById('c-pomo-min').value||25},'开始番茄钟')">▶ 开始</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'pomodoro_stop'},'暂停番茄钟')">⏸ 暂停</button>
+          <button class="sm danger" onclick="espCmd('desk',{cmd:'pomodoro_reset'},'重置番茄钟')">↺ 重置</button>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <input id="c-alm-time" type="time" value="07:30" style="width:110px;" />
+          <input id="c-alm-lbl" value="起床" placeholder="闹钟标签" style="width:100px;" />
+          <label style="display:flex;align-items:center;gap:4px;font-size:12px;"><input id="c-alm-rep" type="checkbox" checked />每天</label>
+          <button class="sm" onclick="cloudAddAlarm()">➕ 设闹钟</button>
+          <input id="c-cd-min" type="number" min="1" max="1440" value="5" style="width:62px;" />
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'alarm_countdown',seconds:(+document.getElementById('c-cd-min').value||5)*60,label:'提醒'},'倒计时已下发')">⏱️ 分后提醒</button>
+        </div>
+        <div id="c-alarm-list" style="margin-bottom:10px;"></div>
+        <div class="row" style="margin-bottom:8px;">
+          <input id="c-memo-txt" placeholder="添加 ESP32 屏幕便签（最多3条）" style="flex:1;" />
+          <button class="sm" onclick="const t=document.getElementById('c-memo-txt').value.trim();if(t){document.getElementById('c-memo-txt').value='';espCmd('desk',{cmd:'memo_add',text:t},'已添便签');}">添加便签</button>
+        </div>
+        <div id="c-memo-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>🐾 星瞳猫娘互动 & 6 色小猫召唤 <span class="badge info" id="c-neko-lv">Lv.--</span></h2>
+        <div id="c-neko-stats" class="muted" style="font-size:13px;margin-bottom:10px;">好感度 -- · 饱食度 -- · 心情 --</div>
+        <div class="row" style="margin-bottom:10px;">
+          <button class="sm" onclick="espCmd('desk',{cmd:'neko_pat'},'远程摸了摸星瞳~')">🤚 摸头</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'neko_feed',food:'小鱼干'},'喂了小鱼干')">🐟 小鱼干</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'neko_feed',food:'草莓蛋糕'},'喂了蛋糕')">🍰 蛋糕</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'neko_feed',food:'奶茶'},'喂了奶茶')">🧋 奶茶</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'kittens',action:'summon',count:1,color:'random',duration_sec:180},'召唤小猫串门')">🐾 召随机小猫</button>
+          <button class="sm sec" onclick="espCmd('desk',{cmd:'kittens',action:'summon',count:1,color:'sakura',duration_sec:0},'常驻樱粉小猫')">🌸 常驻樱粉</button>
+          <button class="sm danger" onclick="espCmd('desk',{cmd:'kittens',action:'dismiss_all'},'送回全部小猫')">👋 送回小猫</button>
+        </div>
+        <div class="row" id="c-emote-row" style="gap:6px;"></div>
+      </div>
+
+      <div class="card" id="c-esp-ota-card">
+        <h2>📡 云端远程 OTA 无线刷机 & 重启（外网可用）</h2>
+        <div class="row" style="margin-bottom:8px;">
+          <input type="file" id="c-ota-file" accept=".bin" style="flex:1;" />
+          <button class="sm" id="c-ota-btn" onclick="uploadCloudOta()">上传并远程刷机</button>
+          <button class="sm danger" onclick="if(confirm('确定远程重启 ESP32？'))espCmd('desk',{cmd:'sys_reboot'},'重启指令已下发')">🔄 远程重启</button>
+        </div>
+        <div class="muted" id="c-ota-hint" style="font-size:12px;">直接选择本地编译的 xiaozhi.bin，无需连接同一 Wi-Fi，ESP32 会在 3 秒内自动拉取并重启升级。</div>
+      </div>
+    </section>
+
+    <!-- Tab PC: Remote Cloud Control for Windows PC (Works Anywhere via 4G/5G!) -->
+    <section id="tab-pc" class="tab-panel">
+      <div class="card">
+        <h2>💻 Windows 电脑云端遥控 <span class="badge warn" id="pc-online-badge">检测中...</span></h2>
+        <div class="row" style="margin-bottom:12px;justify-content:space-between;">
+          <span class="muted" id="pc-meta-txt" style="font-size:12px;">电脑开机运行 pc_mcp 时自动 3 秒同步，出门 4G/5G 也能控</span>
+          <div class="row" style="gap:6px;">
+            <a id="pc-link" class="btn-link" href="http://192.168.1.8:8095/" target="_blank" rel="noopener" style="padding:5px 10px;font-size:12px;background:rgba(255,255,255,.08);">局域网 :8095</a>
+            <button class="sm sec" onclick="loadPcState(true)">刷新</button>
+          </div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>🔊 电脑系统主音量：<strong id="c-pc-vol-v" style="color:#58c4dd;">--%</strong></label>
+          <input id="c-pc-vol" type="range" min="0" max="100" value="30" style="width:100%;margin-top:6px;accent-color:#58c4dd;" oninput="document.getElementById('c-pc-vol-v').textContent=this.value+'%'" onchange="pcCmd('volume',{action:'set',level:+this.value},'电脑音量 '+this.value+'%')" />
+        </div>
+        <div class="row" style="margin-bottom:12px;">
+          <button class="sm sec" id="c-pc-mute-btn" onclick="pcCmd('volume',{action:'toggle_mute'},'已切换静音')">🔇 静音</button>
+          <button class="sm sec" onclick="pcCmd('media',{action:'prev'},'上一曲')">⏮ 上一曲</button>
+          <button class="sm" onclick="pcCmd('media',{action:'play_pause'},'播放/暂停')">⏯ 播/停</button>
+          <button class="sm sec" onclick="pcCmd('media',{action:'next'},'下一曲')">⏭ 下一曲</button>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <button class="sm sec" onclick="pcCmd('power',{action:'lock'},'已发锁屏指令')">🔒 远程锁屏</button>
+          <button class="sm sec" onclick="pcCmd('power',{action:'screen_off'},'已发息屏指令')">🖥️ 关闭显示器</button>
+          <input id="c-pc-shut-min" type="number" min="1" max="720" value="30" style="width:68px;" />
+          <button class="sm danger" onclick="if(confirm('确定让电脑定时关机？'))pcCmd('power',{action:'shutdown_schedule',minutes:+document.getElementById('c-pc-shut-min').value||30},'已发定时关机')">⏱️ 分后关机</button>
+          <button class="sm sec" onclick="pcCmd('power',{action:'shutdown_cancel'},'已取消定时关机')">✅ 取消关机</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🚀 远程打开电脑软件 & 网站</h2>
+        <div class="row" style="margin-bottom:10px;">
+          <input id="c-pc-open-in" placeholder="输入软件名或网站别名（如 微信 / b站 / 音乐）" style="flex:1;" />
+          <button class="sm" onclick="const t=document.getElementById('c-pc-open-in').value.trim();if(t)pcCmd('open',{target:t},'远程打开: '+t)">立即打开</button>
+        </div>
+        <div class="row" id="c-pc-apps-row" style="gap:6px;margin-bottom:10px;"></div>
+        <div class="row" id="c-pc-webs-row" style="gap:6px;"></div>
       </div>
     </section>
 
@@ -846,6 +1004,8 @@ function switchTab(tabId) {
   document.querySelectorAll("#bottom-nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === tabId));
   if (tabId === "tab-admin") loadAdminUsers();
+  if (tabId === "tab-esp32") loadEsp32State(false);
+  if (tabId === "tab-pc") loadPcState(false);
 }
 
 function applyPermissionUI() {
@@ -856,6 +1016,10 @@ function applyPermissionUI() {
   if (hasPerm("ai_chat")) tabs.push({ id: "tab-ai", icon: "🤖", label: "AI助手" });
   if (hasPerm("hub_overview") || hasPerm("hub_settings") || hasPerm("xiaomusic") || hasPerm("ledger_read") || hasPerm("ledger_write")) {
     tabs.push({ id: "tab-home", icon: "🏠", label: "中枢" });
+  }
+  if (hasPerm("hub_overview") || hasPerm("hub_settings")) {
+    tabs.push({ id: "tab-esp32", icon: "🐱", label: "星瞳" });
+    tabs.push({ id: "tab-pc", icon: "💻", label: "电脑" });
   }
   if (hasPerm("todo_read") || hasPerm("todo_write") || hasPerm("memory_read") || hasPerm("memory_write")) {
     tabs.push({ id: "tab-todo", icon: "✅", label: "待办" });
@@ -1533,6 +1697,141 @@ async function manualSnap() {
 async function toggleSentry() { try { await api("/api/sentry/toggle", { method: "POST", body: JSON.stringify({ enabled: !SENTRY_ON }) }); await refreshAll(false); } catch (e) { toast(e.message); } }
 async function delCapture(id, filename) { try { await api(`/api/sentry/captures/${id}?filename=${encodeURIComponent(filename)}`, { method: "DELETE" }); await refreshAll(false); } catch (e) { toast(e.message); } }
 
+/* === Remote Cloud ESP32 & Windows PC Controls === */
+const CLOUD_EMOTES = [
+  ["neutral","😌待机"],["happy","😊开心"],["loving","😍贴贴"],["laughing","😆大笑"],
+  ["delicious","😋好吃"],["surprised","😲惊讶"],["sad","🥺委屈"],["sleepy","😴困了"],
+  ["eat_fish","🐟吃鱼"],["eat_cake","🍰蛋糕"],["milktea","🧋奶茶"],["workout","💪健身"],
+  ["anime","📺追番"],["gaming","🎮游戏"],["music","🎧听歌"],["stretch","🤸伸懒腰"]
+];
+function initRemotePanels() {
+  const er = document.getElementById("c-emote-row");
+  if (er && !er.children.length) {
+    er.innerHTML = CLOUD_EMOTES.map(([id, lbl]) =>
+      `<button class="sm sec" onclick="espCmd('desk',{cmd:'neko_emote',emotion:'${id}'},'切换表情: ${lbl}')">${lbl}</button>`
+    ).join("");
+  }
+  const otaCard = document.getElementById("c-esp-ota-card");
+  if (otaCard) otaCard.classList.toggle("hidden", !(CURRENT_USER && CURRENT_USER.is_admin));
+}
+async function loadEsp32State(notify = false) {
+  initRemotePanels();
+  try {
+    const r = await api("/api/esp32/state");
+    const badge = document.getElementById("esp-online-badge");
+    badge.textContent = r.online ? "🟢 在线" : "🔴 离线";
+    badge.className = "badge " + (r.online ? "ok" : "warn");
+    const s = r.state || {};
+    document.getElementById("esp-meta-txt").textContent = r.online
+      ? `IP ${s.ip || "--"} · Wi-Fi ${s.rssi || "--"}dBm · 分区 ${s.ota_partition || "--"} · RAM ${s.free_heap_kb || "--"}KB`
+      : "ESP32 尚未连上云端反向通道（刷入含云端桥接的新固件后 3 秒内自动上线）";
+    if (typeof s.xiaozhi_volume === "number") {
+      document.getElementById("c-xz-vol").value = s.xiaozhi_volume;
+      document.getElementById("c-xz-vol-v").textContent = s.xiaozhi_volume + "%";
+    }
+    if (typeof s.xiaoai_max_volume === "number") {
+      document.getElementById("c-xa-max").value = s.xiaoai_max_volume;
+      document.getElementById("c-xa-max-v").textContent = s.xiaoai_max_volume + "%";
+    }
+    if (typeof s.brightness_lcd === "number") {
+      document.getElementById("c-lcd-br").value = s.brightness_lcd;
+      document.getElementById("c-lcd-br-v").textContent = s.brightness_lcd + "%";
+    }
+    document.getElementById("c-night-tag").textContent = s.night_mode ? "🌙 晚安息屏中" : "☀️ 日间模式";
+    if (typeof s.brightness === "number") {
+      document.getElementById("c-led-br").value = s.brightness;
+      document.getElementById("c-led-br-v").textContent = s.brightness + "%";
+    }
+    if (typeof s.speed === "number") {
+      document.getElementById("c-led-sp").value = s.speed;
+      document.getElementById("c-led-sp-v").textContent = s.speed + "%";
+    }
+    if (s.color) document.getElementById("c-led-col").value = s.color;
+    const pm = s.pomodoro || {};
+    const rem = pm.remaining_seconds || 0;
+    document.getElementById("c-pomo-st").textContent = pm.running
+      ? `进行中 ${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, "0")}`
+      : (pm.finished ? "已完成" : `待机 (${pm.preset_minutes || 25}m)`);
+    const alms = (s.alarms && s.alarms.alarms) || [];
+    document.getElementById("c-alarm-list").innerHTML = !alms.length
+      ? '<div class="muted" style="font-size:12px;">暂无闹钟</div>'
+      : alms.map(a => `<div class="list-item"><span>⏰ <b>${esc(a.time || a.remaining || "")}</b> · ${esc(a.label || "")} ${a.repeat_daily ? "(每天)" : ""}</span><button class="danger" onclick="espCmd('desk',{cmd:'alarm_delete',id:${a.id}},'已删闹钟')">删</button></div>`).join("");
+    const memos = (s.memos && s.memos.memos) || [];
+    document.getElementById("c-memo-list").innerHTML = !memos.length
+      ? '<div class="muted" style="font-size:12px;">暂无桌面便签</div>'
+      : memos.map(m => `<div class="list-item"><span>📝 ${esc(m.text || "")}</span><button class="danger" onclick="espCmd('desk',{cmd:'memo_delete',id:${m.id}},'已删便签')">删</button></div>`).join("");
+    const nk = s.neko || {};
+    document.getElementById("c-neko-lv").textContent = `Lv.${nk.level ?? "--"} ${nk.title || ""}`;
+    document.getElementById("c-neko-stats").textContent = `💗 好感度 ${nk.affection ?? "--"} · 🐟 饱食度 ${nk.hunger ?? "--"}% · ✨ 心情 ${nk.mood ?? "--"}% · 🐾 小猫 ${((s.kittens && s.kittens.kittens) || []).length} 只`;
+    if (notify) toast(r.online ? "ESP32 状态已刷新" : "ESP32 当前离线");
+  } catch (e) { if (notify) toast(e.message); }
+}
+async function espCmd(type, payload, msg) {
+  try {
+    await api("/api/esp32/cmd", { method: "POST", body: JSON.stringify({ type, payload }) });
+    if (msg) toast("已下发: " + msg);
+    setTimeout(() => loadEsp32State(false), 3200);
+  } catch (e) { toast(e.message); }
+}
+function cloudAddAlarm() {
+  const [h, m] = (document.getElementById("c-alm-time").value || "07:30").split(":").map(Number);
+  espCmd("desk", {
+    cmd: "alarm_add", hour: h, minute: m,
+    label: document.getElementById("c-alm-lbl").value.trim() || "起床",
+    repeat_daily: document.getElementById("c-alm-rep").checked,
+  }, "闹钟 " + document.getElementById("c-alm-time").value);
+}
+async function uploadCloudOta() {
+  const inp = document.getElementById("c-ota-file");
+  const btn = document.getElementById("c-ota-btn");
+  const hint = document.getElementById("c-ota-hint");
+  if (!inp.files || !inp.files[0]) { toast("请先选择 xiaozhi.bin"); return; }
+  btn.disabled = true;
+  hint.textContent = "上传固件到阿里云中...";
+  try {
+    const r = await fetch("/api/esp32/ota-upload", { method: "POST", body: inp.files[0] });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || "上传失败");
+    hint.textContent = "✅ " + d.message;
+    toast("已推送至 ESP32，等待重启升级");
+  } catch (e) { hint.textContent = "❌ " + e.message; toast(e.message); }
+  finally { btn.disabled = false; }
+}
+
+async function loadPcState(notify = false) {
+  try {
+    const r = await api("/api/pc/state");
+    const badge = document.getElementById("pc-online-badge");
+    badge.textContent = r.online ? "🟢 在线" : "🔴 离线";
+    badge.className = "badge " + (r.online ? "ok" : "warn");
+    const s = r.state || {};
+    document.getElementById("pc-meta-txt").textContent = r.online
+      ? `已连云端中继（每 3 秒同步） · 局域网 ${s.lan_url || "--"}`
+      : "Windows 电脑离线或未运行 pc_mcp";
+    if (typeof s.volume === "number") {
+      document.getElementById("c-pc-vol").value = s.volume;
+      document.getElementById("c-pc-vol-v").textContent = s.volume + "%" + (s.muted ? " (静音)" : "");
+      document.getElementById("c-pc-mute-btn").textContent = s.muted ? "🔊 取消静音" : "🔇 静音";
+    }
+    const apps = s.app_aliases || {};
+    const webs = s.websites || {};
+    document.getElementById("c-pc-apps-row").innerHTML = Object.keys(apps).slice(0, 24).map(k =>
+      `<button class="sm sec" onclick="pcCmd('open',{target:'${esc(k)}'},'打开 ${esc(k)}')">📦 ${esc(k)}</button>`
+    ).join("");
+    document.getElementById("c-pc-webs-row").innerHTML = Object.keys(webs).slice(0, 18).map(k =>
+      `<button class="sm sec" onclick="pcCmd('open',{target:'${esc(k)}'},'打开 ${esc(k)}')">🌐 ${esc(k)}</button>`
+    ).join("");
+    if (notify) toast(r.online ? "电脑状态已刷新" : "电脑当前离线");
+  } catch (e) { if (notify) toast(e.message); }
+}
+async function pcCmd(type, payload, msg) {
+  try {
+    await api("/api/pc/cmd", { method: "POST", body: JSON.stringify({ type, payload }) });
+    if (msg) toast("已下发电脑: " + msg);
+    setTimeout(() => loadPcState(false), 3200);
+  } catch (e) { toast(e.message); }
+}
+
 async function bootAuthed() {
   const me = await fetch("/api/auth/me").then(r => r.json());
   if (!me.authenticated) { showLogin(); return; }
@@ -1540,6 +1839,7 @@ async function bootAuthed() {
   PERM_GROUPS = me.permission_groups || [];
   showApp();
   applyPermissionUI();
+  initRemotePanels();
   await Promise.all([refreshAll(false), initAI()]);
 }
 

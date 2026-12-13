@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 import os
+import time
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -95,7 +97,92 @@ async def lifespan(_app: FastAPI):
         db.close()
 
 
-app = FastAPI(title="Neko Hub", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Neko Hub", version="1.1.0", lifespan=lifespan)
+
+# ---- In-memory Cloud Reverse-Poll Relay for ESP32 & Windows PC ----
+_ESP32_STATE: dict[str, Any] = {}
+_ESP32_LAST_SEEN: float = 0.0
+_ESP32_QUEUE: deque[dict[str, Any]] = deque(maxlen=32)
+
+_PC_STATE: dict[str, Any] = {}
+_PC_LAST_SEEN: float = 0.0
+_PC_QUEUE: deque[dict[str, Any]] = deque(maxlen=32)
+
+
+@app.post("/api/esp32/poll")
+async def esp32_poll(payload: dict[str, Any]) -> dict[str, Any]:
+    global _ESP32_STATE, _ESP32_LAST_SEEN
+    if isinstance(payload, dict) and payload:
+        _ESP32_STATE = payload
+        esp_ip = str(payload.get("ip") or "").strip()
+        if esp_ip and esp_ip != "0.0.0.0":
+            url = f"http://{esp_ip}:{int(payload.get('port') or 8080)}"
+            if db.get_setting("esp32_web_url") != url:
+                db.update_settings({"esp32_web_url": url})
+    _ESP32_LAST_SEEN = time.time()
+    cmds: list[dict[str, Any]] = []
+    while _ESP32_QUEUE:
+        cmds.append(_ESP32_QUEUE.popleft())
+    return {"ok": True, "commands": cmds}
+
+
+@app.get("/api/esp32/state")
+async def esp32_get_state() -> dict[str, Any]:
+    age = (time.time() - _ESP32_LAST_SEEN) if _ESP32_LAST_SEEN > 0 else 999999.0
+    return {
+        "ok": True,
+        "online": age < 15.0,
+        "last_seen_sec": round(age, 1) if _ESP32_LAST_SEEN > 0 else None,
+        "pending_commands": len(_ESP32_QUEUE),
+        "state": _ESP32_STATE,
+    }
+
+
+@app.post("/api/esp32/cmd")
+async def esp32_enqueue_cmd(payload: dict[str, Any]) -> dict[str, Any]:
+    kind = str(payload.get("type") or "").strip()
+    if kind not in ("desk", "led", "audio", "ota_url"):
+        raise HTTPException(status_code=400, detail="type must be desk, led, audio, or ota_url")
+    item = {"type": kind, "payload": payload.get("payload") or {}, "ts": round(time.time(), 2)}
+    _ESP32_QUEUE.append(item)
+    return {"ok": True, "queued": len(_ESP32_QUEUE)}
+
+
+@app.post("/api/pc/poll")
+async def pc_poll(payload: dict[str, Any]) -> dict[str, Any]:
+    global _PC_STATE, _PC_LAST_SEEN
+    if isinstance(payload, dict) and payload:
+        _PC_STATE = payload
+        lan_url = str(payload.get("lan_url") or "").strip()
+        if lan_url.startswith("http://") and db.get_setting("pc_web_url") != lan_url:
+            db.update_settings({"pc_web_url": lan_url})
+    _PC_LAST_SEEN = time.time()
+    cmds: list[dict[str, Any]] = []
+    while _PC_QUEUE:
+        cmds.append(_PC_QUEUE.popleft())
+    return {"ok": True, "commands": cmds}
+
+
+@app.get("/api/pc/state")
+async def pc_get_state() -> dict[str, Any]:
+    age = (time.time() - _PC_LAST_SEEN) if _PC_LAST_SEEN > 0 else 999999.0
+    return {
+        "ok": True,
+        "online": age < 15.0,
+        "last_seen_sec": round(age, 1) if _PC_LAST_SEEN > 0 else None,
+        "pending_commands": len(_PC_QUEUE),
+        "state": _PC_STATE,
+    }
+
+
+@app.post("/api/pc/cmd")
+async def pc_enqueue_cmd(payload: dict[str, Any]) -> dict[str, Any]:
+    kind = str(payload.get("type") or "").strip()
+    if kind not in ("volume", "media", "power", "open", "apps_save"):
+        raise HTTPException(status_code=400, detail="invalid pc command type")
+    item = {"type": kind, "payload": payload.get("payload") or {}, "ts": round(time.time(), 2)}
+    _PC_QUEUE.append(item)
+    return {"ok": True, "queued": len(_PC_QUEUE)}
 
 
 class WakeupReq(BaseModel):
