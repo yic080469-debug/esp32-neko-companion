@@ -3,9 +3,13 @@
 
 #include "application.h"
 #include "audio_codec.h"
+#include "neko_desk_display.h"
 #include "neko_led_ring.h"
+#include "settings.h"
 #include "xiaoai_music_client.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cJSON.h>
 #include <cstring>
 #include <esp_heap_caps.h>
@@ -23,6 +27,11 @@ public:
     static constexpr uint16_t kPort = 8080;
 
     explicit NekoLedWebServer(NekoLedRing& ring) : ring_(ring) {}
+
+    void AttachDesk(NekoDeskDisplay* display, XiaoAiMusicClient* xiaoai) {
+        display_ = display;
+        xiaoai_ = xiaoai;
+    }
 
     ~NekoLedWebServer() {
         Stop();
@@ -48,7 +57,7 @@ public:
         args.name = "neko_led_web_watch";
         args.skip_unhandled_events = true;
         if (esp_timer_create(&args, &watch_timer_) == ESP_OK) {
-            esp_timer_start_periodic(watch_timer_, 2000 * 1000);  // check every 2s until started
+            esp_timer_start_periodic(watch_timer_, 2000 * 1000);
         }
     }
 
@@ -61,14 +70,14 @@ public:
         config.server_port = kPort;
         config.ctrl_port = 32769;
         config.stack_size = 8192;
-        config.max_uri_handlers = 18;
+        config.max_uri_handlers = 22;
         config.lru_purge_enable = true;
         config.recv_wait_timeout = 30;
         config.send_wait_timeout = 15;
 
         esp_err_t err = httpd_start(&server_, &config);
         if (err != ESP_OK) {
-            ESP_LOGE(kTag, "Failed to start LED Web server on port %u: %s",
+            ESP_LOGE(kTag, "Failed to start Web server on port %u: %s",
                      static_cast<unsigned>(kPort), esp_err_to_name(err));
             server_ = nullptr;
             return false;
@@ -81,6 +90,8 @@ public:
             {"/api/led/test", HTTP_POST, HandleSolderTest, this},
             {"/api/audio/state", HTTP_GET, HandleGetAudioState, this},
             {"/api/audio/set", HTTP_POST, HandleSetAudioState, this},
+            {"/api/desk/state", HTTP_GET, HandleGetDeskState, this},
+            {"/api/desk/cmd", HTTP_POST, HandleDeskCmd, this},
             {"/api/ota/upload", HTTP_POST, HandleOtaUpload, this},
             {"/api/ota/url", HTTP_POST, HandleOtaUrl, this},
             {"/api/led/state", HTTP_OPTIONS, HandleOptions, this},
@@ -88,6 +99,8 @@ public:
             {"/api/led/test", HTTP_OPTIONS, HandleOptions, this},
             {"/api/audio/state", HTTP_OPTIONS, HandleOptions, this},
             {"/api/audio/set", HTTP_OPTIONS, HandleOptions, this},
+            {"/api/desk/state", HTTP_OPTIONS, HandleOptions, this},
+            {"/api/desk/cmd", HTTP_OPTIONS, HandleOptions, this},
             {"/api/ota/upload", HTTP_OPTIONS, HandleOptions, this},
             {"/api/ota/url", HTTP_OPTIONS, HandleOptions, this},
         };
@@ -99,7 +112,7 @@ public:
         std::string ip = wifi.GetIpAddress();
         std::string url = "http://" + ip + ":" + std::to_string(kPort);
         ESP_LOGI(kTag, "====================================================");
-        ESP_LOGI(kTag, "Neko 9-LED Ring Visual Studio ready: %s", url.c_str());
+        ESP_LOGI(kTag, "Neko All-in-One Control Studio ready: %s", url.c_str());
         ESP_LOGI(kTag, "====================================================");
         if (on_ready_) {
             on_ready_(url);
@@ -123,9 +136,11 @@ public:
     }
 
 private:
-    static constexpr const char* kTag = "NekoLedWeb";
+    static constexpr const char* kTag = "NekoWeb";
 
     NekoLedRing& ring_;
+    NekoDeskDisplay* display_ = nullptr;
+    XiaoAiMusicClient* xiaoai_ = nullptr;
     httpd_handle_t server_ = nullptr;
     esp_timer_handle_t watch_timer_ = nullptr;
     std::atomic<bool> start_scheduled_{false};
@@ -160,11 +175,46 @@ private:
         }
     }
 
+    static const char* PageToStr(DeskPage p) {
+        switch (p) {
+            case DeskPage::kClock: return "clock";
+            case DeskPage::kPomodoro: return "pomodoro";
+            case DeskPage::kMemo: return "memo";
+            case DeskPage::kMusic: return "music";
+            default: return "chat";
+        }
+    }
+
     static void AddCorsHeaders(httpd_req_t* req) {
         httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
         httpd_resp_set_hdr(req, "Access-Control-Allow-Methods", "GET, POST, OPTIONS");
         httpd_resp_set_hdr(req, "Access-Control-Allow-Headers", "Content-Type");
         httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    }
+
+    static bool ReadSmallBody(httpd_req_t* req, std::string& out, int max_len = 2048) {
+        int total = req->content_len;
+        if (total <= 0 || total > max_len) {
+            return false;
+        }
+        out.assign(total, '\0');
+        int off = 0;
+        while (off < total) {
+            int got = httpd_req_recv(req, out.data() + off, total - off);
+            if (got <= 0) {
+                if (got == HTTPD_SOCK_ERR_TIMEOUT) continue;
+                return false;
+            }
+            off += got;
+        }
+        return true;
+    }
+
+    static void AddRawJsonField(cJSON* obj, const char* key, const std::string& json_str) {
+        cJSON* parsed = cJSON_Parse(json_str.c_str());
+        if (parsed != nullptr) {
+            cJSON_AddItemToObject(obj, key, parsed);
+        }
     }
 
     static esp_err_t HandleOptions(httpd_req_t* req) {
@@ -186,14 +236,30 @@ private:
             return base;
         }
         auto& wifi = WifiManager::GetInstance();
+        auto& board = Board::GetInstance();
         cJSON_AddStringToObject(root, "ip", wifi.GetIpAddress().c_str());
         cJSON_AddStringToObject(root, "ssid", wifi.GetSsid().c_str());
         cJSON_AddNumberToObject(root, "rssi", wifi.GetRssi());
         cJSON_AddNumberToObject(root, "port", kPort);
-        if (auto* codec = Board::GetInstance().GetAudioCodec()) {
+        if (auto* codec = board.GetAudioCodec()) {
             cJSON_AddNumberToObject(root, "xiaozhi_volume", codec->output_volume());
         }
+        if (auto* bl = board.GetBacklight()) {
+            cJSON_AddNumberToObject(root, "brightness_lcd", bl->brightness());
+        }
         cJSON_AddNumberToObject(root, "xiaoai_max_volume", XiaoAiMusicClient::GetMaxSafeVolume());
+        if (self->display_ != nullptr) {
+            cJSON_AddStringToObject(root, "page", PageToStr(self->display_->GetPage()));
+            cJSON_AddBoolToObject(root, "night_mode", self->display_->IsNightMode());
+        }
+        Settings disp_s("display", false);
+        cJSON_AddStringToObject(root, "theme", disp_s.GetString("theme", "dark").c_str());
+        if (const esp_partition_t* p = esp_ota_get_running_partition()) {
+            cJSON_AddStringToObject(root, "ota_partition", p->label);
+        }
+        cJSON_AddNumberToObject(root, "free_heap_kb", static_cast<int>(esp_get_free_heap_size() / 1024));
+        cJSON_AddNumberToObject(root, "free_psram_kb",
+                                static_cast<int>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
 
         auto dev_state = Application::GetInstance().GetDeviceState();
         const char* state_str = "idle";
@@ -210,9 +276,7 @@ private:
 
         char* raw = cJSON_PrintUnformatted(root);
         std::string out = raw ? raw : base;
-        if (raw) {
-            cJSON_free(raw);
-        }
+        if (raw) cJSON_free(raw);
         cJSON_Delete(root);
         return out;
     }
@@ -229,33 +293,11 @@ private:
         auto* self = static_cast<NekoLedWebServer*>(req->user_ctx);
         AddCorsHeaders(req);
         httpd_resp_set_type(req, "application/json");
-
-        int total = req->content_len;
-        if (total <= 0 || total > 2048) {
-            httpd_resp_set_status(req, "400 Bad Request");
-            return httpd_resp_sendstr(req, "{\"error\":\"invalid body length\"}");
-        }
-
         std::string body;
-        body.reserve(total);
-        char chunk[256];
-        int remaining = total;
-        while (remaining > 0) {
-            int want = remaining < static_cast<int>(sizeof(chunk))
-                           ? remaining
-                           : static_cast<int>(sizeof(chunk));
-            int got = httpd_req_recv(req, chunk, want);
-            if (got <= 0) {
-                if (got == HTTPD_SOCK_ERR_TIMEOUT) {
-                    continue;
-                }
-                httpd_resp_set_status(req, "408 Request Timeout");
-                return httpd_resp_sendstr(req, "{\"error\":\"recv failed\"}");
-            }
-            body.append(chunk, got);
-            remaining -= got;
+        if (!ReadSmallBody(req, body, 2048)) {
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"error\":\"invalid body\"}");
         }
-
         self->ring_.ApplyJsonCommand(body, true);
         std::string out = BuildFullStatusJson(self);
         return httpd_resp_send(req, out.c_str(), out.size());
@@ -271,23 +313,40 @@ private:
     }
 
     static esp_err_t HandleGetAudioState(httpd_req_t* req) {
+        auto* self = static_cast<NekoLedWebServer*>(req->user_ctx);
         AddCorsHeaders(req);
         httpd_resp_set_type(req, "application/json");
         int xz_vol = 0;
         if (auto* codec = Board::GetInstance().GetAudioCodec()) {
             xz_vol = codec->output_volume();
         }
+        XiaoAiMusicClient local_xm;
+        XiaoAiMusicClient& xm = self->xiaoai_ ? *self->xiaoai_ : local_xm;
         int xa_vol = -1;
-        XiaoAiMusicClient xm;
         bool xa_ok = xm.GetVolume(xa_vol, 3500);
+        XiaoAiMusicStatus mstat;
+        bool m_ok = xm.FetchStatus(mstat, 3000);
         int xa_max = XiaoAiMusicClient::GetMaxSafeVolume();
 
         cJSON* root = cJSON_CreateObject();
         cJSON_AddBoolToObject(root, "ok", true);
         cJSON_AddNumberToObject(root, "xiaozhi_volume", xz_vol);
         cJSON_AddNumberToObject(root, "xiaoai_volume", xa_vol);
-        cJSON_AddBoolToObject(root, "xiaoai_online", xa_ok);
+        cJSON_AddBoolToObject(root, "xiaoai_online", xa_ok || m_ok);
         cJSON_AddNumberToObject(root, "xiaoai_max_volume", xa_max);
+        cJSON_AddBoolToObject(root, "is_playing", mstat.is_playing);
+        cJSON_AddStringToObject(root, "cur_music", mstat.cur_music.c_str());
+        cJSON_AddStringToObject(root, "cur_playlist", mstat.cur_playlist.c_str());
+        cJSON_AddNumberToObject(root, "offset", mstat.offset);
+        cJSON_AddNumberToObject(root, "duration", mstat.duration);
+
+        Settings xs("xiaoai", false);
+        std::string srv = xs.GetString("base_url", XiaoAiMusicClient::kDefaultBaseUrl);
+        if (srv.empty() || srv == "http://192.168.1.3:8090" || srv == "http://192.168.1.4:8090") {
+            srv = XiaoAiMusicClient::kDefaultBaseUrl;
+        }
+        cJSON_AddStringToObject(root, "xiaoai_server", srv.c_str());
+
         char* raw = cJSON_PrintUnformatted(root);
         std::string out = raw ? raw : "{\"ok\":false}";
         if (raw) cJSON_free(raw);
@@ -296,23 +355,13 @@ private:
     }
 
     static esp_err_t HandleSetAudioState(httpd_req_t* req) {
+        auto* self = static_cast<NekoLedWebServer*>(req->user_ctx);
         AddCorsHeaders(req);
         httpd_resp_set_type(req, "application/json");
-        int total = req->content_len;
-        if (total <= 0 || total > 1024) {
+        std::string body;
+        if (!ReadSmallBody(req, body, 1024)) {
             httpd_resp_set_status(req, "400 Bad Request");
             return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid body\"}");
-        }
-        std::string body(total, '\0');
-        int off = 0;
-        while (off < total) {
-            int got = httpd_req_recv(req, body.data() + off, total - off);
-            if (got <= 0) {
-                if (got == HTTPD_SOCK_ERR_TIMEOUT) continue;
-                httpd_resp_set_status(req, "408 Request Timeout");
-                return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"recv timeout\"}");
-            }
-            off += got;
         }
         cJSON* root = cJSON_Parse(body.c_str());
         if (!root || !cJSON_IsObject(root)) {
@@ -337,7 +386,8 @@ private:
         }
         if (auto* item = cJSON_GetObjectItemCaseSensitive(root, "xiaoai_volume"); cJSON_IsNumber(item)) {
             int applied = 0;
-            XiaoAiMusicClient xm;
+            XiaoAiMusicClient local_xm;
+            XiaoAiMusicClient& xm = self->xiaoai_ ? *self->xiaoai_ : local_xm;
             bool ok = xm.SetVolume(static_cast<int>(item->valuedouble), false, applied, 4000);
             cJSON_AddBoolToObject(resp, "xiaoai_ok", ok);
             cJSON_AddNumberToObject(resp, "xiaoai_volume", applied);
@@ -351,43 +401,196 @@ private:
         return httpd_resp_send(req, out.c_str(), out.size());
     }
 
+    static esp_err_t HandleGetDeskState(httpd_req_t* req) {
+        auto* self = static_cast<NekoLedWebServer*>(req->user_ctx);
+        AddCorsHeaders(req);
+        httpd_resp_set_type(req, "application/json");
+        cJSON* root = cJSON_CreateObject();
+        cJSON_AddBoolToObject(root, "ok", self->display_ != nullptr);
+        if (auto* bl = Board::GetInstance().GetBacklight()) {
+            cJSON_AddNumberToObject(root, "brightness", bl->brightness());
+        }
+        Settings disp_s("display", false);
+        cJSON_AddStringToObject(root, "theme", disp_s.GetString("theme", "dark").c_str());
+
+        if (self->display_ != nullptr) {
+            cJSON_AddStringToObject(root, "page", PageToStr(self->display_->GetPage()));
+            cJSON_AddBoolToObject(root, "night_mode", self->display_->IsNightMode());
+            AddRawJsonField(root, "pomodoro", self->display_->GetPomodoroStatusJson());
+            AddRawJsonField(root, "alarms", self->display_->ManageAlarms("list", 0));
+            AddRawJsonField(root, "memos", self->display_->ManageMemos("list", "", 0));
+            AddRawJsonField(root, "neko", self->display_->GetNekoStatusJson());
+            AddRawJsonField(root, "kittens", self->display_->ManageKittens("list", 0, "random", 0));
+        }
+        char* raw = cJSON_PrintUnformatted(root);
+        std::string out = raw ? raw : "{\"ok\":false}";
+        if (raw) cJSON_free(raw);
+        cJSON_Delete(root);
+        return httpd_resp_send(req, out.c_str(), out.size());
+    }
+
+    static std::string GetStrField(cJSON* obj, const char* key, const std::string& def = "") {
+        auto* it = cJSON_GetObjectItemCaseSensitive(obj, key);
+        return (cJSON_IsString(it) && it->valuestring != nullptr) ? std::string(it->valuestring) : def;
+    }
+
+    static int GetIntField(cJSON* obj, const char* key, int def = 0) {
+        auto* it = cJSON_GetObjectItemCaseSensitive(obj, key);
+        return cJSON_IsNumber(it) ? static_cast<int>(it->valuedouble) : def;
+    }
+
+    static bool GetBoolField(cJSON* obj, const char* key, bool def = false) {
+        auto* it = cJSON_GetObjectItemCaseSensitive(obj, key);
+        if (cJSON_IsBool(it)) return cJSON_IsTrue(it);
+        return def;
+    }
+
+    static esp_err_t HandleDeskCmd(httpd_req_t* req) {
+        auto* self = static_cast<NekoLedWebServer*>(req->user_ctx);
+        AddCorsHeaders(req);
+        httpd_resp_set_type(req, "application/json");
+        std::string body;
+        if (!ReadSmallBody(req, body, 2048)) {
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid body\"}");
+        }
+        cJSON* root = cJSON_Parse(body.c_str());
+        if (!root || !cJSON_IsObject(root)) {
+            if (root) cJSON_Delete(root);
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid json\"}");
+        }
+        std::string cmd = GetStrField(root, "cmd");
+        std::string res = "{\"ok\":true}";
+
+        if (cmd == "sys_reboot") {
+            cJSON_Delete(root);
+            httpd_resp_sendstr(req, "{\"ok\":true,\"message\":\"rebooting\"}");
+            esp_timer_handle_t rt = nullptr;
+            esp_timer_create_args_t ta = {};
+            ta.callback = [](void*) { esp_restart(); };
+            ta.name = "web_reboot";
+            if (esp_timer_create(&ta, &rt) == ESP_OK) {
+                esp_timer_start_once(rt, 500 * 1000);
+            } else {
+                esp_restart();
+            }
+            return ESP_OK;
+        } else if (cmd == "set_brightness") {
+            int br = std::clamp(GetIntField(root, "brightness", 80), 0, 100);
+            if (auto* bl = Board::GetInstance().GetBacklight()) {
+                bl->SetBrightness(static_cast<uint8_t>(br), true);
+            }
+            res = "{\"ok\":true,\"brightness\":" + std::to_string(br) + "}";
+        } else if (cmd == "set_theme" && self->display_) {
+            std::string th = GetStrField(root, "theme", "dark");
+            if (auto* theme = LvglThemeManager::GetInstance().GetTheme(th)) {
+                self->display_->SetTheme(theme);
+                Settings s("display", true);
+                s.SetString("theme", th);
+                res = "{\"ok\":true,\"theme\":\"" + th + "\"}";
+            } else {
+                res = "{\"ok\":false,\"error\":\"unknown theme\"}";
+            }
+        } else if (cmd == "switch_page" && self->display_) {
+            std::string p = GetStrField(root, "page", "chat");
+            if (p == "clock") self->display_->SetPage(DeskPage::kClock);
+            else if (p == "pomodoro") self->display_->SetPage(DeskPage::kPomodoro);
+            else if (p == "memo") self->display_->SetPage(DeskPage::kMemo);
+            else if (p == "music") self->display_->SetPage(DeskPage::kMusic);
+            else self->display_->SetPage(DeskPage::kChat);
+            res = "{\"ok\":true,\"page\":\"" + p + "\"}";
+        } else if (cmd == "night_mode" && self->display_) {
+            res = self->display_->SetNightMode(GetBoolField(root, "enabled", false));
+        } else if (cmd == "pomodoro_start" && self->display_) {
+            self->display_->StartPomodoro(std::clamp(GetIntField(root, "minutes", 25), 1, 90));
+            res = self->display_->GetPomodoroStatusJson();
+        } else if (cmd == "pomodoro_stop" && self->display_) {
+            self->display_->StopPomodoro();
+            res = self->display_->GetPomodoroStatusJson();
+        } else if (cmd == "pomodoro_reset" && self->display_) {
+            self->display_->ResetPomodoro();
+            res = self->display_->GetPomodoroStatusJson();
+        } else if (cmd == "alarm_add" && self->display_) {
+            res = self->display_->SetWallAlarm(
+                std::clamp(GetIntField(root, "hour", 8), 0, 23),
+                std::clamp(GetIntField(root, "minute", 0), 0, 59),
+                GetStrField(root, "label", "起床"),
+                GetBoolField(root, "repeat_daily", false));
+        } else if (cmd == "alarm_countdown" && self->display_) {
+            res = self->display_->SetCountdownAlarm(
+                std::clamp(GetIntField(root, "seconds", 300), 5, 86400),
+                GetStrField(root, "label", "提醒"));
+        } else if (cmd == "alarm_delete" && self->display_) {
+            res = self->display_->ManageAlarms("delete", GetIntField(root, "id", 0));
+        } else if (cmd == "alarm_clear" && self->display_) {
+            res = self->display_->ManageAlarms("clear_all", 0);
+        } else if (cmd == "memo_add" && self->display_) {
+            res = self->display_->ManageMemos("add", GetStrField(root, "text"), 0);
+        } else if (cmd == "memo_delete" && self->display_) {
+            res = self->display_->ManageMemos("delete", "", GetIntField(root, "id", 0));
+        } else if (cmd == "memo_clear" && self->display_) {
+            res = self->display_->ManageMemos("clear_all", "", 0);
+        } else if (cmd == "neko_pat" && self->display_) {
+            res = self->display_->PatNekoJson();
+        } else if (cmd == "neko_feed" && self->display_) {
+            res = self->display_->FeedNeko(GetStrField(root, "food", "小鱼干"));
+        } else if (cmd == "neko_emote" && self->display_) {
+            res = self->display_->TriggerNekoEmote(
+                GetStrField(root, "emotion", "happy"),
+                GetStrField(root, "message", ""));
+        } else if (cmd == "neko_activity" && self->display_) {
+            res = self->display_->StartActivity(
+                GetStrField(root, "activity", "auto"),
+                GetBoolField(root, "with_kittens", false),
+                std::clamp(GetIntField(root, "duration_sec", 45), 10, 300));
+        } else if (cmd == "kittens" && self->display_) {
+            res = self->display_->ManageKittens(
+                GetStrField(root, "action", "summon"),
+                std::clamp(GetIntField(root, "count", 1), 1, 4),
+                GetStrField(root, "color", "random"),
+                std::clamp(GetIntField(root, "duration_sec", 180), 0, 3600));
+        } else if (cmd == "xiaoai_cmd") {
+            XiaoAiMusicClient local_xm;
+            XiaoAiMusicClient& xm = self->xiaoai_ ? *self->xiaoai_ : local_xm;
+            std::string action = GetStrField(root, "action", "status");
+            std::string query = GetStrField(root, "query", "");
+            int vol = GetIntField(root, "volume", -1);
+            std::string toast;
+            res = xm.Execute(action, query, vol, toast);
+            if (self->display_ != nullptr) {
+                self->display_->TriggerMusicPollSoon();
+                if (!toast.empty()) {
+                    self->display_->ShowNotification(toast, 3000);
+                }
+            }
+        } else {
+            res = "{\"ok\":false,\"error\":\"unknown cmd\"}";
+        }
+        cJSON_Delete(root);
+        return httpd_resp_send(req, res.c_str(), res.size());
+    }
+
     static esp_err_t HandleOtaUrl(httpd_req_t* req) {
         AddCorsHeaders(req);
         httpd_resp_set_type(req, "application/json");
-        int total = req->content_len;
-        if (total <= 0 || total > 1024) {
+        std::string body;
+        if (!ReadSmallBody(req, body, 1024)) {
             httpd_resp_set_status(req, "400 Bad Request");
-            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid body length\"}");
-        }
-        std::string body(total, '\0');
-        int off = 0;
-        while (off < total) {
-            int got = httpd_req_recv(req, body.data() + off, total - off);
-            if (got <= 0) {
-                if (got == HTTPD_SOCK_ERR_TIMEOUT) continue;
-                httpd_resp_set_status(req, "408 Request Timeout");
-                return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"recv timeout\"}");
-            }
-            off += got;
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid body\"}");
         }
         cJSON* root = cJSON_Parse(body.c_str());
-        std::string url;
-        if (root != nullptr) {
-            cJSON* item = cJSON_GetObjectItemCaseSensitive(root, "url");
-            if (cJSON_IsString(item) && item->valuestring != nullptr) {
-                url = item->valuestring;
-            }
-            cJSON_Delete(root);
-        }
+        std::string url = root ? GetStrField(root, "url") : "";
+        if (root) cJSON_Delete(root);
         if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) {
             httpd_resp_set_status(req, "400 Bad Request");
-            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"url must start with http:// or https://\"}");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"url must start with http(s)://\"}");
         }
         ESP_LOGI(kTag, "Web OTA URL requested: %s", url.c_str());
         Application::GetInstance().Schedule([url]() {
             Application::GetInstance().UpgradeFirmware(url, "WebOTA");
         });
-        return httpd_resp_sendstr(req, "{\"ok\":true,\"message\":\"OTA upgrade started, device will reboot\"}");
+        return httpd_resp_sendstr(req, "{\"ok\":true,\"message\":\"OTA upgrade started\"}");
     }
 
     static esp_err_t HandleOtaUpload(httpd_req_t* req) {
@@ -404,8 +607,7 @@ private:
             return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"no ota partition\"}");
         }
         esp_ota_handle_t ota_handle = 0;
-        esp_err_t err = esp_ota_begin(update_part, OTA_WITH_SEQUENTIAL_WRITES, &ota_handle);
-        if (err != ESP_OK) {
+        if (esp_ota_begin(update_part, OTA_WITH_SEQUENTIAL_WRITES, &ota_handle) != ESP_OK) {
             httpd_resp_set_status(req, "500 Internal Server Error");
             return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"esp_ota_begin failed\"}");
         }
@@ -436,18 +638,18 @@ private:
         if (!ok) {
             esp_ota_abort(ota_handle);
             httpd_resp_set_status(req, "500 Internal Server Error");
-            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"upload or flash write failed\"}");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"upload or write failed\"}");
         }
         if (esp_ota_end(ota_handle) != ESP_OK) {
             httpd_resp_set_status(req, "400 Bad Request");
-            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"firmware validation failed\"}");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"image validation failed\"}");
         }
         if (esp_ota_set_boot_partition(update_part) != ESP_OK) {
             httpd_resp_set_status(req, "500 Internal Server Error");
             return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"set boot partition failed\"}");
         }
         ESP_LOGI(kTag, "Web OTA upload OK (%d bytes), rebooting...", total);
-        httpd_resp_sendstr(req, "{\"ok\":true,\"message\":\"OTA flashed, rebooting now\"}");
+        httpd_resp_sendstr(req, "{\"ok\":true,\"message\":\"OTA flashed, rebooting\"}");
         esp_timer_handle_t reboot_timer = nullptr;
         esp_timer_create_args_t targs = {};
         targs.callback = [](void*) { esp_restart(); };
@@ -465,131 +667,58 @@ private:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>星瞳猫娘 · 9灯环视觉控制台</title>
+<title>星瞳全能控制台 · ESP32-S3</title>
 <style>
-:root{
-  --bg:#0d0b18;--card:#171329;--card2:#201a38;--border:rgba(255,255,255,.09);
-  --text:#f5f2ff;--muted:#a49bc2;--accent:#ff69b4;--accent2:#6ee7d8;
-}
+:root{--bg:#0b0a14;--card:rgba(25,22,42,.82);--bd:rgba(168,139,250,.22);--txt:#f3efff;--mut:#9c93bd;--acc:#ff69b4;--acc2:#a855f7;--ok:#34d399;--warn:#fbbf24;--err:#f43f5e}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-  background:radial-gradient(circle at 20% 0%,#261844 0%,var(--bg) 52%);
-  color:var(--text);min-height:100vh;padding:16px 14px 36px;
-}
-.wrap{max-width:760px;margin:0 auto;display:grid;gap:14px}
-header{
-  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
-  background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px 18px;
-}
-.brand{display:flex;align-items:center;gap:11px}
-.logo{
-  width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:21px;
-  background:linear-gradient(135deg,#ff69b4,#7c5cff);box-shadow:0 4px 18px rgba(255,105,180,.35);
-}
-h1{font-size:17px;font-weight:700;letter-spacing:.3px}
-.sub{font-size:12px;color:var(--muted);margin-top:2px}
-.pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.pill{
-  font-size:11px;color:var(--muted);background:var(--card2);border:1px solid var(--border);
-  padding:5px 10px;border-radius:999px;display:flex;align-items:center;gap:6px;
-}
-.dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}
-.dot.off{background:#f87171;box-shadow:0 0 8px #f87171}
-
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(circle at 15% 10%,rgba(255,105,180,.14),transparent 42%),radial-gradient(circle at 85% 90%,rgba(168,85,247,.16),transparent 45%),var(--bg);color:var(--txt);min-height:100vh;padding:14px 12px 32px}
+.wrap{max-width:880px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:12px 16px;background:var(--card);border:1px solid var(--bd);border-radius:16px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-dot{width:11px;height:11px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
+h1{font-size:17px;font-weight:700;background:linear-gradient(90deg,#ffd1eb,#c4b5fd);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sub{font-size:11px;color:var(--mut)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:11px;background:rgba(255,255,255,.06);border:1px solid var(--bd);color:var(--mut)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+.pill.off i{background:var(--err)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
+.tab{flex:0 0 auto;border:1px solid var(--bd);background:rgba(255,255,255,.05);color:var(--mut);padding:8px 14px;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+.tab.active{background:linear-gradient(135deg,rgba(255,105,180,.28),rgba(168,85,247,.28));border-color:var(--acc);color:#fff}
+.pane{display:none}.pane.active{display:block}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:680px){.grid{grid-template-columns:1fr}}
-
-.card{
-  background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;
-}
-.card-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.card-title{font-size:14px;font-weight:600;color:#e7e0ff}
-.hint{font-size:11px;color:var(--muted)}
-
-.stage{
-  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding:10px 0 6px;
-}
-.halo{
-  position:absolute;width:210px;height:210px;border-radius:50%;filter:blur(42px);
-  opacity:.32;pointer-events:none;transition:background .35s,opacity .35s;
-}
-svg#ringSvg{width:236px;height:236px;position:relative;z-index:2;overflow:visible}
-.led-node{cursor:pointer;transition:transform .14s ease}
-.led-node:hover{filter:brightness(1.18)}
-.ring-tools{
-  display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px;z-index:2;
-}
-.mini-btn{
-  border:1px solid var(--border);background:var(--card2);color:var(--text);
-  font-size:12px;padding:6px 11px;border-radius:10px;cursor:pointer;transition:.16s;
-}
-.mini-btn:hover{border-color:rgba(255,105,180,.55);background:#292149}
-.mini-btn.active{border-color:var(--accent);background:rgba(255,105,180,.2);color:#ffd2ea}
-
-.power-row{display:flex;gap:10px;margin-bottom:14px}
-.btn-main{
-  flex:1;padding:12px 14px;border-radius:14px;border:none;font-size:14px;font-weight:700;
-  cursor:pointer;transition:.18s;display:flex;align-items:center;justify-content:center;gap:7px;
-}
-.btn-power{background:linear-gradient(135deg,#ff5fa8,#9b6bff);color:#fff;box-shadow:0 6px 20px rgba(255,95,168,.3)}
-.btn-power.is-off{background:#27223e;color:var(--muted);box-shadow:none}
-.btn-test{background:#241e3d;color:#7cece0;border:1px solid rgba(110,231,216,.35)}
-.btn-test:hover{background:#2d2550}
-
-.slider-box{margin-bottom:14px}
-.slider-top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px}
-.val{color:var(--accent2);font-weight:700;font-variant-numeric:tabular-nums}
-input[type=range]{
-  width:100%;height:7px;border-radius:999px;background:#2a2346;outline:none;-webkit-appearance:none;
-}
-input[type=range]::-webkit-slider-thumb{
-  -webkit-appearance:none;width:20px;height:20px;border-radius:50%;
-  background:linear-gradient(135deg,#ff77bc,#7cece0);cursor:pointer;
-  box-shadow:0 0 12px rgba(255,119,188,.6);border:2px solid #fff;
-}
-
-.color-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-input[type=color]{
-  width:52px;height:40px;border:none;border-radius:12px;background:none;cursor:pointer;padding:0;
-}
-.hex-tag{
-  font-family:ui-monospace,Consolas,monospace;font-size:14px;background:var(--card2);
-  border:1px solid var(--border);padding:8px 12px;border-radius:10px;color:#fff;letter-spacing:.5px;
-}
-.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
-.sw{
-  height:32px;border-radius:10px;border:2px solid rgba(255,255,255,.15);cursor:pointer;
-  transition:transform .14s,border-color .14s;position:relative;
-}
-.sw:hover{transform:translateY(-2px);border-color:#fff}
-.sw span{
-  position:absolute;inset:0;display:grid;place-items:center;font-size:10px;
-  color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85);font-weight:600;
-}
-
-.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px}
+.card-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.card-title{font-size:14px;font-weight:700;color:#e9d5ff}
+.hint{font-size:11px;color:var(--mut)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{flex:1;min-width:70px;border:1px solid var(--bd);background:rgba(255,255,255,.07);color:var(--txt);padding:8px 11px;border-radius:10px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn.sm{flex:0 0 auto;min-width:auto;padding:5px 10px;font-size:11px}
+.btn.pri{background:linear-gradient(135deg,#ec4899,#a855f7);border-color:transparent;color:#fff}
+.btn.ok{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.45);color:#6ee7b7}
+.btn.err{background:rgba(244,63,94,.18);border-color:rgba(244,63,94,.45);color:#fda4af}
+.btn.act{border-color:var(--acc);background:rgba(255,105,180,.22);color:#fff}
+input[type=text],input[type=number],input[type=time],select{background:rgba(0,0,0,.32);border:1px solid var(--bd);color:var(--txt);padding:7px 10px;border-radius:9px;font-size:13px;outline:none}
+input[type=range]{-webkit-appearance:none;width:100%;height:7px;border-radius:99px;background:rgba(255,255,255,.12);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#ff69b4,#a855f7);border:2px solid #fff;cursor:pointer}
+.sbox{margin-bottom:12px}.stop{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:5px}.val{font-family:monospace;color:#f5d0fe;font-weight:700}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);font-size:12px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:4px}
+.bar>div{height:100%;background:linear-gradient(90deg,#ff69b4,#a855f7)}
+.stage-wrap{display:flex;flex-direction:column;align-items:center}
+#ringSvg{width:100%;max-width:250px;height:auto;display:block;user-select:none}
+.led-node{cursor:pointer}.led-node:hover circle.core{stroke:#fff;stroke-width:2.5}
+.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:8px}
+.sw{height:30px;border-radius:8px;border:2px solid rgba(255,255,255,.16);cursor:pointer;position:relative}
+.sw span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 @media(max-width:520px){.modes{grid-template-columns:repeat(2,1fr)}}
-.mode-btn{
-  background:var(--card2);border:1px solid var(--border);border-radius:14px;
-  padding:11px 8px;color:var(--text);cursor:pointer;transition:.16s;
-  display:flex;flex-direction:column;align-items:center;gap:4px;
-}
-.mode-btn .ico{font-size:20px}
-.mode-btn .lbl{font-size:12px;font-weight:600}
-.mode-btn:hover{border-color:rgba(255,105,180,.5);transform:translateY(-1px)}
-.mode-btn.active{
-  background:linear-gradient(135deg,rgba(255,105,180,.26),rgba(124,92,255,.26));
-  border-color:#ff79be;box-shadow:0 0 16px rgba(255,105,180,.24);
-}
-
-.toast{
-  position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(20px);
-  background:rgba(24,20,44,.95);border:1px solid rgba(255,105,180,.45);color:#fff;
-  padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;
-  transition:.22s;z-index:99;box-shadow:0 8px 28px rgba(0,0,0,.45);
-}
+.mode-btn{border:1px solid var(--bd);background:rgba(255,255,255,.05);color:var(--txt);padding:10px 6px;border-radius:11px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.mode-btn.active{background:linear-gradient(135deg,rgba(255,105,180,.28),rgba(168,85,247,.28));border-color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(16px);background:rgba(20,16,36,.95);border:1px solid var(--acc);color:#fff;padding:8px 16px;border-radius:999px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:99}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 </head>
@@ -597,477 +726,484 @@ input[type=color]{
 <div class="wrap">
   <header>
     <div class="brand">
-      <div class="logo">🐾</div>
+      <div class="brand-dot"></div>
       <div>
-        <h1>星瞳猫娘 · 9灯环视觉控制台</h1>
-        <div class="sub">ESP32-S3 · GPIO 9 · WS2812B × 9 实时光效中枢</div>
+        <h1>🐱 星瞳全能控制台</h1>
+        <div class="sub">ESP32-S3 桌宠 · 阿里云小爱 · 9珠灯环 · 无线 OTA</div>
       </div>
     </div>
-    <div class="pills">
-      <div class="pill"><span class="dot" id="connDot"></span><span id="connText">连接中...</span></div>
-      <div class="pill" id="aiPill">AI: idle</div>
-    </div>
+    <div class="pill" id="connPill"><i></i><span id="connTxt">连接中...</span></div>
   </header>
 
-  <div class="grid">
-    <section class="card">
-      <div class="card-hd">
-        <span class="card-title">实时灯环预览（点击单珠可涂色）</span>
-        <span class="hint" id="modeBadge">rainbow</span>
-      </div>
-      <div class="stage">
-        <div class="halo" id="halo"></div>
-        <svg id="ringSvg" viewBox="-120 -120 240 240">
-          <defs>
-            <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
-              <feGaussianBlur stdDeviation="5" result="blur"/>
-              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-            </filter>
-          </defs>
-          <circle cx="0" cy="0" r="88" fill="#120f22" stroke="rgba(255,255,255,.12)" stroke-width="20"/>
-          <circle cx="0" cy="0" r="88" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1"/>
-          <text x="0" y="-4" text-anchor="middle" fill="#a49bc2" font-size="11">WS2812B</text>
-          <text x="0" y="13" text-anchor="middle" fill="#6f6690" font-size="10" id="centerHint">9 LEDs</text>
-          <g id="ledsGroup"></g>
-        </svg>
-        <div class="ring-tools">
-          <button class="mini-btn active" id="lay9" onclick="setLayout('ring9')">环形 9 珠</button>
-          <button class="mini-btn" id="lay81" onclick="setLayout('ring8c1')">8外 + 1中心</button>
-          <button class="mini-btn" onclick="fillAllCustom()">全环涂当前色</button>
-          <button class="mini-btn" onclick="fillRainbowCustom()">彩虹单珠</button>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('desk',this)">🏠 桌面 & 音量</button>
+    <button class="tab" onclick="showTab('alarm',this)">⏰ 闹钟 & 番茄</button>
+    <button class="tab" onclick="showTab('neko',this)">🐱 猫娘互动</button>
+    <button class="tab" onclick="showTab('led',this)">🌈 9珠灯环</button>
+    <button class="tab" onclick="showTab('sys',this)">⚙️ 系统 & OTA</button>
+  </div>
+
+  <!-- TAB 1: DESK & AUDIO & MINI XIAOAI -->
+  <div id="pane-desk" class="pane active">
+    <div class="grid">
+      <section class="card">
+        <div class="card-hd">
+          <span class="card-title">🔊 双设备音量中心</span>
+          <button class="btn sm" onclick="loadAudio(true)">刷新小爱</button>
         </div>
-      </div>
-    </section>
+        <div class="sbox">
+          <div class="stop"><span>🐱 小智本机喇叭</span><span class="row" style="gap:6px"><span class="val" id="xzVolVal">--%</span><button class="btn sm" onclick="setXzVol(0)">静音</button></span></div>
+          <input type="range" id="xzVolSlider" min="0" max="100" value="70">
+        </div>
+        <div class="sbox">
+          <div class="stop"><span>🎵 小爱音箱音量（云端）</span><span class="val" id="xaVolVal">--%</span></div>
+          <input type="range" id="xaVolSlider" min="1" max="100" value="15">
+        </div>
+        <div class="sbox" style="margin-bottom:0">
+          <div class="stop"><span>🔒 小爱语音安全上限</span><span class="val" id="xaMaxVal">15%</span></div>
+          <input type="range" id="xaMaxSlider" min="1" max="100" value="15">
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd">
+          <span class="card-title">🖥️ 屏幕 & 桌面切换</span>
+          <span class="hint" id="nightTag">日间模式</span>
+        </div>
+        <div class="sbox">
+          <div class="stop"><span>☀️ 屏幕背光亮度</span><span class="val" id="lcdBrVal">80%</span></div>
+          <input type="range" id="lcdBrSlider" min="0" max="100" value="80">
+        </div>
+        <div class="row" style="margin-bottom:10px">
+          <button class="btn sm" id="pg-chat" onclick="deskCmd({cmd:'switch_page',page:'chat'},'切到猫娘页')">🐱 猫娘</button>
+          <button class="btn sm" id="pg-clock" onclick="deskCmd({cmd:'switch_page',page:'clock'},'切到时钟页')">🕒 时钟</button>
+          <button class="btn sm" id="pg-pomodoro" onclick="deskCmd({cmd:'switch_page',page:'pomodoro'},'切到番茄钟')">🍅 番茄</button>
+          <button class="btn sm" id="pg-memo" onclick="deskCmd({cmd:'switch_page',page:'memo'},'切到便签闹钟')">📝 便签</button>
+          <button class="btn sm" id="pg-music" onclick="deskCmd({cmd:'switch_page',page:'music'},'切到音乐页')">🎵 音乐</button>
+        </div>
+        <div class="row">
+          <button class="btn" onclick="deskCmd({cmd:'set_theme',theme:'dark'},'已切深色主题')">🌑 深色</button>
+          <button class="btn" onclick="deskCmd({cmd:'set_theme',theme:'light'},'已切浅色主题')">☀️ 浅色</button>
+          <button class="btn err" id="btnNightOn" onclick="deskCmd({cmd:'night_mode',enabled:true},'晚安真息屏+停小爱')">🌙 晚安</button>
+          <button class="btn ok" id="btnNightOff" onclick="deskCmd({cmd:'night_mode',enabled:false},'早安唤醒')">🌅 唤醒</button>
+        </div>
+      </section>
+    </div>
 
     <section class="card">
       <div class="card-hd">
-        <span class="card-title">开关 · 亮度 · 颜色</span>
-        <span class="hint">安全限流 70%</span>
+        <span class="card-title">🎵 小爱迷你播放器（直连阿里云）</span>
+        <span class="hint" id="xaNowSong">读取中...</span>
       </div>
-      <div class="power-row">
-        <button class="btn-main btn-power" id="powerBtn" onclick="togglePower()">⚡ 开灯中</button>
-        <button class="btn-main btn-test" onclick="runSolderTest()">🔍 逐珠焊接自检</button>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn" onclick="xaCmd('prev','','上一首')">⏮ 上一首</button>
+        <button class="btn pri" onclick="xaCmd('resume','','继续播放')">▶ 播放</button>
+        <button class="btn err" onclick="xaCmd('stop','','已停止')">⏹ 停止</button>
+        <button class="btn" onclick="xaCmd('next','','下一首')">⏭ 下一首</button>
       </div>
-
-      <div class="slider-box">
-        <div class="slider-top"><span>亮度</span><span class="val" id="brVal">45%</span></div>
-        <input type="range" id="brSlider" min="0" max="100" value="45">
+      <div class="row" style="margin-bottom:10px">
+        <input type="text" id="xaQuery" placeholder="输入歌名或歌单名（如 晴天 / 周杰伦）" style="flex:1;min-width:160px">
+        <button class="btn sm pri" onclick="xaPlaySong()">点歌</button>
+        <button class="btn sm ok" onclick="xaPlayList()">播歌单</button>
       </div>
-      <div class="slider-box">
-        <div class="slider-top"><span>动画速度</span><span class="val" id="spVal">50%</span></div>
-        <input type="range" id="spSlider" min="1" max="100" value="50">
+      <div class="row">
+        <button class="btn sm" onclick="xaCmd('mode','随机播放','随机播放')">🔀 随机</button>
+        <button class="btn sm" onclick="xaCmd('mode','全部循环','全部循环')">🔁 全部循环</button>
+        <button class="btn sm" onclick="xaCmd('mode','单曲循环','单曲循环')">🔂 单曲循环</button>
+        <button class="btn sm" onclick="xaCmd('mode','顺序播放','顺序播放')">➡️ 顺序</button>
+        <a class="btn sm" href="http://47.238.187.41:8090/" target="_blank" style="text-decoration:none;text-align:center">🌐 完整点歌台</a>
       </div>
-
-      <div class="color-row">
-        <input type="color" id="colorPicker" value="#ff69b4">
-        <span class="hex-tag" id="hexTag">#FF69B4</span>
-        <span class="hint">选色同时作用于纯色/呼吸/跑马/手绘</span>
-      </div>
-      <div class="swatches" id="swatches"></div>
     </section>
   </div>
 
-  <section class="card">
-    <div class="card-hd">
-      <span class="card-title">灯效模式</span>
-      <span class="hint">也可语音对星瞳说「把灯环调成粉色呼吸灯」</span>
-    </div>
-    <div class="modes" id="modesGrid"></div>
-  </section>
+  <!-- TAB 2: ALARMS & POMODORO & MEMOS -->
+  <div id="pane-alarm" class="pane">
+    <div class="grid">
+      <section class="card">
+        <div class="card-hd">
+          <span class="card-title">🍅 番茄钟专注</span>
+          <span class="val" id="pomoStat">待机</span>
+        </div>
+        <div class="row" style="margin-bottom:10px">
+          <input type="number" id="pomoMin" min="1" max="90" value="25" style="width:76px">
+          <span class="hint">分钟</span>
+          <button class="btn pri" onclick="deskCmd({cmd:'pomodoro_start',minutes:+$('pomoMin').value||25},'番茄钟已开始',true)">▶ 开始</button>
+          <button class="btn" onclick="deskCmd({cmd:'pomodoro_stop'},'已暂停',true)">⏸ 暂停</button>
+          <button class="btn err" onclick="deskCmd({cmd:'pomodoro_reset'},'已重置',true)">↺ 重置</button>
+        </div>
+        <div class="row">
+          <button class="btn sm" onclick="$('pomoMin').value=15;deskCmd({cmd:'pomodoro_start',minutes:15},'15分钟专注',true)">15m</button>
+          <button class="btn sm" onclick="$('pomoMin').value=25;deskCmd({cmd:'pomodoro_start',minutes:25},'25分钟专注',true)">25m</button>
+          <button class="btn sm" onclick="$('pomoMin').value=45;deskCmd({cmd:'pomodoro_start',minutes:45},'45分钟专注',true)">45m</button>
+        </div>
+      </section>
 
-  <section class="card" style="margin-top:16px">
-    <div class="card-hd">
-      <span class="card-title">🔊 小智 & 小爱双音量控制台</span>
-      <button class="btn" onclick="loadAudio(true)" style="flex:0 0 auto;padding:5px 10px;font-size:12px">刷新小爱</button>
+      <section class="card">
+        <div class="card-hd">
+          <span class="card-title">📝 桌面便签（最多 3 条）</span>
+          <button class="btn sm err" onclick="deskCmd({cmd:'memo_clear'},'已清空便签',true)">清空</button>
+        </div>
+        <div class="row" style="margin-bottom:10px">
+          <input type="text" id="memoTxt" placeholder="输入便签内容..." style="flex:1">
+          <button class="btn sm pri" onclick="addMemo()">添加</button>
+        </div>
+        <div class="list" id="memoList"><div class="hint">暂无便签</div></div>
+      </section>
     </div>
-    <div class="slider-box">
-      <div class="slider-top">
-        <span>🐱 小智本机喇叭</span>
-        <span style="display:flex;align-items:center;gap:8px">
-          <span class="val" id="xzVolVal">--%</span>
-          <button class="btn" onclick="setXzVol(0)" style="padding:3px 8px;font-size:11px;flex:0 0 auto">静音</button>
-        </span>
+
+    <section class="card">
+      <div class="card-hd">
+        <span class="card-title">⏰ 猫娘语音叫醒闹钟 & 倒计时（最多 4 条）</span>
+        <button class="btn sm" onclick="loadDesk()">刷新</button>
       </div>
-      <input type="range" id="xzVolSlider" min="0" max="100" value="70">
-    </div>
-    <div class="slider-box">
-      <div class="slider-top"><span>🎵 小爱音箱实时音量（云端直控）</span><span class="val" id="xaVolVal">--%</span></div>
-      <input type="range" id="xaVolSlider" min="1" max="100" value="15">
-    </div>
-    <div class="slider-box" style="margin-bottom:0">
-      <div class="slider-top"><span>🔒 小爱语音安全音量上限（默认15，可自由放开）</span><span class="val" id="xaMaxVal">15%</span></div>
-      <input type="range" id="xaMaxSlider" min="1" max="100" value="15">
-    </div>
-  </section>
+      <div class="row" style="margin-bottom:10px">
+        <input type="time" id="almTime" value="07:30">
+        <input type="text" id="almLabel" value="起床" placeholder="标签" style="width:110px">
+        <label class="hint" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="almRepeat" checked>每天重复</label>
+        <button class="btn sm pri" onclick="addWallAlarm()">➕ 设闹钟</button>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <input type="number" id="cdMin" min="1" max="1440" value="5" style="width:76px">
+        <span class="hint">分钟后提醒</span>
+        <input type="text" id="cdLabel" value="喝水" placeholder="提醒内容" style="width:120px">
+        <button class="btn sm ok" onclick="addCountdown()">⏱️ 设倒计时</button>
+      </div>
+      <div class="list" id="alarmList"><div class="hint">暂无闹钟</div></div>
+    </section>
+  </div>
 
-  <section class="card" style="margin-top:16px">
-    <div class="card-hd">
-      <span class="card-title">📡 Wi-Fi 无线 OTA 刷机</span>
-      <span class="hint" id="otaHint">免数据线 · 选 xiaozhi.bin 直接上传</span>
+  <!-- TAB 3: NEKO PET -->
+  <div id="pane-neko" class="pane">
+    <div class="grid">
+      <section class="card">
+        <div class="card-hd">
+          <span class="card-title">🐱 星瞳养成状态</span>
+          <span class="val" id="nekoLv">Lv.--</span>
+        </div>
+        <div class="sbox"><div class="stop"><span>💗 好感度</span><span class="val" id="nekoAff">--</span></div><div class="bar"><div id="barAff" style="width:0%"></div></div></div>
+        <div class="sbox"><div class="stop"><span>🐟 饱食度</span><span class="val" id="nekoHun">--</span></div><div class="bar"><div id="barHun" style="width:0%"></div></div></div>
+        <div class="sbox"><div class="stop"><span>✨ 心情值</span><span class="val" id="nekoMood">--</span></div><div class="bar"><div id="barMood" style="width:0%"></div></div></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn pri" onclick="deskCmd({cmd:'neko_pat'},'摸了摸星瞳头~',true)">🤚 摸头</button>
+          <button class="btn ok" onclick="deskCmd({cmd:'neko_feed',food:'小鱼干'},'喂了小鱼干~',true)">🐟 小鱼干</button>
+          <button class="btn" onclick="deskCmd({cmd:'neko_feed',food:'草莓蛋糕'},'喂了草莓蛋糕~',true)">🍰 蛋糕</button>
+          <button class="btn" onclick="deskCmd({cmd:'neko_feed',food:'奶茶'},'喂了奶茶~',true)">🧋 奶茶</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd">
+          <span class="card-title">🐾 6 色小猫串门召唤器</span>
+          <span class="hint" id="kitCnt">0 只在场</span>
+        </div>
+        <div class="chips" style="margin-bottom:10px">
+          <button class="btn sm" onclick="summonKit('sakura')">🌸 樱粉</button>
+          <button class="btn sm" onclick="summonKit('mint')">🌿 薄荷</button>
+          <button class="btn sm" onclick="summonKit('orange')">🍊 橘猫</button>
+          <button class="btn sm" onclick="summonKit('sky')">☁️ 天蓝</button>
+          <button class="btn sm" onclick="summonKit('cream')">🍮 奶油</button>
+          <button class="btn sm" onclick="summonKit('hetero')">👁️ 异瞳</button>
+        </div>
+        <div class="row">
+          <label class="hint" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="kitPerm">常驻不走</label>
+          <button class="btn sm pri" onclick="summonKit('random')">🎲 随机来一只</button>
+          <button class="btn sm err" onclick="deskCmd({cmd:'kittens',action:'dismiss_all'},'小猫回家啦',true)">👋 全部送回</button>
+        </div>
+      </section>
     </div>
-    <div class="btn-row" style="align-items:center">
-      <input type="file" id="otaFile" accept=".bin" style="flex:1;font-size:12px;color:#cbd5e1">
-      <button class="btn primary" id="otaBtn" onclick="uploadOta()" style="flex:0 0 auto">上传刷机</button>
+
+    <section class="card">
+      <div class="card-hd">
+        <span class="card-title">🎭 16 组大猫娘表情 & 动作</span>
+        <button class="btn sm" onclick="deskCmd({cmd:'neko_activity',activity:'auto'},'恢复自由慵懒模式')">🔄 自动巡游</button>
+      </div>
+      <div class="chips" id="emoteGrid"></div>
+    </section>
+  </div>
+
+  <!-- TAB 4: LED RING -->
+  <div id="pane-led" class="pane">
+    <div class="grid">
+      <section class="card stage-wrap">
+        <div class="card-hd" style="width:100%">
+          <span class="card-title">9 珠灯环实时预览</span>
+          <div class="row" style="gap:4px">
+            <button class="btn sm" id="layRing9" onclick="setLayout('ring9')">9珠环形</button>
+            <button class="btn sm" id="lay8c1" onclick="setLayout('ring8c1')">8外+1中</button>
+          </div>
+        </div>
+        <svg id="ringSvg" viewBox="-120 -120 240 240">
+          <circle cx="0" cy="0" r="96" fill="none" stroke="rgba(168,139,250,.18)" stroke-width="26"/>
+          <circle cx="0" cy="0" r="96" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1"/>
+          <g id="ledsGroup"></g>
+          <text id="centerHint" x="0" y="4" text-anchor="middle" fill="rgba(200,185,240,.5)" font-size="11">点灯珠手绘</text>
+        </svg>
+        <div class="row" style="width:100%;margin-top:8px">
+          <button class="btn pri" id="powerBtn" onclick="togglePower()">开关灯环</button>
+          <button class="btn" onclick="triggerTest()">逐珠焊接自检</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd"><span class="card-title">亮度 · 速度 · 调色</span></div>
+        <div class="sbox"><div class="stop"><span>亮度</span><span class="val" id="brVal">45%</span></div><input type="range" id="brSlider" min="0" max="100" value="45"></div>
+        <div class="sbox"><div class="stop"><span>动画速度</span><span class="val" id="spVal">50%</span></div><input type="range" id="spSlider" min="1" max="100" value="50"></div>
+        <div class="row" style="margin-bottom:6px">
+          <input type="color" id="colorPicker" value="#ff69b4" style="width:44px;height:32px;border:none;background:none;cursor:pointer">
+          <span class="val" id="hexTag">#FF69B4</span>
+        </div>
+        <div class="swatches" id="swatches"></div>
+      </section>
     </div>
-  </section>
+    <section class="card">
+      <div class="card-hd"><span class="card-title">灯效模式</span></div>
+      <div class="modes" id="modesGrid"></div>
+    </section>
+  </div>
+
+  <!-- TAB 5: SYSTEM & OTA -->
+  <div id="pane-sys" class="pane">
+    <div class="grid">
+      <section class="card">
+        <div class="card-hd"><span class="card-title">📊 ESP32-S3 系统状态</span></div>
+        <div class="list">
+          <div class="item"><span>IP / Wi-Fi</span><strong id="sysIp">--</strong></div>
+          <div class="item"><span>当前运行 OTA 分区</span><strong id="sysPart">--</strong></div>
+          <div class="item"><span>剩余内存 (RAM / PSRAM)</span><strong id="sysMem">--</strong></div>
+          <div class="item"><span>设备对话状态</span><strong id="sysState">--</strong></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn err" onclick="if(confirm('确定重启 ESP32-S3？'))deskCmd({cmd:'sys_reboot'},'正在重启...')">🔄 远程重启 ESP32</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd"><span class="card-title">☁️ 小爱服务器地址</span></div>
+        <div class="row" style="margin-bottom:10px">
+          <input type="text" id="xaSrvInput" placeholder="http://47.238.187.41:8090" style="flex:1">
+          <button class="btn sm pri" onclick="saveXaSrv()">保存</button>
+        </div>
+        <div class="hint">默认指向你的阿里云 47.238.187.41:8090（已内置 Token 鉴权）。</div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-hd">
+        <span class="card-title">📡 Wi-Fi 无线 OTA 远程刷机</span>
+        <span class="hint" id="otaHint">免数据线 · 选择 xiaozhi.bin 上传</span>
+      </div>
+      <div class="row">
+        <input type="file" id="otaFile" accept=".bin" style="flex:1;font-size:12px;color:#cbd5e1">
+        <button class="btn sm pri" id="otaBtn" onclick="uploadOta()">上传刷机</button>
+      </div>
+    </section>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 
 <script>
+const $ = id => document.getElementById(id);
 const MODES = [
-  {id:'rainbow', ico:'🌈', lbl:'彩虹流光'},
-  {id:'breathe', ico:'💗', lbl:'呼吸灯'},
-  {id:'solid',   ico:'🎨', lbl:'纯色常亮'},
-  {id:'chase',   ico:'☄️', lbl:'彗星跑马'},
-  {id:'sparkle', ico:'✨', lbl:'星光闪烁'},
-  {id:'aurora',  ico:'🌌', lbl:'极光流影'},
-  {id:'follow_ai',ico:'🐱',lbl:'跟随猫娘'},
-  {id:'custom',  ico:'🖌️', lbl:'单珠手绘'},
+  {id:'rainbow',ico:'🌈',lbl:'彩虹流光'},{id:'breathe',ico:'💗',lbl:'呼吸灯'},
+  {id:'solid',ico:'🎨',lbl:'纯色常亮'},{id:'chase',ico:'☄️',lbl:'彗星跑马'},
+  {id:'sparkle',ico:'✨',lbl:'星光闪烁'},{id:'aurora',ico:'🌌',lbl:'极光流影'},
+  {id:'follow_ai',ico:'🐱',lbl:'跟随猫娘'},{id:'custom',ico:'🖌️',lbl:'单珠手绘'}
 ];
 const PRESETS = [
-  {name:'樱粉', hex:'#ff69b4'},{name:'星紫', hex:'#a855f7'},
-  {name:'赛博蓝',hex:'#38bdf8'},{name:'薄荷', hex:'#34d399'},
-  {name:'极光青',hex:'#22d3ee'},{name:'暖阳', hex:'#fb923c'},
-  {name:'蜜黄', hex:'#facc15'},{name:'绯红', hex:'#f43f5e'},
-  {name:'暖白', hex:'#ffecd2'},{name:'冷白', hex:'#e2f1ff'},
+  {n:'樱粉',h:'#ff69b4'},{n:'星紫',h:'#a855f7'},{n:'赛博蓝',h:'#38bdf8'},{n:'薄荷',h:'#34d399'},{n:'极光青',h:'#22d3ee'},
+  {n:'暖阳',h:'#fb923c'},{n:'蜜黄',h:'#facc15'},{n:'绯红',h:'#f43f5e'},{n:'暖白',h:'#ffecd2'},{n:'冷白',h:'#e2f1ff'}
+];
+const EMOTES = [
+  ['neutral','😌 待机'],['happy','😊 开心'],['loving','😍 贴贴'],['laughing','😆 大笑'],
+  ['delicious','😋 好吃'],['surprised','😲 惊讶'],['sad','🥺 委屈'],['sleepy','😴 困了'],
+  ['eat_fish','🐟 吃鱼'],['eat_cake','🍰 蛋糕'],['milktea','🧋 奶茶'],['workout','💪 健身'],
+  ['anime','📺 追番'],['gaming','🎮 游戏'],['music','🎧 听歌'],['stretch','🤸 伸懒腰']
 ];
 
-let state = {
-  power:true, mode:'rainbow', brightness:45, speed:50, color:'#ff69b4',
-  pixels:Array(9).fill('#ff69b4'), live:Array(9).fill('#ff69b4'), device_state:'idle'
-};
+let state = {power:true,mode:'rainbow',brightness:45,speed:50,color:'#ff69b4',pixels:Array(9).fill('#ff69b4'),live:Array(9).fill('#ff69b4')};
 let layout = localStorage.getItem('neko_led_layout') || 'ring9';
-let throttleTimer = null;
-let dragging = false;
+let dragging = false, audioDragging = false, throttleTimer = null;
 
-function showToast(msg){
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.classList.add('show');
-  clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove('show'), 2200);
+function showToast(m){const e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200);}
+function showTab(name,btn){
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  $('pane-'+name).classList.add('active'); btn.classList.add('active');
+  if(name==='alarm'||name==='neko') loadDesk();
+  if(name==='desk'||name==='sys') loadAudio(false);
 }
 
+async function deskCmd(payload, msg, refreshDesk){
+  try{
+    const r = await fetch('/api/desk/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d = await r.json();
+    if(msg) showToast(msg);
+    if(refreshDesk) loadDesk();
+    return d;
+  }catch(e){showToast('请求失败');}
+}
+async function xaCmd(action, query, msg){
+  const d = await deskCmd({cmd:'xiaoai_cmd',action,query}, msg);
+  setTimeout(()=>loadAudio(false), 700);
+  return d;
+}
+function xaPlaySong(){const q=$('xaQuery').value.trim(); if(!q){showToast('请输入歌名');return;} xaCmd('play',q,'点歌: '+q);}
+function xaPlayList(){const q=$('xaQuery').value.trim(); if(!q){showToast('请输入歌单名');return;} xaCmd('play_playlist',q,'歌单: '+q);}
+function saveXaSrv(){const u=$('xaSrvInput').value.trim(); if(!u)return; xaCmd('set_server',u,'小爱服务器已保存');}
+
+function addMemo(){const t=$('memoTxt').value.trim(); if(!t)return; $('memoTxt').value=''; deskCmd({cmd:'memo_add',text:t},'已添加便签',true);}
+function addWallAlarm(){
+  const [h,m] = ($('almTime').value||'07:30').split(':').map(Number);
+  deskCmd({cmd:'alarm_add',hour:h,minute:m,label:$('almLabel').value.trim()||'起床',repeat_daily:$('almRepeat').checked},'闹钟已设置',true);
+}
+function addCountdown(){
+  const mins = Math.max(1, Number($('cdMin').value)||5);
+  deskCmd({cmd:'alarm_countdown',seconds:mins*60,label:$('cdLabel').value.trim()||'提醒'},mins+'分钟倒计时已设',true);
+}
+function summonKit(color){
+  const dur = $('kitPerm').checked ? 0 : 180;
+  deskCmd({cmd:'kittens',action:'summon',count:1,color,duration_sec:dur},'召唤小猫~',true);
+}
+
+async function loadDesk(){
+  try{
+    const r = await fetch('/api/desk/state'); if(!r.ok) return;
+    const d = await r.json();
+    const pm = d.pomodoro || {};
+    const rem = pm.remaining_seconds || 0;
+    $('pomoStat').textContent = pm.running ? `进行中 ${Math.floor(rem/60)}:${String(rem%60).padStart(2,'0')}` : (pm.finished ? '已完成!' : `待机 (${pm.preset_minutes||25}m)`);
+
+    const alms = (d.alarms && d.alarms.alarms) || [];
+    $('alarmList').innerHTML = !alms.length ? '<div class="hint">暂无闹钟</div>' : alms.map(a=>
+      `<div class="item"><span>⏰ <b>${a.time||a.remaining||''}</b> · ${a.label||''} ${a.repeat_daily?'(每天)':''}</span><button class="btn sm err" onclick="deskCmd({cmd:'alarm_delete',id:${a.id}},'已删除闹钟',true)">删</button></div>`
+    ).join('');
+
+    const memos = (d.memos && d.memos.memos) || [];
+    $('memoList').innerHTML = !memos.length ? '<div class="hint">暂无便签</div>' : memos.map(m=>
+      `<div class="item"><span>📝 ${m.text||''}</span><button class="btn sm err" onclick="deskCmd({cmd:'memo_delete',id:${m.id}},'已删便签',true)">删</button></div>`
+    ).join('');
+
+    const nk = d.neko || {};
+    $('nekoLv').textContent = `Lv.${nk.level??1} ${nk.title||''}`;
+    $('nekoAff').textContent = nk.affection??'--'; $('barAff').style.width = Math.min(100,(nk.affection||0)%100 || (nk.affection?100:0))+'%';
+    $('nekoHun').textContent = (nk.hunger??0)+'%'; $('barHun').style.width = Math.min(100,nk.hunger||0)+'%';
+    $('nekoMood').textContent = (nk.mood??0)+'%'; $('barMood').style.width = Math.min(100,nk.mood||0)+'%';
+    const ks = (d.kittens && d.kittens.kittens) || [];
+    $('kitCnt').textContent = `${ks.length} 只在场`;
+  }catch(e){}
+}
+
+async function loadAudio(notify){
+  try{
+    const r = await fetch('/api/audio/state'); if(!r.ok) return;
+    const d = await r.json();
+    if(!audioDragging){
+      if(typeof d.xiaozhi_volume==='number'){$('xzVolSlider').value=d.xiaozhi_volume;$('xzVolVal').textContent=d.xiaozhi_volume+'%';}
+      if(typeof d.xiaoai_max_volume==='number'){$('xaMaxSlider').value=d.xiaoai_max_volume;$('xaMaxVal').textContent=d.xiaoai_max_volume+'%';}
+      if(d.xiaoai_online && d.xiaoai_volume>=0){$('xaVolSlider').value=Math.max(1,d.xiaoai_volume);$('xaVolVal').textContent=d.xiaoai_volume+'%';}
+    }
+    if(d.xiaoai_server && !$('xaSrvInput').value) $('xaSrvInput').value = d.xiaoai_server;
+    $('xaNowSong').textContent = d.cur_music ? ((d.is_playing?'▶ ':'⏸ ')+d.cur_music+(d.cur_playlist?` [${d.cur_playlist}]`:'')) : (d.xiaoai_online?'小爱在线 · 空闲':'小爱离线');
+    if(notify) showToast(d.xiaoai_online ? ('小爱音量 '+d.xiaoai_volume+'%') : '小爱连接失败');
+  }catch(e){if(notify) showToast('网络异常');}
+}
+async function postAudio(p,m){
+  try{const r=await fetch('/api/audio/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});const d=await r.json();if(d.ok&&m)showToast(m);}catch(e){showToast('调节失败');}
+}
+function setXzVol(v){$('xzVolSlider').value=v;$('xzVolVal').textContent=v+'%';postAudio({xiaozhi_volume:v},v===0?'小智已静音':'小智音量 '+v+'%');}
+
+/* LED SVG Studio */
 function getLedCoords(){
-  const pts = [];
-  if(layout === 'ring8c1'){
-    for(let i=0;i<8;i++){
-      const a = (-90 + i*45) * Math.PI / 180;
-      pts.push({x: Math.cos(a)*86, y: Math.sin(a)*86});
-    }
-    pts.push({x:0, y:0});
-  } else {
-    for(let i=0;i<9;i++){
-      const a = (-90 + i*(360/9)) * Math.PI / 180;
-      pts.push({x: Math.cos(a)*86, y: Math.sin(a)*86});
-    }
-  }
+  const pts=[];
+  if(layout==='ring8c1'){for(let i=0;i<8;i++){const a=(-90+i*45)*Math.PI/180;pts.push({x:Math.cos(a)*84,y:Math.sin(a)*84});}pts.push({x:0,y:0});}
+  else{for(let i=0;i<9;i++){const a=(-90+i*40)*Math.PI/180;pts.push({x:Math.cos(a)*84,y:Math.sin(a)*84});}}
   return pts;
 }
-
 function buildRingSvg(){
-  const g = document.getElementById('ledsGroup');
-  const pts = getLedCoords();
-  document.getElementById('centerHint').style.display = layout==='ring8c1' ? 'none' : '';
-  g.innerHTML = '';
-  pts.forEach((p, idx)=>{
-    const ng = document.createElementNS('http://www.w3.org/2000/svg','g');
-    ng.setAttribute('class','led-node');
-    ng.onclick = ()=>paintPixel(idx);
-
-    const halo = document.createElementNS('http://www.w3.org/2000/svg','circle');
-    halo.setAttribute('cx', p.x); halo.setAttribute('cy', p.y); halo.setAttribute('r', 17);
-    halo.setAttribute('id', 'ledH'+idx); halo.setAttribute('opacity', '0.45');
-    halo.setAttribute('filter', 'url(#glow)');
-
-    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
-    c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', 13);
-    c.setAttribute('stroke','rgba(255,255,255,.55)'); c.setAttribute('stroke-width','1.6');
-    c.setAttribute('id', 'ledC'+idx);
-
-    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
-    t.setAttribute('x', p.x); t.setAttribute('y', p.y+4);
-    t.setAttribute('text-anchor','middle'); t.setAttribute('font-size','10');
-    t.setAttribute('font-weight','700'); t.setAttribute('fill','#fff');
-    t.setAttribute('style','pointer-events:none;text-shadow:0 1px 2px #000');
-    t.textContent = idx;
-
-    ng.append(halo, c, t);
-    g.appendChild(ng);
+  const g=$('ledsGroup'), pts=getLedCoords();
+  $('centerHint').style.display = layout==='ring8c1'?'none':''; g.innerHTML='';
+  pts.forEach((p,idx)=>{
+    const ng=document.createElementNS('http://www.w3.org/2000/svg','g'); ng.setAttribute('class','led-node'); ng.onclick=()=>paintPixel(idx);
+    const h=document.createElementNS('http://www.w3.org/2000/svg','circle'); h.setAttribute('cx',p.x);h.setAttribute('cy',p.y);h.setAttribute('r',16);h.setAttribute('id','ledH'+idx);h.setAttribute('opacity','0.45');
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle'); c.setAttribute('class','core');c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',10);c.setAttribute('id','ledC'+idx);c.setAttribute('stroke','rgba(255,255,255,.35)');c.setAttribute('stroke-width','1.2');
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text'); t.setAttribute('x',p.x);t.setAttribute('y',p.y+3.5);t.setAttribute('text-anchor','middle');t.setAttribute('font-size','9');t.setAttribute('fill','#fff');t.textContent=idx+1;
+    ng.append(h,c,t); g.appendChild(ng);
   });
-  updateRingColors();
 }
-
-function setLayout(l){
-  layout = l; localStorage.setItem('neko_led_layout', l);
-  document.getElementById('lay9').classList.toggle('active', l==='ring9');
-  document.getElementById('lay81').classList.toggle('active', l==='ring8c1');
-  buildRingSvg();
-}
-
-function updateRingColors(){
-  const live = state.live || state.pixels;
-  const off = !state.power || state.night_suppressed || state.brightness === 0;
-  let avgR=0, avgG=0, avgB=0;
-  for(let i=0;i<9;i++){
-    const hex = off ? '#1b172c' : (live[i] || '#1b172c');
-    const c = document.getElementById('ledC'+i);
-    const h = document.getElementById('ledH'+i);
-    if(c) c.setAttribute('fill', hex);
-    if(h){ h.setAttribute('fill', hex); h.setAttribute('opacity', off ? '0' : '0.6'); }
-    if(!off && hex.length===7){
-      avgR += parseInt(hex.slice(1,3),16);
-      avgG += parseInt(hex.slice(3,5),16);
-      avgB += parseInt(hex.slice(5,7),16);
-    }
-  }
-  const halo = document.getElementById('halo');
-  if(off){
-    halo.style.opacity = '0.05';
-  } else {
-    halo.style.background = `rgb(${Math.round(avgR/9)},${Math.round(avgG/9)},${Math.round(avgB/9)})`;
-    halo.style.opacity = String(0.15 + (state.brightness/100)*0.35);
-  }
-}
+function setLayout(l){layout=l;localStorage.setItem('neko_led_layout',l);$('layRing9').classList.toggle('act',l==='ring9');$('lay8c1').classList.toggle('act',l==='ring8c1');buildRingSvg();renderLeds();}
+function renderLeds(){const arr=state.live||state.pixels||[];for(let i=0;i<9;i++){const c=arr[i]||'#111';const hc=$('ledH'+i),cc=$('ledC'+i);if(hc)hc.setAttribute('fill',c);if(cc)cc.setAttribute('fill',c);}}
+async function sendLed(p){try{const r=await fetch('/api/led/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});if(r.ok){state=await r.json();syncUi();}}catch(e){}}
+function sendLedThrottled(p){clearTimeout(throttleTimer);throttleTimer=setTimeout(()=>sendLed(p),60);}
+function paintPixel(idx){const col=$('colorPicker').value;const px=(state.pixels||Array(9).fill('#ff69b4')).slice();px[idx]=col;sendLed({mode:'custom',power:true,pixels:px,save:true});showToast('已涂色第'+(idx+1)+'珠');}
+function togglePower(){sendLed({power:!state.power,save:true});}
+async function triggerTest(){await fetch('/api/led/test',{method:'POST'});showToast('开始逐珠焊接自检');}
 
 function syncUi(){
-  const pb = document.getElementById('powerBtn');
-  pb.classList.toggle('is-off', !state.power);
-  pb.textContent = state.power ? '⚡ 灯环开启中' : '🌙 已关灯（点击开启）';
-
+  renderLeds();
+  $('powerBtn').textContent = state.power ? '💡 灯环已开（点关）' : '🌑 灯环已关（点开）';
   if(!dragging){
-    document.getElementById('brSlider').value = state.brightness;
-    document.getElementById('brVal').textContent = state.brightness + '%';
-    document.getElementById('spSlider').value = state.speed;
-    document.getElementById('spVal').textContent = state.speed + '%';
-    document.getElementById('colorPicker').value = state.color;
-    document.getElementById('hexTag').textContent = state.color.toUpperCase();
+    $('brSlider').value=state.brightness??45;$('brVal').textContent=(state.brightness??45)+'%';
+    $('spSlider').value=state.speed??50;$('spVal').textContent=(state.speed??50)+'%';
+    if(state.color){$('colorPicker').value=state.color;$('hexTag').textContent=state.color.toUpperCase();}
   }
-  document.getElementById('modeBadge').textContent = state.mode;
-  document.getElementById('aiPill').textContent = 'AI: ' + (state.device_state || 'idle');
-  document.querySelectorAll('.mode-btn').forEach(b=>{
-    b.classList.toggle('active', b.dataset.mode === state.mode);
-  });
-  updateRingColors();
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===state.mode));
+  if(!audioDragging){
+    if(typeof state.xiaozhi_volume==='number'){$('xzVolSlider').value=state.xiaozhi_volume;$('xzVolVal').textContent=state.xiaozhi_volume+'%';}
+    if(typeof state.xiaoai_max_volume==='number'){$('xaMaxSlider').value=state.xiaoai_max_volume;$('xaMaxVal').textContent=state.xiaoai_max_volume+'%';}
+    if(typeof state.brightness_lcd==='number'){$('lcdBrSlider').value=state.brightness_lcd;$('lcdBrVal').textContent=state.brightness_lcd+'%';}
+  }
+  ['chat','clock','pomodoro','memo','music'].forEach(p=>{const b=$('pg-'+p);if(b)b.classList.toggle('act',state.page===p);});
+  $('nightTag').textContent = state.night_mode ? '🌙 晚安息屏中' : '☀️ 日间模式';
+  $('sysIp').textContent = `${state.ip||'--'} (${state.ssid||'--'} ${state.rssi||'--'}dBm)`;
+  $('sysPart').textContent = state.ota_partition || '--';
+  $('sysMem').textContent = `${state.free_heap_kb||'--'} KB / ${state.free_psram_kb||'--'} KB`;
+  $('sysState').textContent = state.device_state || '--';
 }
-
-async function sendCmd(payload){
-  try{
-    const res = await fetch('/api/led/set',{
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(payload)
-    });
-    if(res.ok){
-      state = await res.json();
-      setConn(true); syncUi(); syncAudioFromState();
-    }
-  }catch(e){ setConn(false); }
-}
-
-function sendThrottled(payload){
-  clearTimeout(throttleTimer);
-  throttleTimer = setTimeout(()=>sendCmd(payload), 65);
-}
-
-function togglePower(){
-  sendCmd({power: !state.power, save:true});
-}
-
-async function runSolderTest(){
-  showToast('🔍 开始逐珠自检：红 → 绿 → 蓝 → 白 (0~8号灯珠)');
-  try{
-    const res = await fetch('/api/led/test', {method:'POST'});
-    if(res.ok){ state = await res.json(); syncUi(); }
-  }catch(e){ showToast('请求失败，请检查网络'); }
-}
-
-function paintPixel(idx){
-  const hex = document.getElementById('colorPicker').value;
-  sendCmd({pixel:{index:idx, color:hex}, save:true});
-  showToast(`已将 #${idx} 号灯珠设为 ${hex.toUpperCase()}`);
-}
-
-function fillAllCustom(){
-  const hex = document.getElementById('colorPicker').value;
-  sendCmd({mode:'custom', power:true, pixels:Array(9).fill(hex), save:true});
-  showToast('已将 9 颗灯珠全部涂色');
-}
-
-function fillRainbowCustom(){
-  const cols = ['#ff3b6b','#ff8c3b','#ffe03b','#44e87a','#2ce8d8','#3b9eff','#7f5cff','#df4cff','#ffffff'];
-  sendCmd({mode:'custom', power:true, pixels:cols, save:true});
-  showToast('已填充 9 色彩虹单珠');
-}
-
-function setConn(ok){
-  document.getElementById('connDot').classList.toggle('off', !ok);
-  document.getElementById('connText').textContent = ok
-    ? `${state.ip || '在线'} (${state.rssi || '--'}dBm)`
-    : '离线重连中';
-}
-
 async function pollState(){
-  if(dragging) return;
+  if(dragging||audioDragging) return;
   try{
-    const res = await fetch('/api/led/state');
-    if(res.ok){
-      state = await res.json();
-      setConn(true); syncUi(); syncAudioFromState();
-    }
-  }catch(e){ setConn(false); }
+    const r = await fetch('/api/led/state');
+    if(r.ok){state=await r.json();$('connPill').classList.remove('off');$('connTxt').textContent=`${state.ip||'在线'} (${state.rssi||'--'}dBm)`;syncUi();}
+  }catch(e){$('connPill').classList.add('off');$('connTxt').textContent='离线重连中';}
+}
+function uploadOta(){
+  const inp=$('otaFile'),btn=$('otaBtn'),hint=$('otaHint');
+  if(!inp.files||!inp.files[0]){showToast('请先选择 xiaozhi.bin');return;}
+  btn.disabled=true;
+  const xhr=new XMLHttpRequest();
+  xhr.open('POST','/api/ota/upload',true);
+  xhr.setRequestHeader('Content-Type','application/octet-stream');
+  xhr.upload.onprogress=e=>{if(e.lengthComputable)hint.textContent='上传写入 '+Math.round(e.loaded*100/e.total)+'%...';};
+  xhr.onload=()=>{btn.disabled=false;if(xhr.status===200){hint.textContent='✅ 刷机成功，重启中...';showToast('OTA 成功，重启中');}else{hint.textContent='❌ '+xhr.responseText;showToast('OTA 失败');}};
+  xhr.onerror=()=>{btn.disabled=false;hint.textContent='❌ 网络中断';};
+  xhr.send(inp.files[0]);
 }
 
 function init(){
-  // Build mode cards
-  const mg = document.getElementById('modesGrid');
-  MODES.forEach(m=>{
-    const b = document.createElement('button');
-    b.className = 'mode-btn'; b.dataset.mode = m.id;
-    b.innerHTML = `<span class="ico">${m.ico}</span><span class="lbl">${m.lbl}</span>`;
-    b.onclick = ()=>sendCmd({mode:m.id, power:true, save:true});
-    mg.appendChild(b);
-  });
+  MODES.forEach(m=>{const b=document.createElement('button');b.className='mode-btn';b.dataset.mode=m.id;b.innerHTML=`<span>${m.ico}</span><span style="font-size:11px">${m.lbl}</span>`;b.onclick=()=>sendLed({mode:m.id,power:true,save:true});$('modesGrid').appendChild(b);});
+  PRESETS.forEach(p=>{const b=document.createElement('button');b.className='sw';b.style.background=p.h;b.innerHTML=`<span>${p.n}</span>`;b.onclick=()=>{$('colorPicker').value=p.h;$('hexTag').textContent=p.h.toUpperCase();sendLed({color:p.h,mode:(state.mode==='rainbow'||state.mode==='aurora'||state.mode==='test')?'solid':state.mode,power:true,save:true});};$('swatches').appendChild(b);});
+  EMOTES.forEach(([id,lbl])=>{const b=document.createElement('button');b.className='btn sm';b.textContent=lbl;b.onclick=()=>deskCmd({cmd:'neko_emote',emotion:id},'切换表情: '+lbl);$('emoteGrid').appendChild(b);});
 
-  // Build color swatches
-  const sw = document.getElementById('swatches');
-  PRESETS.forEach(p=>{
-    const d = document.createElement('button');
-    d.className = 'sw'; d.style.background = p.hex;
-    d.innerHTML = `<span>${p.name}</span>`;
-    d.onclick = ()=>{
-      document.getElementById('colorPicker').value = p.hex;
-      document.getElementById('hexTag').textContent = p.hex.toUpperCase();
-      const nextMode = (state.mode==='rainbow'||state.mode==='aurora'||state.mode==='test') ? 'solid' : state.mode;
-      sendCmd({color:p.hex, mode:nextMode, power:true, save:true});
-    };
-    sw.appendChild(d);
-  });
+  $('brSlider').oninput=()=>{dragging=true;$('brVal').textContent=$('brSlider').value+'%';sendLedThrottled({brightness:+$('brSlider').value,power:true,save:false});};
+  $('brSlider').onchange=()=>{dragging=false;sendLed({brightness:+$('brSlider').value,power:true,save:true});};
+  $('spSlider').oninput=()=>{dragging=true;$('spVal').textContent=$('spSlider').value+'%';sendLedThrottled({speed:+$('spSlider').value,save:false});};
+  $('spSlider').onchange=()=>{dragging=false;sendLed({speed:+$('spSlider').value,save:true});};
+  $('colorPicker').oninput=()=>{dragging=true;$('hexTag').textContent=$('colorPicker').value.toUpperCase();sendLedThrottled({color:$('colorPicker').value,power:true,save:false});};
+  $('colorPicker').onchange=()=>{dragging=false;sendLed({color:$('colorPicker').value,power:true,save:true});};
 
-  // Sliders
-  const br = document.getElementById('brSlider');
-  br.addEventListener('input', ()=>{
-    dragging = true;
-    document.getElementById('brVal').textContent = br.value + '%';
-    sendThrottled({brightness: parseInt(br.value,10), power:true, save:false});
-  });
-  br.addEventListener('change', ()=>{
-    dragging = false;
-    sendCmd({brightness: parseInt(br.value,10), power:true, save:true});
-  });
-
-  const sp = document.getElementById('spSlider');
-  sp.addEventListener('input', ()=>{
-    dragging = true;
-    document.getElementById('spVal').textContent = sp.value + '%';
-    sendThrottled({speed: parseInt(sp.value,10), save:false});
-  });
-  sp.addEventListener('change', ()=>{
-    dragging = false;
-    sendCmd({speed: parseInt(sp.value,10), save:true});
-  });
-
-  const cp = document.getElementById('colorPicker');
-  cp.addEventListener('input', ()=>{
-    dragging = true;
-    document.getElementById('hexTag').textContent = cp.value.toUpperCase();
-    sendThrottled({color: cp.value, power:true, save:false});
-  });
-  cp.addEventListener('change', ()=>{
-    dragging = false;
-    sendCmd({color: cp.value, power:true, save:true});
-  });
+  $('xzVolSlider').oninput=()=>{audioDragging=true;$('xzVolVal').textContent=$('xzVolSlider').value+'%';};
+  $('xzVolSlider').onchange=()=>{audioDragging=false;postAudio({xiaozhi_volume:+$('xzVolSlider').value},'小智音量 '+$('xzVolSlider').value+'%');};
+  $('xaVolSlider').oninput=()=>{audioDragging=true;$('xaVolVal').textContent=$('xaVolSlider').value+'%';};
+  $('xaVolSlider').onchange=()=>{audioDragging=false;postAudio({xiaoai_volume:+$('xaVolSlider').value},'小爱音量 '+$('xaVolSlider').value+'%');};
+  $('xaMaxSlider').oninput=()=>{audioDragging=true;$('xaMaxVal').textContent=$('xaMaxSlider').value+'%';};
+  $('xaMaxSlider').onchange=()=>{audioDragging=false;postAudio({xiaoai_max_volume:+$('xaMaxSlider').value},'安全上限已保存: '+$('xaMaxSlider').value+'%');};
+  $('lcdBrSlider').oninput=()=>{audioDragging=true;$('lcdBrVal').textContent=$('lcdBrSlider').value+'%';};
+  $('lcdBrSlider').onchange=()=>{audioDragging=false;deskCmd({cmd:'set_brightness',brightness:+$('lcdBrSlider').value},'屏幕亮度 '+$('lcdBrSlider').value+'%');};
 
   setLayout(layout);
-  bindAudioSliders();
   pollState();
   loadAudio(false);
-  setInterval(pollState, 320);
-}
-let audioDragging = false;
-function syncAudioFromState(){
-  if(audioDragging) return;
-  if(typeof state.xiaozhi_volume === 'number'){
-    document.getElementById('xzVolSlider').value = state.xiaozhi_volume;
-    document.getElementById('xzVolVal').textContent = state.xiaozhi_volume + '%';
-  }
-  if(typeof state.xiaoai_max_volume === 'number'){
-    document.getElementById('xaMaxSlider').value = state.xiaoai_max_volume;
-    document.getElementById('xaMaxVal').textContent = state.xiaoai_max_volume + '%';
-  }
-}
-async function loadAudio(notify){
-  try{
-    const r = await fetch('/api/audio/state');
-    if(!r.ok) return;
-    const d = await r.json();
-    if(typeof d.xiaozhi_volume === 'number'){
-      document.getElementById('xzVolSlider').value = d.xiaozhi_volume;
-      document.getElementById('xzVolVal').textContent = d.xiaozhi_volume + '%';
-    }
-    if(typeof d.xiaoai_max_volume === 'number'){
-      document.getElementById('xaMaxSlider').value = d.xiaoai_max_volume;
-      document.getElementById('xaMaxVal').textContent = d.xiaoai_max_volume + '%';
-    }
-    if(d.xiaoai_online && d.xiaoai_volume >= 0){
-      document.getElementById('xaVolSlider').value = Math.max(1, d.xiaoai_volume);
-      document.getElementById('xaVolVal').textContent = d.xiaoai_volume + '%';
-      if(notify) showToast('小爱当前音量 ' + d.xiaoai_volume + '%');
-    } else if(notify){
-      showToast('读取小爱音量失败');
-    }
-  }catch(e){ if(notify) showToast('网络异常'); }
-}
-async function postAudio(payload, msg){
-  try{
-    const r = await fetch('/api/audio/set', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
-    const d = await r.json();
-    if(d.ok){
-      if(msg) showToast(msg);
-    } else showToast('调节失败');
-  }catch(e){ showToast('请求失败'); }
-}
-function setXzVol(v){
-  document.getElementById('xzVolSlider').value = v;
-  document.getElementById('xzVolVal').textContent = v + '%';
-  postAudio({xiaozhi_volume: v}, v===0 ? '小智已静音' : ('小智音量 ' + v + '%'));
-}
-function bindAudioSliders(){
-  const xz = document.getElementById('xzVolSlider');
-  xz.addEventListener('input', ()=>{ audioDragging=true; document.getElementById('xzVolVal').textContent = xz.value + '%'; });
-  xz.addEventListener('change', ()=>{ audioDragging=false; postAudio({xiaozhi_volume: parseInt(xz.value,10)}, '小智音量 ' + xz.value + '%'); });
-  const xa = document.getElementById('xaVolSlider');
-  xa.addEventListener('input', ()=>{ audioDragging=true; document.getElementById('xaVolVal').textContent = xa.value + '%'; });
-  xa.addEventListener('change', ()=>{ audioDragging=false; postAudio({xiaoai_volume: parseInt(xa.value,10)}, '小爱音量 ' + xa.value + '%'); });
-  const xm = document.getElementById('xaMaxSlider');
-  xm.addEventListener('input', ()=>{ audioDragging=true; document.getElementById('xaMaxVal').textContent = xm.value + '%'; });
-  xm.addEventListener('change', ()=>{ audioDragging=false; postAudio({xiaoai_max_volume: parseInt(xm.value,10)}, '小爱安全上限已保存: ' + xm.value + '%'); });
-}
-function uploadOta(){
-  const inp = document.getElementById('otaFile');
-  const btn = document.getElementById('otaBtn');
-  const hint = document.getElementById('otaHint');
-  if(!inp.files || !inp.files[0]){ showToast('请先选择 xiaozhi.bin'); return; }
-  const f = inp.files[0];
-  btn.disabled = true;
-  const xhr = new XMLHttpRequest();
-  xhr.open('POST', '/api/ota/upload', true);
-  xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-  xhr.upload.onprogress = (e)=>{
-    if(e.lengthComputable){
-      const pct = Math.round(e.loaded * 100 / e.total);
-      hint.textContent = '上传写入中 ' + pct + '%...';
-    }
-  };
-  xhr.onload = ()=>{
-    btn.disabled = false;
-    if(xhr.status === 200){
-      hint.textContent = '✅ 刷机成功，设备重启中...';
-      showToast('OTA 刷机成功，正在重启');
-    } else {
-      hint.textContent = '❌ 失败: ' + xhr.responseText;
-      showToast('OTA 失败');
-    }
-  };
-  xhr.onerror = ()=>{ btn.disabled = false; hint.textContent = '❌ 网络中断'; };
-  xhr.send(f);
+  setInterval(pollState, 400);
 }
 init();
 </script>

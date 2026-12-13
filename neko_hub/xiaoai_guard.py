@@ -68,6 +68,23 @@ class XiaoAiGuard:
         ok, res = await self._req("POST", "/cmd", {"did": self.did, "cmd": f"播放列表 {name}"})
         return {"ok": ok, "playlist": name, "detail": res}
 
+    async def get_playing(self) -> dict[str, Any]:
+        ok, res = await self._req("GET", f"/playingmusic?did={self.did}", timeout=4.0)
+        if ok and isinstance(res, dict) and res.get("ret") == "OK":
+            return {
+                "ok": True,
+                "is_playing": bool(res.get("is_playing")),
+                "cur_music": res.get("cur_music") or "",
+                "cur_playlist": res.get("cur_playlist") or "",
+                "offset": int(res.get("offset") or 0),
+                "duration": int(res.get("duration") or 0),
+            }
+        return {"ok": False, "is_playing": False, "cur_music": "", "cur_playlist": "", "detail": res}
+
+    async def send_cmd(self, cmd: str) -> dict[str, Any]:
+        ok, res = await self._req("POST", "/cmd", {"did": self.did, "cmd": cmd})
+        return {"ok": ok, "cmd": cmd, "detail": res}
+
     async def stop(self) -> dict[str, Any]:
         ok, res = await self._req("POST", "/device/stop", {"did": self.did})
         return {"ok": ok, "detail": res}

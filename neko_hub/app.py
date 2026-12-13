@@ -214,6 +214,35 @@ async def set_xiaoai_volume(payload: dict[str, Any]) -> dict[str, Any]:
     return await xiaoai.set_volume(vol, enforce_cap=enforce_cap)
 
 
+@app.get("/api/xiaoai/status")
+async def get_xiaoai_status() -> dict[str, Any]:
+    st = await xiaoai.get_playing()
+    vol = await xiaoai.get_volume()
+    st["volume"] = vol.get("volume")
+    return st
+
+
+@app.post("/api/xiaoai/cmd")
+async def run_xiaoai_cmd(payload: dict[str, Any]) -> dict[str, Any]:
+    action = str(payload.get("action") or "").strip()
+    query = str(payload.get("query") or "").strip()
+    if action == "stop":
+        return await xiaoai.stop()
+    if action == "next":
+        return await xiaoai.send_cmd("下一首")
+    if action == "prev":
+        return await xiaoai.send_cmd("上一首")
+    if action == "resume":
+        return await xiaoai.send_cmd("播放歌曲")
+    if action == "play":
+        return await xiaoai.send_cmd(f"播放歌曲 {query}" if query else "播放歌曲")
+    if action == "play_playlist":
+        return await xiaoai.play_playlist(query or "周杰伦")
+    if action == "mode" and query in ("单曲循环", "全部循环", "随机播放", "顺序播放"):
+        return await xiaoai.send_cmd(query)
+    raise HTTPException(status_code=400, detail="unsupported action")
+
+
 @app.get("/api/ledger")
 async def list_ledger(period: str = "month", limit: int = 50) -> dict[str, Any]:
     return {

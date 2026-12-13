@@ -19,6 +19,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from dotenv import load_dotenv
 import websockets
 
+import pc_web
 import win_control
 
 SERVER_NAME = "neko-pc-mcp"
@@ -537,11 +538,14 @@ def main() -> int:
         ctypes.windll.kernel32.CloseHandle(mutex_handle)
         return 1
 
+    web_srv = pc_web.start_web_server(logger)
     try:
         asyncio.run(run_websocket_loop(endpoint, logger))
     except KeyboardInterrupt:
         logger.info("Stopped by user.")
     finally:
+        if web_srv is not None:
+            web_srv.shutdown()
         ctypes.windll.kernel32.CloseHandle(mutex_handle)
     return 0
 

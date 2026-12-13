@@ -465,12 +465,25 @@
           <button id="btn-wakeup" class="sec live-only hidden" onclick="triggerWakeup()">▶ 播放起床歌单</button>
         </div>
         <div id="xiaoai-vol-box" style="margin-top:12px;padding:12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-size:13px;font-weight:600;">🔊 小爱音箱实时音量</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <span style="font-size:13px;font-weight:600;">🎵 小爱迷你播放器：<span id="xa-now-song" style="color:#c4b5fd;font-weight:500;">读取中...</span></span>
             <div style="display:flex;align-items:center;gap:8px;">
               <strong id="xiaoai-vol-val" style="color:#58c4dd;">--%</strong>
               <button class="sm sec live-only" onclick="loadXiaoAiVol(true)" style="padding:3px 8px;font-size:12px;">刷新</button>
             </div>
+          </div>
+          <div class="row" style="margin-bottom:8px;">
+            <button class="sm sec live-only" onclick="xaCloudCmd('prev','','上一首')">⏮ 上一首</button>
+            <button class="sm live-only" onclick="xaCloudCmd('resume','','继续播放')">▶ 播放</button>
+            <button class="sm danger live-only" onclick="xaCloudCmd('stop','','已停止')">⏹ 停止</button>
+            <button class="sm sec live-only" onclick="xaCloudCmd('next','','下一首')">⏭ 下一首</button>
+            <button class="sm sec live-only" onclick="xaCloudCmd('mode','随机播放','随机播放')">🔀 随机</button>
+            <button class="sm sec live-only" onclick="xaCloudCmd('mode','单曲循环','单曲循环')">🔂 单曲</button>
+          </div>
+          <div class="row" style="margin-bottom:10px;">
+            <input id="xa-quick-q" placeholder="输入歌名或歌单名（如 晴天 / 周杰伦）" style="flex:1;min-width:150px;" />
+            <button class="sm live-only" onclick="xaCloudPlay('play')">点歌</button>
+            <button class="sm sec live-only" onclick="xaCloudPlay('play_playlist')">播歌单</button>
           </div>
           <input id="xiaoai-vol-slider" type="range" min="1" max="100" value="15" style="width:100%;accent-color:#58c4dd;" oninput="document.getElementById('xiaoai-vol-val').textContent=this.value+'%'" onchange="applyXiaoAiVol(this.value)" />
         </div>
@@ -1399,13 +1412,29 @@ async function refreshAll(showToast = false) {
 
 async function loadXiaoAiVol(showToast = false) {
   try {
-    const r = await api("/api/xiaoai/volume");
-    if (r.ok && r.volume != null) {
+    const r = await api("/api/xiaoai/status");
+    if (r.volume != null) {
       document.getElementById("xiaoai-vol-slider").value = r.volume;
       document.getElementById("xiaoai-vol-val").textContent = r.volume + "%";
-      if (showToast) toast("当前小爱音量: " + r.volume + "%");
     }
+    const songEl = document.getElementById("xa-now-song");
+    if (songEl) {
+      songEl.textContent = r.cur_music ? ((r.is_playing ? "▶ " : "⏸ ") + r.cur_music + (r.cur_playlist ? ` [${r.cur_playlist}]` : "")) : "空闲";
+    }
+    if (showToast) toast("小爱音量 " + (r.volume ?? "--") + "% · " + (r.cur_music || "空闲"));
   } catch (e) { if (showToast) toast(e.message); }
+}
+async function xaCloudCmd(action, query, msg) {
+  try {
+    await api("/api/xiaoai/cmd", { method: "POST", body: JSON.stringify({ action, query }) });
+    if (msg) toast("小爱: " + msg);
+    setTimeout(() => loadXiaoAiVol(false), 700);
+  } catch (e) { toast(e.message); }
+}
+function xaCloudPlay(action) {
+  const q = (document.getElementById("xa-quick-q").value || "").trim();
+  if (!q) { toast("请输入歌名或歌单名"); return; }
+  xaCloudCmd(action, q, (action === "play" ? "点歌 " : "歌单 ") + q);
 }
 async function applyXiaoAiVol(val) {
   const v = Math.max(1, Math.min(100, Number(val) || 15));

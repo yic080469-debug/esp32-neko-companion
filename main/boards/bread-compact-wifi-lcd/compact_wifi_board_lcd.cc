@@ -466,6 +466,7 @@ public:
         InitializeSpi();
         InitializeLcdDisplay();
         led_ring_.Initialize();
+        led_web_.AttachDesk(display_, &xiaoai_music_);
         display_->SetNightModeCallback([this](bool night) {
             led_ring_.SetNightSuppressed(night);
         });
@@ -480,7 +481,7 @@ public:
         WifiBoard::StartNetwork();
         led_web_.StartWhenWifiReady([this](const std::string& url) {
             if (display_ != nullptr) {
-                display_->ShowNotification("灯环控制 " + url, 5000);
+                display_->ShowNotification("星瞳控制台 " + url, 5000);
             }
         });
     }

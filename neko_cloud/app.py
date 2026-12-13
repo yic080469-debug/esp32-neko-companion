@@ -702,6 +702,17 @@ async def set_xiaoai_volume(request: Request) -> Any:
     return await _proxy_write("POST", "/api/xiaoai/volume", {"volume": vol, "enforce_cap": False})
 
 
+@app.get("/api/xiaoai/status", dependencies=[Depends(require_perm("xiaomusic"))])
+async def get_xiaoai_status() -> Any:
+    return await _proxy_write("GET", "/api/xiaoai/status")
+
+
+@app.post("/api/xiaoai/cmd", dependencies=[Depends(require_perm("xiaomusic"))])
+async def run_xiaoai_cmd(request: Request) -> Any:
+    body = await request.json()
+    return await _proxy_write("POST", "/api/xiaoai/cmd", body)
+
+
 @app.post("/api/alarm/wakeup", dependencies=[Depends(require_perm("hub_settings"))])
 async def trigger_wakeup(request: Request) -> Any:
     try:
