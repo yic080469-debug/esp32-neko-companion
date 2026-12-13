@@ -47,10 +47,21 @@ class XiaoAiGuard:
         except Exception as exc:
             return False, str(exc)
 
-    async def set_volume(self, volume: Any) -> dict[str, Any]:
-        safe_vol = clamp_volume(volume, self._safe_cap())
+    async def get_volume(self) -> dict[str, Any]:
+        ok, res = await self._req("GET", f"/getvolume?did={self.did}", timeout=4.0)
+        vol = None
+        if ok and isinstance(res, dict) and "volume" in res:
+            try:
+                vol = int(res["volume"])
+            except (TypeError, ValueError):
+                vol = None
+        return {"ok": ok and vol is not None, "volume": vol, "max_xiaoai_volume": self._safe_cap(), "detail": res}
+
+    async def set_volume(self, volume: Any, enforce_cap: bool = True) -> dict[str, Any]:
+        cap = self._safe_cap() if enforce_cap else MAX_SAFE_VOLUME
+        safe_vol = clamp_volume(volume, cap)
         ok, res = await self._req("POST", "/setvolume", {"did": self.did, "volume": safe_vol})
-        return {"ok": ok, "volume": safe_vol, "max_safe_volume": MAX_SAFE_VOLUME, "detail": res}
+        return {"ok": ok, "volume": safe_vol, "max_safe_volume": cap, "detail": res}
 
     async def play_playlist(self, playlist: str) -> dict[str, Any]:
         name = (playlist or "周杰伦").strip() or "周杰伦"

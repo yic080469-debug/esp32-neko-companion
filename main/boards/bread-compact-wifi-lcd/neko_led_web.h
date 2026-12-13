@@ -2,7 +2,9 @@
 #define NEKO_LED_WEB_H
 
 #include "application.h"
+#include "audio_codec.h"
 #include "neko_led_ring.h"
+#include "xiaoai_music_client.h"
 
 #include <cJSON.h>
 #include <cstring>
@@ -59,7 +61,7 @@ public:
         config.server_port = kPort;
         config.ctrl_port = 32769;
         config.stack_size = 8192;
-        config.max_uri_handlers = 14;
+        config.max_uri_handlers = 18;
         config.lru_purge_enable = true;
         config.recv_wait_timeout = 30;
         config.send_wait_timeout = 15;
@@ -77,11 +79,15 @@ public:
             {"/api/led/state", HTTP_GET, HandleGetState, this},
             {"/api/led/set", HTTP_POST, HandleSetState, this},
             {"/api/led/test", HTTP_POST, HandleSolderTest, this},
+            {"/api/audio/state", HTTP_GET, HandleGetAudioState, this},
+            {"/api/audio/set", HTTP_POST, HandleSetAudioState, this},
             {"/api/ota/upload", HTTP_POST, HandleOtaUpload, this},
             {"/api/ota/url", HTTP_POST, HandleOtaUrl, this},
             {"/api/led/state", HTTP_OPTIONS, HandleOptions, this},
             {"/api/led/set", HTTP_OPTIONS, HandleOptions, this},
             {"/api/led/test", HTTP_OPTIONS, HandleOptions, this},
+            {"/api/audio/state", HTTP_OPTIONS, HandleOptions, this},
+            {"/api/audio/set", HTTP_OPTIONS, HandleOptions, this},
             {"/api/ota/upload", HTTP_OPTIONS, HandleOptions, this},
             {"/api/ota/url", HTTP_OPTIONS, HandleOptions, this},
         };
@@ -184,6 +190,10 @@ private:
         cJSON_AddStringToObject(root, "ssid", wifi.GetSsid().c_str());
         cJSON_AddNumberToObject(root, "rssi", wifi.GetRssi());
         cJSON_AddNumberToObject(root, "port", kPort);
+        if (auto* codec = Board::GetInstance().GetAudioCodec()) {
+            cJSON_AddNumberToObject(root, "xiaozhi_volume", codec->output_volume());
+        }
+        cJSON_AddNumberToObject(root, "xiaoai_max_volume", XiaoAiMusicClient::GetMaxSafeVolume());
 
         auto dev_state = Application::GetInstance().GetDeviceState();
         const char* state_str = "idle";
@@ -257,6 +267,87 @@ private:
         httpd_resp_set_type(req, "application/json");
         self->ring_.StartSolderTest();
         std::string out = BuildFullStatusJson(self);
+        return httpd_resp_send(req, out.c_str(), out.size());
+    }
+
+    static esp_err_t HandleGetAudioState(httpd_req_t* req) {
+        AddCorsHeaders(req);
+        httpd_resp_set_type(req, "application/json");
+        int xz_vol = 0;
+        if (auto* codec = Board::GetInstance().GetAudioCodec()) {
+            xz_vol = codec->output_volume();
+        }
+        int xa_vol = -1;
+        XiaoAiMusicClient xm;
+        bool xa_ok = xm.GetVolume(xa_vol, 3500);
+        int xa_max = XiaoAiMusicClient::GetMaxSafeVolume();
+
+        cJSON* root = cJSON_CreateObject();
+        cJSON_AddBoolToObject(root, "ok", true);
+        cJSON_AddNumberToObject(root, "xiaozhi_volume", xz_vol);
+        cJSON_AddNumberToObject(root, "xiaoai_volume", xa_vol);
+        cJSON_AddBoolToObject(root, "xiaoai_online", xa_ok);
+        cJSON_AddNumberToObject(root, "xiaoai_max_volume", xa_max);
+        char* raw = cJSON_PrintUnformatted(root);
+        std::string out = raw ? raw : "{\"ok\":false}";
+        if (raw) cJSON_free(raw);
+        cJSON_Delete(root);
+        return httpd_resp_send(req, out.c_str(), out.size());
+    }
+
+    static esp_err_t HandleSetAudioState(httpd_req_t* req) {
+        AddCorsHeaders(req);
+        httpd_resp_set_type(req, "application/json");
+        int total = req->content_len;
+        if (total <= 0 || total > 1024) {
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid body\"}");
+        }
+        std::string body(total, '\0');
+        int off = 0;
+        while (off < total) {
+            int got = httpd_req_recv(req, body.data() + off, total - off);
+            if (got <= 0) {
+                if (got == HTTPD_SOCK_ERR_TIMEOUT) continue;
+                httpd_resp_set_status(req, "408 Request Timeout");
+                return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"recv timeout\"}");
+            }
+            off += got;
+        }
+        cJSON* root = cJSON_Parse(body.c_str());
+        if (!root || !cJSON_IsObject(root)) {
+            if (root) cJSON_Delete(root);
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid json\"}");
+        }
+
+        cJSON* resp = cJSON_CreateObject();
+        cJSON_AddBoolToObject(resp, "ok", true);
+
+        if (auto* item = cJSON_GetObjectItemCaseSensitive(root, "xiaozhi_volume"); cJSON_IsNumber(item)) {
+            int v = std::clamp(static_cast<int>(item->valuedouble), 0, 100);
+            if (auto* codec = Board::GetInstance().GetAudioCodec()) {
+                codec->SetOutputVolume(v);
+                cJSON_AddNumberToObject(resp, "xiaozhi_volume", codec->output_volume());
+            }
+        }
+        if (auto* item = cJSON_GetObjectItemCaseSensitive(root, "xiaoai_max_volume"); cJSON_IsNumber(item)) {
+            int cap = XiaoAiMusicClient::SetMaxSafeVolume(static_cast<int>(item->valuedouble));
+            cJSON_AddNumberToObject(resp, "xiaoai_max_volume", cap);
+        }
+        if (auto* item = cJSON_GetObjectItemCaseSensitive(root, "xiaoai_volume"); cJSON_IsNumber(item)) {
+            int applied = 0;
+            XiaoAiMusicClient xm;
+            bool ok = xm.SetVolume(static_cast<int>(item->valuedouble), false, applied, 4000);
+            cJSON_AddBoolToObject(resp, "xiaoai_ok", ok);
+            cJSON_AddNumberToObject(resp, "xiaoai_volume", applied);
+        }
+        cJSON_Delete(root);
+
+        char* raw = cJSON_PrintUnformatted(resp);
+        std::string out = raw ? raw : "{\"ok\":true}";
+        if (raw) cJSON_free(raw);
+        cJSON_Delete(resp);
         return httpd_resp_send(req, out.c_str(), out.size());
     }
 
@@ -586,6 +677,31 @@ input[type=color]{
 
   <section class="card" style="margin-top:16px">
     <div class="card-hd">
+      <span class="card-title">🔊 小智 & 小爱双音量控制台</span>
+      <button class="btn" onclick="loadAudio(true)" style="flex:0 0 auto;padding:5px 10px;font-size:12px">刷新小爱</button>
+    </div>
+    <div class="slider-box">
+      <div class="slider-top">
+        <span>🐱 小智本机喇叭</span>
+        <span style="display:flex;align-items:center;gap:8px">
+          <span class="val" id="xzVolVal">--%</span>
+          <button class="btn" onclick="setXzVol(0)" style="padding:3px 8px;font-size:11px;flex:0 0 auto">静音</button>
+        </span>
+      </div>
+      <input type="range" id="xzVolSlider" min="0" max="100" value="70">
+    </div>
+    <div class="slider-box">
+      <div class="slider-top"><span>🎵 小爱音箱实时音量（云端直控）</span><span class="val" id="xaVolVal">--%</span></div>
+      <input type="range" id="xaVolSlider" min="1" max="100" value="15">
+    </div>
+    <div class="slider-box" style="margin-bottom:0">
+      <div class="slider-top"><span>🔒 小爱语音安全音量上限（默认15，可自由放开）</span><span class="val" id="xaMaxVal">15%</span></div>
+      <input type="range" id="xaMaxSlider" min="1" max="100" value="15">
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <div class="card-hd">
       <span class="card-title">📡 Wi-Fi 无线 OTA 刷机</span>
       <span class="hint" id="otaHint">免数据线 · 选 xiaozhi.bin 直接上传</span>
     </div>
@@ -741,7 +857,7 @@ async function sendCmd(payload){
     });
     if(res.ok){
       state = await res.json();
-      setConn(true); syncUi();
+      setConn(true); syncUi(); syncAudioFromState();
     }
   }catch(e){ setConn(false); }
 }
@@ -794,7 +910,7 @@ async function pollState(){
     const res = await fetch('/api/led/state');
     if(res.ok){
       state = await res.json();
-      setConn(true); syncUi();
+      setConn(true); syncUi(); syncAudioFromState();
     }
   }catch(e){ setConn(false); }
 }
@@ -860,8 +976,69 @@ function init(){
   });
 
   setLayout(layout);
+  bindAudioSliders();
   pollState();
+  loadAudio(false);
   setInterval(pollState, 320);
+}
+let audioDragging = false;
+function syncAudioFromState(){
+  if(audioDragging) return;
+  if(typeof state.xiaozhi_volume === 'number'){
+    document.getElementById('xzVolSlider').value = state.xiaozhi_volume;
+    document.getElementById('xzVolVal').textContent = state.xiaozhi_volume + '%';
+  }
+  if(typeof state.xiaoai_max_volume === 'number'){
+    document.getElementById('xaMaxSlider').value = state.xiaoai_max_volume;
+    document.getElementById('xaMaxVal').textContent = state.xiaoai_max_volume + '%';
+  }
+}
+async function loadAudio(notify){
+  try{
+    const r = await fetch('/api/audio/state');
+    if(!r.ok) return;
+    const d = await r.json();
+    if(typeof d.xiaozhi_volume === 'number'){
+      document.getElementById('xzVolSlider').value = d.xiaozhi_volume;
+      document.getElementById('xzVolVal').textContent = d.xiaozhi_volume + '%';
+    }
+    if(typeof d.xiaoai_max_volume === 'number'){
+      document.getElementById('xaMaxSlider').value = d.xiaoai_max_volume;
+      document.getElementById('xaMaxVal').textContent = d.xiaoai_max_volume + '%';
+    }
+    if(d.xiaoai_online && d.xiaoai_volume >= 0){
+      document.getElementById('xaVolSlider').value = Math.max(1, d.xiaoai_volume);
+      document.getElementById('xaVolVal').textContent = d.xiaoai_volume + '%';
+      if(notify) showToast('小爱当前音量 ' + d.xiaoai_volume + '%');
+    } else if(notify){
+      showToast('读取小爱音量失败');
+    }
+  }catch(e){ if(notify) showToast('网络异常'); }
+}
+async function postAudio(payload, msg){
+  try{
+    const r = await fetch('/api/audio/set', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    const d = await r.json();
+    if(d.ok){
+      if(msg) showToast(msg);
+    } else showToast('调节失败');
+  }catch(e){ showToast('请求失败'); }
+}
+function setXzVol(v){
+  document.getElementById('xzVolSlider').value = v;
+  document.getElementById('xzVolVal').textContent = v + '%';
+  postAudio({xiaozhi_volume: v}, v===0 ? '小智已静音' : ('小智音量 ' + v + '%'));
+}
+function bindAudioSliders(){
+  const xz = document.getElementById('xzVolSlider');
+  xz.addEventListener('input', ()=>{ audioDragging=true; document.getElementById('xzVolVal').textContent = xz.value + '%'; });
+  xz.addEventListener('change', ()=>{ audioDragging=false; postAudio({xiaozhi_volume: parseInt(xz.value,10)}, '小智音量 ' + xz.value + '%'); });
+  const xa = document.getElementById('xaVolSlider');
+  xa.addEventListener('input', ()=>{ audioDragging=true; document.getElementById('xaVolVal').textContent = xa.value + '%'; });
+  xa.addEventListener('change', ()=>{ audioDragging=false; postAudio({xiaoai_volume: parseInt(xa.value,10)}, '小爱音量 ' + xa.value + '%'); });
+  const xm = document.getElementById('xaMaxSlider');
+  xm.addEventListener('input', ()=>{ audioDragging=true; document.getElementById('xaMaxVal').textContent = xm.value + '%'; });
+  xm.addEventListener('change', ()=>{ audioDragging=false; postAudio({xiaoai_max_volume: parseInt(xm.value,10)}, '小爱安全上限已保存: ' + xm.value + '%'); });
 }
 function uploadOta(){
   const inp = document.getElementById('otaFile');

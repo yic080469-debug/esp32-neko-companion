@@ -418,7 +418,7 @@ private:
 
         mcp_server.AddTool(
             "self.xiaoai.music",
-            "Control the XiaoAi smart speaker (小爱音箱) via local XiaoMusic server to play songs, play playlists, skip tracks, stop playback, change play mode, adjust XiaoAi volume (safety-capped at 1-15), check currently playing song, or list playlists. Use this whenever the user asks to play music/songs on XiaoAi or asks XiaoAi to play a song. action: 'play' (query=song name, auto-searches local & Bilibili), 'play_playlist' (query=playlist name), 'next', 'prev', 'stop', 'resume', 'mode' (query=单曲循环/全部循环/随机播放/顺序播放), 'volume' (volume=1-15), 'status', 'list_playlists', or 'set_server' (query=LAN IP or http://ip:8090).",
+            "Control the XiaoAi smart speaker (小爱音箱) via cloud XiaoMusic server to play songs, play playlists, skip tracks, stop playback, change play mode, adjust XiaoAi volume (respecting user-configured safety limit, default 15, adjustable 1-100 on :8080 web UI), check currently playing song, or list playlists. Use this whenever the user asks to play music/songs on XiaoAi or asks XiaoAi to play a song. action: 'play' (query=song name, auto-searches local & Bilibili), 'play_playlist' (query=playlist name), 'next', 'prev', 'stop', 'resume', 'mode' (query=单曲循环/全部循环/随机播放/顺序播放), 'volume' (volume=1-100), 'status', 'list_playlists', or 'set_server' (query=server URL).",
             PropertyList({Property("action", kPropertyTypeString),
                           Property("query", kPropertyTypeString, std::string("")),
                           Property("volume", kPropertyTypeInteger, -1, -1, 100)}),

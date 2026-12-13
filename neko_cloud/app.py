@@ -71,6 +71,7 @@ DEVICE_ALLOWED_PATHS = (
     "/playingmusic",
     "/device/stop",
     "/setvolume",
+    "/getvolume",
     "/musiclist",
     "/hub/api/morning-brief",
     "/hub/api/alarm/wakeup",
@@ -81,7 +82,7 @@ XIAOMUSIC_PORT = int(os.environ.get("XIAOMUSIC_PORT", "18090"))
 MAX_CACHED_CAPTURES = max(20, int(os.environ.get("MAX_CACHED_CAPTURES", "200")))
 COOKIE_NAME = "neko_cloud_session"
 SESSION_TTL_SEC = 30 * 24 * 3600
-MAX_SAFE_VOLUME = 15
+MAX_SAFE_VOLUME = 100
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 CAPTURES_DIR.mkdir(parents=True, exist_ok=True)
@@ -675,14 +676,30 @@ async def del_memory(mem_id: int) -> Any:
 @app.post("/api/settings", dependencies=[Depends(require_perm("hub_settings"))])
 async def update_settings(request: Request) -> Any:
     body = await request.json()
-    if "wakeup_volume" in body:
-        try:
-            body["wakeup_volume"] = str(max(1, min(int(body["wakeup_volume"]), MAX_SAFE_VOLUME)))
-        except (TypeError, ValueError):
-            body["wakeup_volume"] = str(MAX_SAFE_VOLUME)
+    for vk in ("max_xiaoai_volume", "wakeup_volume"):
+        if vk in body:
+            try:
+                body[vk] = str(max(1, min(int(body[vk]), MAX_SAFE_VOLUME)))
+            except (TypeError, ValueError):
+                body[vk] = "15"
     res = await _proxy_write("POST", "/api/settings", body)
     await _refresh_live_mirror(["settings", "morning_brief"])
     return res
+
+
+@app.get("/api/xiaoai/volume", dependencies=[Depends(require_perm("xiaomusic"))])
+async def get_xiaoai_volume() -> Any:
+    return await _proxy_write("GET", "/api/xiaoai/volume")
+
+
+@app.post("/api/xiaoai/volume", dependencies=[Depends(require_perm("xiaomusic"))])
+async def set_xiaoai_volume(request: Request) -> Any:
+    body = await request.json()
+    try:
+        vol = max(1, min(int(body.get("volume")), 100))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="volume must be 1..100")
+    return await _proxy_write("POST", "/api/xiaoai/volume", {"volume": vol, "enforce_cap": False})
 
 
 @app.post("/api/alarm/wakeup", dependencies=[Depends(require_perm("hub_settings"))])

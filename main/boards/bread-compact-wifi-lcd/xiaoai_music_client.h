@@ -34,6 +34,53 @@ public:
     static constexpr const char* kDefaultApiToken = XIAOAI_DEFAULT_API_TOKEN;
     static constexpr int kMaxSafeVolume = 15;
 
+    static int GetMaxSafeVolume() {
+        Settings settings("xiaoai", false);
+        int cap = settings.GetInt("max_vol", kMaxSafeVolume);
+        return std::clamp(cap, 1, 100);
+    }
+
+    static int SetMaxSafeVolume(int cap) {
+        int clamped = std::clamp(cap, 1, 100);
+        Settings settings("xiaoai", true);
+        settings.SetInt("max_vol", clamped);
+        return clamped;
+    }
+
+    bool GetVolume(int& out_vol, int timeout_ms = 3500) {
+        out_vol = -1;
+        std::string resp;
+        int status = 0;
+        if (!HttpRequest("GET", GetBaseUrl() + "/getvolume?did=" + GetDid(), "", resp, status, timeout_ms)) {
+            return false;
+        }
+        CJsonUniquePtr parsed(cJSON_Parse(resp.c_str()));
+        if (!parsed || !cJSON_IsObject(parsed.get())) {
+            return false;
+        }
+        if (auto* v = cJSON_GetObjectItemCaseSensitive(parsed.get(), "volume"); cJSON_IsNumber(v)) {
+            out_vol = std::clamp(static_cast<int>(v->valuedouble), 0, 100);
+            return true;
+        }
+        return false;
+    }
+
+    bool SetVolume(int volume, bool enforce_cap, int& applied_out, int timeout_ms = 4000) {
+        int cap = enforce_cap ? GetMaxSafeVolume() : 100;
+        applied_out = std::clamp(volume, 1, cap);
+        CJsonUniquePtr body(cJSON_CreateObject());
+        if (!body) {
+            return false;
+        }
+        cJSON_AddStringToObject(body.get(), "did", GetDid().c_str());
+        cJSON_AddNumberToObject(body.get(), "volume", applied_out);
+        CJsonStringUniquePtr body_str(cJSON_PrintUnformatted(body.get()));
+        std::string resp;
+        int status = 0;
+        return HttpRequest("POST", GetBaseUrl() + "/setvolume",
+                           body_str ? body_str.get() : "{}", resp, status, timeout_ms);
+    }
+
     static std::string GetHubBaseUrl() {
         std::string url = GetBaseUrl();
         size_t scheme_end = url.find("://");
@@ -237,7 +284,8 @@ public:
             if (volume < 1 || volume > 100) {
                 return MakeErrorJson("volume must be between 1 and 100");
             }
-            int safe_vol = std::min(volume, kMaxSafeVolume);
+            int cap = GetMaxSafeVolume();
+            int safe_vol = std::min(volume, cap);
             CJsonUniquePtr body(cJSON_CreateObject());
             if (!body) {
                 return MakeErrorJson("oom");
@@ -258,7 +306,7 @@ public:
             cJSON_AddBoolToObject(out.get(), "ok", true);
             cJSON_AddStringToObject(out.get(), "action", "volume");
             cJSON_AddNumberToObject(out.get(), "volume", safe_vol);
-            cJSON_AddNumberToObject(out.get(), "max_safe_volume", kMaxSafeVolume);
+            cJSON_AddNumberToObject(out.get(), "max_safe_volume", cap);
             CJsonStringUniquePtr json(cJSON_PrintUnformatted(out.get()));
             return json ? std::string(json.get()) : "{}";
         }

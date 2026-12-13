@@ -462,10 +462,20 @@
         <div id="brief-text" class="hidden" style="font-size:14px;line-height:1.65;margin-bottom:12px;">加载中...</div>
         <div class="row">
           <a id="xm-link" class="btn-link cyan hidden" href="#" target="_blank" rel="noopener">🎵 打开 XiaoMusic 远程点歌台</a>
-          <button id="btn-wakeup" class="sec live-only hidden" onclick="triggerWakeup()">▶ 安全音量播放起床歌单</button>
+          <button id="btn-wakeup" class="sec live-only hidden" onclick="triggerWakeup()">▶ 播放起床歌单</button>
+        </div>
+        <div id="xiaoai-vol-box" style="margin-top:12px;padding:12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:13px;font-weight:600;">🔊 小爱音箱实时音量</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong id="xiaoai-vol-val" style="color:#58c4dd;">--%</strong>
+              <button class="sm sec live-only" onclick="loadXiaoAiVol(true)" style="padding:3px 8px;font-size:12px;">刷新</button>
+            </div>
+          </div>
+          <input id="xiaoai-vol-slider" type="range" min="1" max="100" value="15" style="width:100%;accent-color:#58c4dd;" oninput="document.getElementById('xiaoai-vol-val').textContent=this.value+'%'" onchange="applyXiaoAiVol(this.value)" />
         </div>
         <div id="hub-settings-area" class="hidden">
-          <div class="grid3" style="margin-top:10px;">
+          <div class="grid2" style="margin-top:10px;">
             <div>
               <label>天气城市</label>
               <input id="cfg-city" placeholder="深圳" />
@@ -475,12 +485,16 @@
               <input id="cfg-playlist" placeholder="周杰伦" />
             </div>
             <div>
-              <label>起床音量 (≤15)</label>
-              <input id="cfg-vol" type="number" min="1" max="15" value="15" />
+              <label>起床音量 (1~100)</label>
+              <input id="cfg-vol" type="number" min="1" max="100" value="15" />
+            </div>
+            <div>
+              <label>小爱安全音量上限 (1~100)</label>
+              <input id="cfg-max-vol" type="number" min="1" max="100" value="15" />
             </div>
           </div>
           <div class="row" style="margin-top:10px;">
-            <button class="sm live-only" onclick="saveSettings()">保存早安设置</button>
+            <button class="sm live-only" onclick="saveSettings()">保存设置</button>
           </div>
         </div>
       </div>
@@ -1281,7 +1295,14 @@ function renderState(res) {
   const cfg = (data.settings || {}).settings || {};
   if (cfg.city) document.getElementById("cfg-city").value = cfg.city;
   if (cfg.wakeup_playlist) document.getElementById("cfg-playlist").value = cfg.wakeup_playlist;
-  if (cfg.wakeup_volume) document.getElementById("cfg-vol").value = Math.min(15, Number(cfg.wakeup_volume) || 15);
+  if (cfg.wakeup_volume) document.getElementById("cfg-vol").value = Math.max(1, Math.min(100, Number(cfg.wakeup_volume) || 15));
+  if (cfg.max_xiaoai_volume) document.getElementById("cfg-max-vol").value = Math.max(1, Math.min(100, Number(cfg.max_xiaoai_volume) || 15));
+  if (hasPerm("xiaomusic") && res.xiaomusic_online) {
+    document.getElementById("xiaoai-vol-box").classList.remove("hidden");
+    loadXiaoAiVol(false);
+  } else {
+    document.getElementById("xiaoai-vol-box").classList.add("hidden");
+  }
 
   const canLedW = hasPerm("ledger_write");
   const lt = (data.ledger_today || {}).summary || {};
@@ -1376,12 +1397,31 @@ async function refreshAll(showToast = false) {
   } catch (e) { toast(e.message); }
 }
 
+async function loadXiaoAiVol(showToast = false) {
+  try {
+    const r = await api("/api/xiaoai/volume");
+    if (r.ok && r.volume != null) {
+      document.getElementById("xiaoai-vol-slider").value = r.volume;
+      document.getElementById("xiaoai-vol-val").textContent = r.volume + "%";
+      if (showToast) toast("当前小爱音量: " + r.volume + "%");
+    }
+  } catch (e) { if (showToast) toast(e.message); }
+}
+async function applyXiaoAiVol(val) {
+  const v = Math.max(1, Math.min(100, Number(val) || 15));
+  try {
+    const r = await api("/api/xiaoai/volume", { method: "POST", body: JSON.stringify({ volume: v }) });
+    if (r.ok) toast("小爱音量已设为 " + v + "%");
+    else toast("设置失败");
+  } catch (e) { toast(e.message); }
+}
 async function saveSettings() {
   const city = document.getElementById("cfg-city").value.trim() || "深圳";
   const wakeup_playlist = document.getElementById("cfg-playlist").value.trim() || "周杰伦";
-  const wakeup_volume = String(Math.max(1, Math.min(15, Number(document.getElementById("cfg-vol").value) || 15)));
+  const max_xiaoai_volume = String(Math.max(1, Math.min(100, Number(document.getElementById("cfg-max-vol").value) || 15)));
+  const wakeup_volume = String(Math.max(1, Math.min(Number(max_xiaoai_volume), Number(document.getElementById("cfg-vol").value) || 15)));
   try {
-    await api("/api/settings", { method: "POST", body: JSON.stringify({ city, wakeup_playlist, wakeup_volume }) });
+    await api("/api/settings", { method: "POST", body: JSON.stringify({ city, wakeup_playlist, wakeup_volume, max_xiaoai_volume }) });
     toast("设置已保存");
     await refreshAll(false);
   } catch (e) { toast(e.message); }

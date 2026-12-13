@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-MAX_SAFE_VOLUME = 15
+MAX_SAFE_VOLUME = 100
 
 DEFAULT_SETTINGS: dict[str, str] = {
     "city": "深圳",

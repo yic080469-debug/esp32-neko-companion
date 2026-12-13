@@ -200,6 +200,20 @@ async def get_playlists() -> dict[str, Any]:
     return await xiaoai.list_playlists()
 
 
+@app.get("/api/xiaoai/volume")
+async def get_xiaoai_volume() -> dict[str, Any]:
+    return await xiaoai.get_volume()
+
+
+@app.post("/api/xiaoai/volume")
+async def set_xiaoai_volume(payload: dict[str, Any]) -> dict[str, Any]:
+    vol = payload.get("volume")
+    if vol is None:
+        raise HTTPException(status_code=400, detail="volume is required")
+    enforce_cap = bool(payload.get("enforce_cap", False))
+    return await xiaoai.set_volume(vol, enforce_cap=enforce_cap)
+
+
 @app.get("/api/ledger")
 async def list_ledger(period: str = "month", limit: int = 50) -> dict[str, Any]:
     return {
