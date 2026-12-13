@@ -6,8 +6,11 @@
 
 #include <cJSON.h>
 #include <cstring>
+#include <esp_heap_caps.h>
 #include <esp_http_server.h>
 #include <esp_log.h>
+#include <esp_ota_ops.h>
+#include <esp_system.h>
 #include <esp_timer.h>
 #include <functional>
 #include <string>
@@ -55,11 +58,11 @@ public:
         httpd_config_t config = HTTPD_DEFAULT_CONFIG();
         config.server_port = kPort;
         config.ctrl_port = 32769;
-        config.stack_size = 6144;
-        config.max_uri_handlers = 8;
+        config.stack_size = 8192;
+        config.max_uri_handlers = 14;
         config.lru_purge_enable = true;
-        config.recv_wait_timeout = 10;
-        config.send_wait_timeout = 10;
+        config.recv_wait_timeout = 30;
+        config.send_wait_timeout = 15;
 
         esp_err_t err = httpd_start(&server_, &config);
         if (err != ESP_OK) {
@@ -74,9 +77,13 @@ public:
             {"/api/led/state", HTTP_GET, HandleGetState, this},
             {"/api/led/set", HTTP_POST, HandleSetState, this},
             {"/api/led/test", HTTP_POST, HandleSolderTest, this},
+            {"/api/ota/upload", HTTP_POST, HandleOtaUpload, this},
+            {"/api/ota/url", HTTP_POST, HandleOtaUrl, this},
             {"/api/led/state", HTTP_OPTIONS, HandleOptions, this},
             {"/api/led/set", HTTP_OPTIONS, HandleOptions, this},
             {"/api/led/test", HTTP_OPTIONS, HandleOptions, this},
+            {"/api/ota/upload", HTTP_OPTIONS, HandleOptions, this},
+            {"/api/ota/url", HTTP_OPTIONS, HandleOptions, this},
         };
         for (const auto& r : routes) {
             httpd_register_uri_handler(server_, &r);
@@ -251,6 +258,115 @@ private:
         self->ring_.StartSolderTest();
         std::string out = BuildFullStatusJson(self);
         return httpd_resp_send(req, out.c_str(), out.size());
+    }
+
+    static esp_err_t HandleOtaUrl(httpd_req_t* req) {
+        AddCorsHeaders(req);
+        httpd_resp_set_type(req, "application/json");
+        int total = req->content_len;
+        if (total <= 0 || total > 1024) {
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid body length\"}");
+        }
+        std::string body(total, '\0');
+        int off = 0;
+        while (off < total) {
+            int got = httpd_req_recv(req, body.data() + off, total - off);
+            if (got <= 0) {
+                if (got == HTTPD_SOCK_ERR_TIMEOUT) continue;
+                httpd_resp_set_status(req, "408 Request Timeout");
+                return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"recv timeout\"}");
+            }
+            off += got;
+        }
+        cJSON* root = cJSON_Parse(body.c_str());
+        std::string url;
+        if (root != nullptr) {
+            cJSON* item = cJSON_GetObjectItemCaseSensitive(root, "url");
+            if (cJSON_IsString(item) && item->valuestring != nullptr) {
+                url = item->valuestring;
+            }
+            cJSON_Delete(root);
+        }
+        if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) {
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"url must start with http:// or https://\"}");
+        }
+        ESP_LOGI(kTag, "Web OTA URL requested: %s", url.c_str());
+        Application::GetInstance().Schedule([url]() {
+            Application::GetInstance().UpgradeFirmware(url, "WebOTA");
+        });
+        return httpd_resp_sendstr(req, "{\"ok\":true,\"message\":\"OTA upgrade started, device will reboot\"}");
+    }
+
+    static esp_err_t HandleOtaUpload(httpd_req_t* req) {
+        AddCorsHeaders(req);
+        httpd_resp_set_type(req, "application/json");
+        int total = req->content_len;
+        if (total < 65536 || total > 0x3f0000) {
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid firmware size\"}");
+        }
+        const esp_partition_t* update_part = esp_ota_get_next_update_partition(nullptr);
+        if (update_part == nullptr) {
+            httpd_resp_set_status(req, "500 Internal Server Error");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"no ota partition\"}");
+        }
+        esp_ota_handle_t ota_handle = 0;
+        esp_err_t err = esp_ota_begin(update_part, OTA_WITH_SEQUENTIAL_WRITES, &ota_handle);
+        if (err != ESP_OK) {
+            httpd_resp_set_status(req, "500 Internal Server Error");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"esp_ota_begin failed\"}");
+        }
+        char* buf = static_cast<char*>(heap_caps_malloc(4096, MALLOC_CAP_INTERNAL));
+        if (buf == nullptr) {
+            esp_ota_abort(ota_handle);
+            httpd_resp_set_status(req, "500 Internal Server Error");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"oom\"}");
+        }
+        ESP_LOGI(kTag, "Web OTA upload start: %d bytes -> %s", total, update_part->label);
+        int remaining = total;
+        bool ok = true;
+        while (remaining > 0) {
+            int want = remaining < 4096 ? remaining : 4096;
+            int got = httpd_req_recv(req, buf, want);
+            if (got <= 0) {
+                if (got == HTTPD_SOCK_ERR_TIMEOUT) continue;
+                ok = false;
+                break;
+            }
+            if (esp_ota_write(ota_handle, buf, got) != ESP_OK) {
+                ok = false;
+                break;
+            }
+            remaining -= got;
+        }
+        heap_caps_free(buf);
+        if (!ok) {
+            esp_ota_abort(ota_handle);
+            httpd_resp_set_status(req, "500 Internal Server Error");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"upload or flash write failed\"}");
+        }
+        if (esp_ota_end(ota_handle) != ESP_OK) {
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"firmware validation failed\"}");
+        }
+        if (esp_ota_set_boot_partition(update_part) != ESP_OK) {
+            httpd_resp_set_status(req, "500 Internal Server Error");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"set boot partition failed\"}");
+        }
+        ESP_LOGI(kTag, "Web OTA upload OK (%d bytes), rebooting...", total);
+        httpd_resp_sendstr(req, "{\"ok\":true,\"message\":\"OTA flashed, rebooting now\"}");
+        esp_timer_handle_t reboot_timer = nullptr;
+        esp_timer_create_args_t targs = {};
+        targs.callback = [](void*) { esp_restart(); };
+        targs.name = "web_ota_reboot";
+        if (esp_timer_create(&targs, &reboot_timer) == ESP_OK) {
+            esp_timer_start_once(reboot_timer, 800 * 1000);
+        } else {
+            esp_restart();
+        }
+        return ESP_OK;
     }
 
     static constexpr const char kHtmlPage[] = R"NEKOHTML(<!DOCTYPE html>
@@ -466,6 +582,17 @@ input[type=color]{
       <span class="hint">也可语音对星瞳说「把灯环调成粉色呼吸灯」</span>
     </div>
     <div class="modes" id="modesGrid"></div>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <div class="card-hd">
+      <span class="card-title">📡 Wi-Fi 无线 OTA 刷机</span>
+      <span class="hint" id="otaHint">免数据线 · 选 xiaozhi.bin 直接上传</span>
+    </div>
+    <div class="btn-row" style="align-items:center">
+      <input type="file" id="otaFile" accept=".bin" style="flex:1;font-size:12px;color:#cbd5e1">
+      <button class="btn primary" id="otaBtn" onclick="uploadOta()" style="flex:0 0 auto">上传刷机</button>
+    </div>
   </section>
 </div>
 <div class="toast" id="toast"></div>
@@ -735,6 +862,35 @@ function init(){
   setLayout(layout);
   pollState();
   setInterval(pollState, 320);
+}
+function uploadOta(){
+  const inp = document.getElementById('otaFile');
+  const btn = document.getElementById('otaBtn');
+  const hint = document.getElementById('otaHint');
+  if(!inp.files || !inp.files[0]){ showToast('请先选择 xiaozhi.bin'); return; }
+  const f = inp.files[0];
+  btn.disabled = true;
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/ota/upload', true);
+  xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+  xhr.upload.onprogress = (e)=>{
+    if(e.lengthComputable){
+      const pct = Math.round(e.loaded * 100 / e.total);
+      hint.textContent = '上传写入中 ' + pct + '%...';
+    }
+  };
+  xhr.onload = ()=>{
+    btn.disabled = false;
+    if(xhr.status === 200){
+      hint.textContent = '✅ 刷机成功，设备重启中...';
+      showToast('OTA 刷机成功，正在重启');
+    } else {
+      hint.textContent = '❌ 失败: ' + xhr.responseText;
+      showToast('OTA 失败');
+    }
+  };
+  xhr.onerror = ()=>{ btn.disabled = false; hint.textContent = '❌ 网络中断'; };
+  xhr.send(f);
 }
 init();
 </script>
