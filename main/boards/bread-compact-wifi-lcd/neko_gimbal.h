@@ -26,6 +26,9 @@ public:
     static constexpr int kTiltMax = 140;
     static constexpr int kTiltCenter = 90;
 
+    static constexpr bool kInvertPan = false;
+    static constexpr bool kInvertTilt = true; // 适配当前云台俯仰舵机安装方向：>90°=抬头，<90°=低头
+
     static constexpr int kMinPulseUs = 500;
     static constexpr int kMaxPulseUs = 2500;
     static constexpr int kPeriodUs = 20000;
@@ -271,11 +274,17 @@ private:
     TaskHandle_t task_handle_ = nullptr;
     mutable std::mutex mutex_;
 
-    static uint32_t AngleToDuty(float deg) {
+    static uint32_t AngleToDuty(float deg, bool invert = false) {
         float clamped = std::clamp(deg, 0.0f, 180.0f);
+        if (invert) {
+            clamped = 180.0f - clamped;
+        }
         float pulse_us = kMinPulseUs + (clamped / 180.0f) * (kMaxPulseUs - kMinPulseUs);
         return static_cast<uint32_t>(std::lround((pulse_us / kPeriodUs) * kDutyMax));
     }
+
+    static uint32_t PanToDuty(float deg) { return AngleToDuty(deg, kInvertPan); }
+    static uint32_t TiltToDuty(float deg) { return AngleToDuty(deg, kInvertTilt); }
 
     static void SetChannelDuty(ledc_channel_t ch, uint32_t duty) {
         ledc_set_duty(LEDC_LOW_SPEED_MODE, ch, duty);
@@ -288,7 +297,7 @@ private:
         int64_t now = esp_timer_get_time();
         if (want_pan && !pan_energized_) {
             pan_energized_ = true;
-            SetChannelDuty(LEDC_CHANNEL_1, AngleToDuty(cur_pan_));
+            SetChannelDuty(LEDC_CHANNEL_1, PanToDuty(cur_pan_));
             if (want_tilt && !tilt_energized_) {
                 tilt_enable_after_us_ = now + 300 * 1000;
                 return;
@@ -297,7 +306,7 @@ private:
         if (want_tilt && !tilt_energized_) {
             tilt_energized_ = true;
             tilt_enable_after_us_ = 0;
-            SetChannelDuty(LEDC_CHANNEL_2, AngleToDuty(cur_tilt_));
+            SetChannelDuty(LEDC_CHANNEL_2, TiltToDuty(cur_tilt_));
         }
     }
 
@@ -325,7 +334,7 @@ private:
                     if (!self->tilt_energized_ && self->tilt_enable_after_us_ > 0 && now >= self->tilt_enable_after_us_) {
                         self->tilt_energized_ = true;
                         self->tilt_enable_after_us_ = 0;
-                        SetChannelDuty(LEDC_CHANNEL_2, AngleToDuty(self->cur_tilt_));
+                        SetChannelDuty(LEDC_CHANNEL_2, TiltToDuty(self->cur_tilt_));
                     }
 
                     float step = self->speed_dps_ * dt;
@@ -336,12 +345,12 @@ private:
                         if (std::fabs(dp) <= step) {
                             if (dp != 0.0f) {
                                 self->cur_pan_ = self->target_pan_;
-                                SetChannelDuty(LEDC_CHANNEL_1, AngleToDuty(self->cur_pan_));
+                                SetChannelDuty(LEDC_CHANNEL_1, PanToDuty(self->cur_pan_));
                                 moved = true;
                             }
                         } else {
                             self->cur_pan_ += (dp > 0.0f ? step : -step);
-                            SetChannelDuty(LEDC_CHANNEL_1, AngleToDuty(self->cur_pan_));
+                            SetChannelDuty(LEDC_CHANNEL_1, PanToDuty(self->cur_pan_));
                             moved = true;
                         }
                     }
@@ -351,12 +360,12 @@ private:
                         if (std::fabs(dtilt) <= step) {
                             if (dtilt != 0.0f) {
                                 self->cur_tilt_ = self->target_tilt_;
-                                SetChannelDuty(LEDC_CHANNEL_2, AngleToDuty(self->cur_tilt_));
+                                SetChannelDuty(LEDC_CHANNEL_2, TiltToDuty(self->cur_tilt_));
                                 moved = true;
                             }
                         } else {
                             self->cur_tilt_ += (dtilt > 0.0f ? step : -step);
-                            SetChannelDuty(LEDC_CHANNEL_2, AngleToDuty(self->cur_tilt_));
+                            SetChannelDuty(LEDC_CHANNEL_2, TiltToDuty(self->cur_tilt_));
                             moved = true;
                         }
                     }
