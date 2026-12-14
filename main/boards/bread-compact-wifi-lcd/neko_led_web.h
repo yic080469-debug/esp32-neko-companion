@@ -4,6 +4,7 @@
 #include "application.h"
 #include "audio_codec.h"
 #include "neko_desk_display.h"
+#include "neko_gimbal.h"
 #include "neko_led_ring.h"
 #include "settings.h"
 #include "xiaoai_music_client.h"
@@ -28,9 +29,10 @@ public:
 
     explicit NekoLedWebServer(NekoLedRing& ring) : ring_(ring) {}
 
-    void AttachDesk(NekoDeskDisplay* display, XiaoAiMusicClient* xiaoai) {
+    void AttachDesk(NekoDeskDisplay* display, XiaoAiMusicClient* xiaoai, NekoGimbal* gimbal = nullptr) {
         display_ = display;
         xiaoai_ = xiaoai;
+        gimbal_ = gimbal;
     }
 
     ~NekoLedWebServer() {
@@ -150,6 +152,7 @@ private:
     NekoLedRing& ring_;
     NekoDeskDisplay* display_ = nullptr;
     XiaoAiMusicClient* xiaoai_ = nullptr;
+    NekoGimbal* gimbal_ = nullptr;
     httpd_handle_t server_ = nullptr;
     esp_timer_handle_t watch_timer_ = nullptr;
     std::atomic<bool> start_scheduled_{false};
@@ -422,6 +425,9 @@ private:
             AddRawJsonField(root, "neko", self->display_->GetNekoStatusJson());
             AddRawJsonField(root, "kittens", self->display_->ManageKittens("list", 0, "random", 0));
         }
+        if (self->gimbal_ != nullptr) {
+            AddRawJsonField(root, "gimbal", self->gimbal_->GetStateJson());
+        }
         char* raw = cJSON_PrintUnformatted(root);
         std::string out = raw ? raw : base;
         if (raw) cJSON_free(raw);
@@ -519,6 +525,9 @@ private:
             AddRawJsonField(root, "memos", self->display_->ManageMemos("list", "", 0));
             AddRawJsonField(root, "neko", self->display_->GetNekoStatusJson());
             AddRawJsonField(root, "kittens", self->display_->ManageKittens("list", 0, "random", 0));
+        }
+        if (self->gimbal_ != nullptr) {
+            AddRawJsonField(root, "gimbal", self->gimbal_->GetStateJson());
         }
         char* raw = cJSON_PrintUnformatted(root);
         std::string out = raw ? raw : "{\"ok\":false}";
@@ -646,6 +655,16 @@ private:
                     self->display_->ShowNotification(toast, 3000);
                 }
             }
+        } else if (cmd == "gimbal_move" && self->gimbal_) {
+            int pan = GetIntField(root, "pan", -1);
+            int tilt = GetIntField(root, "tilt", -1);
+            int speed = GetIntField(root, "speed", 180);
+            self->gimbal_->MoveTo(pan, tilt, speed);
+            res = self->gimbal_->GetStateJson();
+        } else if (cmd == "gimbal_action" && self->gimbal_) {
+            std::string act = GetStrField(root, "action", "center");
+            bool ok = self->gimbal_->RunAction(act);
+            res = ok ? self->gimbal_->GetStateJson() : "{\"ok\":false,\"error\":\"unknown gimbal action\"}";
         } else {
             res = "{\"ok\":false,\"error\":\"unknown cmd\"}";
         }
@@ -841,6 +860,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
     <button class="tab" onclick="showTab('alarm',this)">⏰ 闹钟 & 番茄</button>
     <button class="tab" onclick="showTab('neko',this)">🐱 猫娘互动</button>
     <button class="tab" onclick="showTab('led',this)">🌈 9珠灯环</button>
+    <button class="tab" onclick="showTab('gimbal',this)">🤖 云台</button>
     <button class="tab" onclick="showTab('sys',this)">⚙️ 系统 & OTA</button>
   </div>
 
@@ -1062,6 +1082,46 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
     </section>
   </div>
 
+  <!-- TAB 4.5: GIMBAL (PAN17 / TILT18) -->
+  <div id="pane-gimbal" class="pane">
+    <div class="grid">
+      <section class="card">
+        <div class="card-hd">
+          <span class="card-title">🤖 双 MG90S 云台角度</span>
+          <span class="hint" id="gmbStat">90° / 90°</span>
+        </div>
+        <div class="sbox">
+          <div class="stop"><span>↔️ 水平旋转 PAN (GPIO17)</span><span class="val" id="panVal">90°</span></div>
+          <input type="range" id="panSlider" min="15" max="165" value="90">
+        </div>
+        <div class="sbox">
+          <div class="stop"><span>↕️ 上下俯仰 TILT (GPIO18)</span><span class="val" id="tiltVal">90°</span></div>
+          <input type="range" id="tiltSlider" min="45" max="140" value="90">
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn pri" onclick="gimbalAct('center_now','已锁定 90°/90° 装机中位')">🎯 一键 90° 归中（装支架用）</button>
+          <button class="btn" onclick="gimbalAct('relax','舵机已松力静音')">💤 松力静音</button>
+        </div>
+        <div class="hint" style="margin-top:8px">⚠️ 组装云台支架前，先插舵机线并点「一键 90° 归中」，等舵机停稳在 90° 后再扣上摆臂拧紧螺丝，防止转到限位扫齿！</div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd"><span class="card-title">🐾 猫娘头部快捷动作</span></div>
+        <div class="chips">
+          <button class="btn sm pri" onclick="gimbalAct('nod','点头~')">😊 点头</button>
+          <button class="btn sm pri" onclick="gimbalAct('shake','摇头~')">🙅 摇头</button>
+          <button class="btn sm" onclick="gimbalAct('curious','歪头卖萌~')">🐱 歪头卖萌</button>
+          <button class="btn sm" onclick="gimbalAct('scan','左右巡视~')">👀 巡视一圈</button>
+          <button class="btn sm" onclick="gimbalAct('look_left','往左看')">⬅️ 左看</button>
+          <button class="btn sm" onclick="gimbalAct('look_right','往右看')">➡️ 右看</button>
+          <button class="btn sm" onclick="gimbalAct('look_up','抬头看')">⬆️ 抬头</button>
+          <button class="btn sm" onclick="gimbalAct('look_down','低头看')">⬇️ 低头</button>
+          <button class="btn sm" onclick="gimbalAct('center','平滑回正')">🎯 平滑回正</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
   <!-- TAB 5: SYSTEM & OTA -->
   <div id="pane-sys" class="pane">
     <div class="grid">
@@ -1130,8 +1190,22 @@ function showTab(name,btn){
   document.querySelectorAll('.pane').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
   $('pane-'+name).classList.add('active'); btn.classList.add('active');
-  if(name==='alarm'||name==='neko') loadDesk();
+  if(name==='alarm'||name==='neko'||name==='gimbal') loadDesk();
   if(name==='desk'||name==='sys') loadAudio(false);
+}
+
+let gmbTimer=null, gmbDragging=false;
+function sendGimbalMove(pan,tilt){
+  clearTimeout(gmbTimer);
+  gmbTimer=setTimeout(()=>deskCmd({cmd:'gimbal_move',pan,tilt,speed:260}), 45);
+}
+async function gimbalAct(action, msg){
+  const d = await deskCmd({cmd:'gimbal_action',action}, msg);
+  if(d && typeof d.target_pan==='number'){
+    $('panSlider').value=d.target_pan; $('panVal').textContent=d.target_pan+'°';
+    $('tiltSlider').value=d.target_tilt; $('tiltVal').textContent=d.target_tilt+'°';
+    $('gmbStat').textContent=d.relaxed?'已松力静音':`${d.target_pan}° / ${d.target_tilt}°`;
+  }
 }
 
 async function deskCmd(payload, msg, refreshDesk){
@@ -1191,6 +1265,12 @@ async function loadDesk(){
     $('nekoMood').textContent = (nk.mood??0)+'%'; $('barMood').style.width = Math.min(100,nk.mood||0)+'%';
     const ks = (d.kittens && d.kittens.kittens) || [];
     $('kitCnt').textContent = `${ks.length} 只在场`;
+    const g = d.gimbal || {};
+    if(!gmbDragging && typeof g.pan==='number'){
+      $('panSlider').value=g.pan; $('panVal').textContent=g.pan+'°';
+      $('tiltSlider').value=g.tilt; $('tiltVal').textContent=g.tilt+'°';
+      $('gmbStat').textContent=g.relaxed?'已松力静音':`${g.pan}° / ${g.tilt}°`;
+    }
   }catch(e){}
 }
 
@@ -1300,6 +1380,11 @@ function init(){
   $('xaMaxSlider').onchange=()=>{audioDragging=false;postAudio({xiaoai_max_volume:+$('xaMaxSlider').value},'安全上限已保存: '+$('xaMaxSlider').value+'%');};
   $('lcdBrSlider').oninput=()=>{audioDragging=true;$('lcdBrVal').textContent=$('lcdBrSlider').value+'%';};
   $('lcdBrSlider').onchange=()=>{audioDragging=false;deskCmd({cmd:'set_brightness',brightness:+$('lcdBrSlider').value},'屏幕亮度 '+$('lcdBrSlider').value+'%');};
+
+  $('panSlider').oninput=()=>{gmbDragging=true;$('panVal').textContent=$('panSlider').value+'°';$('gmbStat').textContent=$('panSlider').value+'° / '+$('tiltSlider').value+'°';sendGimbalMove(+$('panSlider').value,+$('tiltSlider').value);};
+  $('panSlider').onchange=()=>{gmbDragging=false;deskCmd({cmd:'gimbal_move',pan:+$('panSlider').value,tilt:+$('tiltSlider').value,speed:220});};
+  $('tiltSlider').oninput=()=>{gmbDragging=true;$('tiltVal').textContent=$('tiltSlider').value+'°';$('gmbStat').textContent=$('panSlider').value+'° / '+$('tiltSlider').value+'°';sendGimbalMove(+$('panSlider').value,+$('tiltSlider').value);};
+  $('tiltSlider').onchange=()=>{gmbDragging=false;deskCmd({cmd:'gimbal_move',pan:+$('panSlider').value,tilt:+$('tiltSlider').value,speed:220});};
 
   setLayout(layout);
   pollState();

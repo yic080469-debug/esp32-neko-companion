@@ -4,6 +4,7 @@ cmake_minimum_required(VERSION 3.16)
 
 # Add this line to disable the specific warning
 add_compile_options(-Wno-missing-field-initializers)
+add_link_options(-Wl,--no-keep-memory -Wl,--reduce-memory-overheads)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # "Trim" the build. Include the minimal set of components, main, and anything it depends on.

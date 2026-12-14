@@ -13,6 +13,7 @@
 #include "settings.h"
 #include "xiaoai_music_client.h"
 #include "neko_led_ring.h"
+#include "neko_gimbal.h"
 #include "neko_led_web.h"
 
 #include <memory>
@@ -76,6 +77,7 @@ private:
     NekoDeskDisplay* display_;
     XiaoAiMusicClient xiaoai_music_;
     NekoLedRing led_ring_{LED_RING_GPIO};
+    NekoGimbal gimbal_{SERVO_PAN_GPIO, SERVO_TILT_GPIO};
     NekoLedWebServer led_web_{led_ring_};
 
     void AdjustVolume(int delta) {
@@ -457,6 +459,19 @@ private:
                 }
                 return res;
             });
+
+        mcp_server.AddTool(
+            "self.gimbal.control",
+            "Control the 2-DOF MG90S servo head gimbal (PAN on GPIO 17: 15-165 deg, TILT on GPIO 18: 45-140 deg, 90=center). Use whenever the user asks the catgirl to turn her head, nod, shake head, look left/right/up/down, act cute/curious, scan around, center/reset head, or relax servos. action: 'nod', 'shake', 'look_left', 'look_right', 'look_up', 'look_down', 'curious', 'scan', 'center', 'relax', 'move' (use pan/tilt angles), or 'status'.",
+            PropertyList({Property("action", kPropertyTypeString, std::string("nod")),
+                          Property("pan", kPropertyTypeInteger, -1, -1, 180),
+                          Property("tilt", kPropertyTypeInteger, -1, -1, 180)}),
+            [this](const PropertyList& properties) -> ReturnValue {
+                const auto& action = properties["action"].value<std::string>();
+                int pan = properties["pan"].value<int>();
+                int tilt = properties["tilt"].value<int>();
+                return gimbal_.ControlFromMcp(action, pan, tilt);
+            });
     }
 
 public:
@@ -466,7 +481,8 @@ public:
         InitializeSpi();
         InitializeLcdDisplay();
         led_ring_.Initialize();
-        led_web_.AttachDesk(display_, &xiaoai_music_);
+        gimbal_.Initialize();
+        led_web_.AttachDesk(display_, &xiaoai_music_, &gimbal_);
         display_->SetNightModeCallback([this](bool night) {
             led_ring_.SetNightSuppressed(night);
         });
