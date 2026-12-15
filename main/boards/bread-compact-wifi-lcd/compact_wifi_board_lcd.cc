@@ -14,6 +14,7 @@
 #include "xiaoai_music_client.h"
 #include "neko_led_ring.h"
 #include "neko_gimbal.h"
+#include "neko_chassis.h"
 #include "neko_led_web.h"
 
 #include <memory>
@@ -78,6 +79,7 @@ private:
     XiaoAiMusicClient xiaoai_music_;
     NekoLedRing led_ring_{LED_RING_GPIO};
     NekoGimbal gimbal_{SERVO_PAN_GPIO, SERVO_TILT_GPIO};
+    NekoChassis chassis_{CHASSIS_I2C_SDA_GPIO, CHASSIS_I2C_SCL_GPIO, CHASSIS_PCA9685_ADDR};
     NekoLedWebServer led_web_{led_ring_};
 
     void AdjustVolume(int delta) {
@@ -472,6 +474,19 @@ private:
                 int tilt = properties["tilt"].value<int>();
                 return gimbal_.ControlFromMcp(action, pan, tilt);
             });
+
+        mcp_server.AddTool(
+            "self.chassis.control",
+            "Control the 4WD N20 robot car chassis via PCA9685 (I2C 0x40 on GPIO8/38) + TB6612FNG. Use whenever the user asks the robot car to move forward/backward, turn left/right, spin around, dance/wiggle, test wheels, stop, or check chassis status. action: 'forward', 'backward', 'left', 'right', 'spin_left', 'spin_right', 'wiggle', 'dance', 'stop', 'test_left', 'test_right', 'reprobe', or 'status'. speed: 25-100 (optional, -1 uses default max speed). duration_ms: 150-5000 (optional, -1 uses default).",
+            PropertyList({Property("action", kPropertyTypeString, std::string("forward")),
+                          Property("speed", kPropertyTypeInteger, -1, -1, 100),
+                          Property("duration_ms", kPropertyTypeInteger, -1, -1, 5000)}),
+            [this](const PropertyList& properties) -> ReturnValue {
+                const auto& action = properties["action"].value<std::string>();
+                int speed = properties["speed"].value<int>();
+                int duration_ms = properties["duration_ms"].value<int>();
+                return chassis_.ControlFromMcp(action, speed, duration_ms);
+            });
     }
 
 public:
@@ -482,7 +497,8 @@ public:
         InitializeLcdDisplay();
         led_ring_.Initialize();
         gimbal_.Initialize();
-        led_web_.AttachDesk(display_, &xiaoai_music_, &gimbal_);
+        chassis_.Initialize();
+        led_web_.AttachDesk(display_, &xiaoai_music_, &gimbal_, &chassis_);
         display_->SetNightModeCallback([this](bool night) {
             led_ring_.SetNightSuppressed(night);
         });

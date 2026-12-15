@@ -5,6 +5,7 @@
 #include "audio_codec.h"
 #include "neko_desk_display.h"
 #include "neko_gimbal.h"
+#include "neko_chassis.h"
 #include "neko_led_ring.h"
 #include "settings.h"
 #include "xiaoai_music_client.h"
@@ -29,10 +30,12 @@ public:
 
     explicit NekoLedWebServer(NekoLedRing& ring) : ring_(ring) {}
 
-    void AttachDesk(NekoDeskDisplay* display, XiaoAiMusicClient* xiaoai, NekoGimbal* gimbal = nullptr) {
+    void AttachDesk(NekoDeskDisplay* display, XiaoAiMusicClient* xiaoai,
+                    NekoGimbal* gimbal = nullptr, NekoChassis* chassis = nullptr) {
         display_ = display;
         xiaoai_ = xiaoai;
         gimbal_ = gimbal;
+        chassis_ = chassis;
     }
 
     ~NekoLedWebServer() {
@@ -153,6 +156,7 @@ private:
     NekoDeskDisplay* display_ = nullptr;
     XiaoAiMusicClient* xiaoai_ = nullptr;
     NekoGimbal* gimbal_ = nullptr;
+    NekoChassis* chassis_ = nullptr;
     httpd_handle_t server_ = nullptr;
     esp_timer_handle_t watch_timer_ = nullptr;
     std::atomic<bool> start_scheduled_{false};
@@ -428,6 +432,9 @@ private:
         if (self->gimbal_ != nullptr) {
             AddRawJsonField(root, "gimbal", self->gimbal_->GetStateJson());
         }
+        if (self->chassis_ != nullptr) {
+            AddRawJsonField(root, "chassis", self->chassis_->GetStateJson());
+        }
         char* raw = cJSON_PrintUnformatted(root);
         std::string out = raw ? raw : base;
         if (raw) cJSON_free(raw);
@@ -528,6 +535,9 @@ private:
         }
         if (self->gimbal_ != nullptr) {
             AddRawJsonField(root, "gimbal", self->gimbal_->GetStateJson());
+        }
+        if (self->chassis_ != nullptr) {
+            AddRawJsonField(root, "chassis", self->chassis_->GetStateJson());
         }
         char* raw = cJSON_PrintUnformatted(root);
         std::string out = raw ? raw : "{\"ok\":false}";
@@ -665,6 +675,30 @@ private:
             std::string act = GetStrField(root, "action", "center");
             bool ok = self->gimbal_->RunAction(act);
             res = ok ? self->gimbal_->GetStateJson() : "{\"ok\":false,\"error\":\"unknown gimbal action\"}";
+        } else if (cmd == "car_drive" && self->chassis_) {
+            int throttle = GetIntField(root, "throttle", 0);
+            int steer = GetIntField(root, "steer", 0);
+            self->chassis_->Drive(throttle, steer);
+            res = self->chassis_->GetStateJson();
+        } else if (cmd == "car_stop" && self->chassis_) {
+            self->chassis_->Stop();
+            res = self->chassis_->GetStateJson();
+        } else if (cmd == "car_action" && self->chassis_) {
+            std::string act = GetStrField(root, "action", "stop");
+            int spd = GetIntField(root, "speed", -1);
+            int dur = GetIntField(root, "duration_ms", -1);
+            bool ok = self->chassis_->RunAction(act, spd, dur);
+            res = ok ? self->chassis_->GetStateJson() : "{\"ok\":false,\"error\":\"unknown car action\"}";
+        } else if (cmd == "car_config" && self->chassis_) {
+            int inv_l = cJSON_HasObjectItem(root, "invert_left") ? (GetBoolField(root, "invert_left") ? 1 : 0) : -1;
+            int inv_r = cJSON_HasObjectItem(root, "invert_right") ? (GetBoolField(root, "invert_right") ? 1 : 0) : -1;
+            int swp = cJSON_HasObjectItem(root, "swap_lr") ? (GetBoolField(root, "swap_lr") ? 1 : 0) : -1;
+            int msp = GetIntField(root, "max_speed", -1);
+            self->chassis_->UpdateConfig(inv_l, inv_r, swp, msp);
+            res = self->chassis_->GetStateJson();
+        } else if (cmd == "car_reprobe" && self->chassis_) {
+            self->chassis_->Reprobe();
+            res = self->chassis_->GetStateJson();
         } else {
             res = "{\"ok\":false,\"error\":\"unknown cmd\"}";
         }
@@ -840,6 +874,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .mode-btn.active{background:linear-gradient(135deg,rgba(255,105,180,.28),rgba(168,85,247,.28));border-color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(16px);background:rgba(20,16,36,.95);border:1px solid var(--acc);color:#fff;padding:8px 16px;border-radius:999px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:99}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.joy-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.joy-pad{width:190px;height:190px;border-radius:50%;position:relative;touch-action:none;user-select:none;background:radial-gradient(circle,rgba(168,85,247,.16),rgba(15,12,28,.9));border:2px solid var(--bd);box-shadow:inset 0 0 24px rgba(0,0,0,.5)}
+.joy-pad::before,.joy-pad::after{content:'';position:absolute;background:rgba(168,85,247,.22);pointer-events:none}
+.joy-pad::before{left:50%;top:12px;bottom:12px;width:1px;transform:translateX(-50%)}
+.joy-pad::after{top:50%;left:12px;right:12px;height:1px;transform:translateY(-50%)}
+.joy-knob{width:62px;height:62px;border-radius:50%;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#ff69b4,#a855f7);box-shadow:0 4px 16px rgba(255,105,180,.5);border:2px solid rgba(255,255,255,.7);pointer-events:none}
+.dpad{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;user-select:none;touch-action:none}
+.dpad .btn{height:54px;font-size:18px;padding:0;display:flex;align-items:center;justify-content:center}
+.chk{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--bd);font-size:12px;cursor:pointer}
+.chk input{width:15px;height:15px;accent-color:var(--acc)}
 </style>
 </head>
 <body>
@@ -849,7 +893,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       <div class="brand-dot"></div>
       <div>
         <h1>🐱 星瞳全能控制台</h1>
-        <div class="sub">ESP32-S3 桌宠 · 阿里云小爱 · 9珠灯环 · 无线 OTA</div>
+        <div class="sub">ESP32-S3 桌宠 · 赛博四驱战车 · 阿里云小爱 · 9珠灯环 · 无线 OTA</div>
       </div>
     </div>
     <div class="pill" id="connPill"><i></i><span id="connTxt">连接中...</span></div>
@@ -861,6 +905,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
     <button class="tab" onclick="showTab('neko',this)">🐱 猫娘互动</button>
     <button class="tab" onclick="showTab('led',this)">🌈 9珠灯环</button>
     <button class="tab" onclick="showTab('gimbal',this)">🤖 云台</button>
+    <button class="tab" onclick="showTab('car',this)">🚗 战车</button>
     <button class="tab" onclick="showTab('sys',this)">⚙️ 系统 & OTA</button>
   </div>
 
@@ -1122,7 +1167,60 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
     </div>
   </div>
 
-  <!-- TAB 5: SYSTEM & OTA -->
+  <!-- TAB 5: 4WD CAR -->
+  <div id="pane-car" class="pane">
+    <div class="grid">
+      <section class="card">
+        <div class="card-hd">
+          <span class="card-title">🚗 四驱战车虚拟摇杆（拖动手柄 / WASD / 蓝牙手柄）</span>
+          <span class="tag" id="carPcaTag">PCA9685 检测中...</span>
+        </div>
+        <div class="joy-wrap">
+          <div class="joy-pad" id="joyPad"><div class="joy-knob" id="joyKnob"></div></div>
+          <div class="hint" id="carTelemetry">左轮 0% · 右轮 0% · 松手自动急停</div>
+          <div class="dpad">
+            <div></div>
+            <button class="btn pri" onpointerdown="carHold(100,0)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">⬆️</button>
+            <div></div>
+            <button class="btn pri" onpointerdown="carHold(0,-85)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">⬅️</button>
+            <button class="btn err" onclick="carStop(true)">🛑</button>
+            <button class="btn pri" onpointerdown="carHold(0,85)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">➡️</button>
+            <div></div>
+            <button class="btn pri" onpointerdown="carHold(-100,0)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">⬇️</button>
+            <div></div>
+          </div>
+        </div>
+        <div class="hint" id="gpHint" style="margin-top:10px;text-align:center">🎮 蓝牙手柄未连接（连上手机/电脑后按任意键激活：左摇杆开车 · 右摇杆摇头 · B键急停）</div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd">
+          <span class="card-title">⚙️ 底盘校准 & 快捷测试</span>
+          <button class="btn sm" onclick="carReprobe()">🔍 重检 PCA9685</button>
+        </div>
+        <div class="sbox">
+          <div class="stop"><span>🏎️ 最高限速（防 5V 欠压重启）</span><span class="val" id="carMaxVal">75%</span></div>
+          <input type="range" id="carMaxSlider" min="25" max="100" value="75">
+        </div>
+        <div class="row" style="margin-top:8px;flex-wrap:wrap">
+          <label class="chk"><input type="checkbox" id="chkInvL" onchange="saveCarCfg()"> 左轮反向</label>
+          <label class="chk"><input type="checkbox" id="chkInvR" onchange="saveCarCfg()"> 右轮反向</label>
+          <label class="chk"><input type="checkbox" id="chkSwapLR" onchange="saveCarCfg()"> 左右轮互换</label>
+        </div>
+        <div class="chips" style="margin-top:10px">
+          <button class="btn sm" onclick="carAct('test_left','单测左轮 0.8s')">◀️ 单测左轮</button>
+          <button class="btn sm" onclick="carAct('test_right','单测右轮 0.8s')">▶️ 单测右轮</button>
+          <button class="btn sm pri" onclick="carAct('wiggle','猫娘开心扭一扭~')">💃 扭一扭</button>
+          <button class="btn sm" onclick="carAct('spin_left','原地左转一圈')">🔄 左转圈</button>
+          <button class="btn sm" onclick="carAct('spin_right','原地右转一圈')">🔁 右转圈</button>
+          <button class="btn sm err" onclick="carStop(true)">🛑 紧急刹车</button>
+        </div>
+        <div class="hint" style="margin-top:10px">💡 硬件接线：I2C <code>GPIO8(SDA)/GPIO38(SCL)</code> → <code>PCA9685(0x40)</code> → <code>CH0..5</code> 接 <code>TB6612</code>。若前进时某侧轮子反了，直接勾选上方「反向」秒修，不用拆线！</div>
+      </section>
+    </div>
+  </div>
+
+  <!-- TAB 6: SYSTEM & OTA -->
   <div id="pane-sys" class="pane">
     <div class="grid">
       <section class="card">
@@ -1190,7 +1288,8 @@ function showTab(name,btn){
   document.querySelectorAll('.pane').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
   $('pane-'+name).classList.add('active'); btn.classList.add('active');
-  if(name==='alarm'||name==='neko'||name==='gimbal') loadDesk();
+  if(name==='alarm'||name==='neko'||name==='gimbal'||name==='car') loadDesk();
+  if(name!=='car') carStop(false);
   if(name==='desk'||name==='sys') loadAudio(false);
 }
 
@@ -1271,7 +1370,139 @@ async function loadDesk(){
       $('tiltSlider').value=g.tilt; $('tiltVal').textContent=g.tilt+'°';
       $('gmbStat').textContent=g.relaxed?'已松力静音':`${g.pan}° / ${g.tilt}°`;
     }
+    const c = d.chassis || {};
+    if(typeof c.max_speed==='number'){
+      syncCarUi(c);
+    }
   }catch(e){}
+}
+
+/* 4WD Car Joystick, D-Pad, Keyboard & Gamepad */
+let carHoldTimer=null, carSendAt=0, carDriving=false, carMaxDragging=false, gpPan=90, gpTilt=90, gpActive=false;
+function syncCarUi(c){
+  if(!c) return;
+  const tag=$('carPcaTag');
+  if(tag){
+    tag.textContent = c.pca_online ? '✅ PCA9685 在线 (0x40)' : '⚠️ 未检测到 PCA9685 (GPIO8/38)';
+    tag.style.color = c.pca_online ? 'var(--ok)' : 'var(--warn)';
+  }
+  if(!carMaxDragging && typeof c.max_speed==='number'){
+    $('carMaxSlider').value=c.max_speed; $('carMaxVal').textContent=c.max_speed+'%';
+  }
+  if(typeof c.invert_left==='boolean') $('chkInvL').checked=c.invert_left;
+  if(typeof c.invert_right==='boolean') $('chkInvR').checked=c.invert_right;
+  if(typeof c.swap_lr==='boolean') $('chkSwapLR').checked=c.swap_lr;
+  if(typeof c.left==='number') $('carTelemetry').textContent=`左轮 ${c.left}% · 右轮 ${c.right}% · 状态: ${c.action||'idle'}`;
+}
+async function carSendDrive(throttle, steer, force){
+  const now=Date.now();
+  if(!force && now-carSendAt<80) return;
+  carSendAt=now;
+  $('carTelemetry').textContent=`油门 ${throttle}% · 转向 ${steer}%`;
+  const d = await deskCmd({cmd:'car_drive',throttle,steer});
+  if(d && typeof d.left==='number') syncCarUi(d);
+}
+async function carStop(notify){
+  clearInterval(carHoldTimer); carHoldTimer=null; carDriving=false;
+  const k=$('joyKnob'); if(k) k.style.transform='translate(-50%,-50%)';
+  const d = await deskCmd({cmd:'car_stop'}, notify?'🛑 战车已急停':'');
+  if(d) syncCarUi(d);
+}
+function carHold(th,st){
+  clearInterval(carHoldTimer);
+  carSendDrive(th,st,true);
+  carHoldTimer=setInterval(()=>carSendDrive(th,st,true), 200);
+}
+function carRelease(){
+  if(carHoldTimer){ clearInterval(carHoldTimer); carHoldTimer=null; carStop(false); }
+}
+async function carAct(action, msg){
+  const d = await deskCmd({cmd:'car_action',action}, msg);
+  if(d) syncCarUi(d);
+}
+async function carReprobe(){
+  const d = await deskCmd({cmd:'car_reprobe'});
+  if(d){ syncCarUi(d); showToast(d.pca_online?'✅ PCA9685 连接成功!':'⚠️ 未找到 0x40，检查 GPIO8/38 和 3.3V'); }
+}
+async function saveCarCfg(){
+  const d = await deskCmd({
+    cmd:'car_config',
+    invert_left:$('chkInvL').checked,
+    invert_right:$('chkInvR').checked,
+    swap_lr:$('chkSwapLR').checked,
+    max_speed:+$('carMaxSlider').value
+  }, '底盘校准已保存');
+  if(d) syncCarUi(d);
+}
+function initCarControls(){
+  const pad=$('joyPad'), knob=$('joyKnob');
+  if(pad && knob){
+    const R=62;
+    const updateJoy=(cx,cy)=>{
+      const rect=pad.getBoundingClientRect();
+      let dx=cx-(rect.left+rect.width/2), dy=cy-(rect.top+rect.height/2);
+      const dist=Math.hypot(dx,dy);
+      if(dist>R){dx=dx*R/dist; dy=dy*R/dist;}
+      knob.style.transform=`translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
+      const th=Math.round((-dy/R)*100), st=Math.round((dx/R)*100);
+      carSendDrive(Math.abs(th)<10?0:th, Math.abs(st)<10?0:st, false);
+    };
+    pad.addEventListener('pointerdown',e=>{carDriving=true;pad.setPointerCapture(e.pointerId);updateJoy(e.clientX,e.clientY);});
+    pad.addEventListener('pointermove',e=>{if(carDriving)updateJoy(e.clientX,e.clientY);});
+    const endJoy=()=>{if(carDriving){carDriving=false;carStop(false);}};
+    pad.addEventListener('pointerup',endJoy);
+    pad.addEventListener('pointercancel',endJoy);
+  }
+  $('carMaxSlider').oninput=()=>{carMaxDragging=true;$('carMaxVal').textContent=$('carMaxSlider').value+'%';};
+  $('carMaxSlider').onchange=()=>{carMaxDragging=false;saveCarCfg();};
+
+  const keys={};
+  const syncKeys=()=>{
+    if(!$('pane-car').classList.contains('active')) return;
+    let th=0,st=0;
+    if(keys['w']||keys['arrowup']) th+=100;
+    if(keys['s']||keys['arrowdown']) th-=100;
+    if(keys['a']||keys['arrowleft']) st-=85;
+    if(keys['d']||keys['arrowright']) st+=85;
+    if(th===0&&st===0) carStop(false); else carHold(th,st);
+  };
+  window.addEventListener('keydown',e=>{
+    if(!$('pane-car').classList.contains('active')) return;
+    if(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')) return;
+    const k=e.key.toLowerCase();
+    if(k===' '){e.preventDefault();carStop(true);return;}
+    if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){
+      e.preventDefault(); if(!keys[k]){keys[k]=true;syncKeys();}
+    }
+  });
+  window.addEventListener('keyup',e=>{
+    const k=e.key.toLowerCase();
+    if(keys[k]){delete keys[k];syncKeys();}
+  });
+
+  // HTML5 Gamepad API (Bluetooth/USB controllers: Left stick=Drive, Right stick=Gimbal, B=Stop, A=Wiggle)
+  let gpLastStop=false, gpLastBtnA=false;
+  setInterval(()=>{
+    const pads=navigator.getGamepads?navigator.getGamepads():[];
+    let gp=null; for(let i=0;i<pads.length;i++){if(pads[i]&&pads[i].connected){gp=pads[i];break;}}
+    if(!gp){if(gpActive){gpActive=false;$('gpHint').textContent='🎮 蓝牙手柄已断开';}return;}
+    if(!gpActive){gpActive=true;$('gpHint').textContent='🎮 手柄已连接: '+gp.id.slice(0,32);}
+    if(!$('pane-car').classList.contains('active')) return;
+    const dead=v=>Math.abs(v)<0.16?0:v;
+    const th=Math.round(-dead(gp.axes[1]||0)*100);
+    const st=Math.round(dead(gp.axes[0]||0)*100);
+    if(gp.buttons[1]&&gp.buttons[1].pressed){if(!gpLastStop){gpLastStop=true;carStop(true);}return;}
+    gpLastStop=false;
+    if(gp.buttons[0]&&gp.buttons[0].pressed){if(!gpLastBtnA){gpLastBtnA=true;carAct('wiggle','手柄触发扭一扭~');}}else gpLastBtnA=false;
+    if(th!==0||st!==0) carSendDrive(th,st,false);
+    else if(carSendAt>0 && Date.now()-carSendAt<500) carStop(false);
+    const rx=dead(gp.axes[2]||0), ry=dead(gp.axes[3]||0);
+    if(rx!==0||ry!==0){
+      gpPan=Math.max(15,Math.min(165,Math.round(gpPan-rx*6)));
+      gpTilt=Math.max(45,Math.min(140,Math.round(gpTilt-ry*5)));
+      sendGimbalMove(gpPan,gpTilt);
+    }
+  }, 95);
 }
 
 async function loadAudio(notify){
@@ -1387,6 +1618,7 @@ function init(){
   $('tiltSlider').onchange=()=>{gmbDragging=false;deskCmd({cmd:'gimbal_move',pan:+$('panSlider').value,tilt:+$('tiltSlider').value,speed:220});};
 
   setLayout(layout);
+  initCarControls();
   pollState();
   loadAudio(false);
   setInterval(pollState, 400);
