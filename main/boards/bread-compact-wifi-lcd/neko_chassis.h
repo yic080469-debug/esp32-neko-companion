@@ -29,6 +29,8 @@ public:
     static constexpr uint8_t kChPwmB = 3;
     static constexpr uint8_t kChBIn1 = 4;
     static constexpr uint8_t kChBIn2 = 5;
+    static constexpr uint8_t kChStby = 6; // 免焊接直供 TB6612 STBY (3.3V 常高)
+    static constexpr uint8_t kChVcc  = 7; // 免焊接直供 TB6612 VCC  (3.3V 常高, TB6612 逻辑电流仅 ~1mA)
 
     static constexpr int kDefaultMaxSpeed = 75;
     static constexpr int kMinMaxSpeed = 25;
@@ -359,6 +361,9 @@ private:
             for (uint8_t ch = 0; ch < 6; ++ch) {
                 ok = ok && SetChannelFullLocked(ch, false);
             }
+            // CH6(STBY) 与 CH7(VCC) 输出 3.3V 常高，支持零焊接直接用母对母杜邦线插接 TB6612
+            ok = ok && SetChannelFullLocked(kChStby, true);
+            ok = ok && SetChannelFullLocked(kChVcc, true);
         }
         pca_online_ = ok;
         if (ok) {
