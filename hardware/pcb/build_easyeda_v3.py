@@ -88,6 +88,9 @@ SCH_SPECS = [
     ("J_I2C_PCA",    U_HDR4M,  1360, 1340, 0,   False),
     ("J_I2C_EXT",    U_HDR4M,  1360, 1480, 0,   False),
     ("J_CAM_UART",   U_HDR4M,  1120, 1480, 0,   False),
+    # 5b. 应急万能备用排针 (非天线区)
+    ("J_PWR_BAK",    U_HDR6M,   260, 1340, 0,   False),
+    ("J_SPARE_IO",   U_HDR6M,   260, 1500, 0,   False),
     # 6. Decoupling Capacitors (0.1uF 104)
     ("C1",           U_CAP104,  300,  220, 90,  False),
     ("C2",           U_CAP104,  420,  220, 90,  False),
@@ -115,9 +118,12 @@ NET_MAP = {
     # J_S3_R1 = 原 Pin 1..11 (天线端); J_S3_R2 = 原 Pin 12..22 (USB-C端, 编号 1..11 对应 12..22)
     "J_S3_R1": {
         "1": "GND",
+        "2": "UART0_TX", # GPIO 43 (备用调试串口 TX)
+        "3": "UART0_RX", # GPIO 44 (备用调试串口 RX)
         "4": "CAM_TX",   # GPIO 1 -> ESP32-S3-CAM RX
         "5": "CAM_RX",   # GPIO 2 <- ESP32-S3-CAM TX
         "6": "LCD_BL", "7": "LCD_CS", "8": "LCD_DC",
+        "9": "SPARE_IO39", # GPIO 39 (最后一个安全空闲脚，备用第3舵机/蜂鸣器/ADC)
         "10": "I2C_SCL", # GPIO 38 (PCA9685 + 防跌落)
     },
     "J_S3_R2": {
@@ -176,6 +182,10 @@ NET_MAP = {
     "J_I2C_EXT": {"1": "GND", "2": "I2C_SCL", "3": "I2C_SDA", "4": "3V3"},
     # 独立视觉板 ESP32-S3-CAM 4P 接口 (方案 A 云台穿线)：1=5V_SERVO, 2=GND, 3=GPIO1(TX), 4=GPIO2(RX)
     "J_CAM_UART": {"1": "5V_SERVO", "2": "GND", "3": "CAM_TX", "4": "CAM_RX"},
+    # 万能备用电源排针 (6P): 5V_SERVO×2 / 5V / 3V3 / GND×2
+    "J_PWR_BAK": {"1": "5V_SERVO", "2": "5V_SERVO", "3": "5V", "4": "3V3", "5": "GND", "6": "GND"},
+    # 应急备用 GPIO + 串口排针 (6P): GPIO39 / TX0 / RX0 / 5V_SERVO / 3V3 / GND
+    "J_SPARE_IO": {"1": "SPARE_IO39", "2": "UART0_TX", "3": "UART0_RX", "4": "5V_SERVO", "5": "3V3", "6": "GND"},
     # 去耦电容
     "C1": {"1": "3V3", "2": "GND"},
     "C2": {"1": "3V3", "2": "GND"},
@@ -246,6 +256,9 @@ PCB_PLACEMENTS = {
     "J_TB_IN":      (3640, 2920, 270),  # 6P: CH0..CH5 直插
     "J_I2C_PCA":    (3640, 1080, 270),  # 4P: GND/SCL/SDA/3V3 (接 PCA9685)
     "J_I2C_EXT":    (3320, 1080, 270),  # 4P: 预留激光防跌落 VL53L0X
+    # 6. 非天线区万能备用电源 & 应急空闲 GPIO 排针（位于 J_LCD 左右两侧宽敞空位）
+    "J_PWR_BAK":    (960,  1120,   0),  # 6P: 5VS/5VS/5V/3V3/G/G
+    "J_SPARE_IO":   (2720, 1120,   0),  # 6P: IO39/TX0/RX0/5VS/3V3/G
 }
 
 SILKSCREENS = [
@@ -267,6 +280,8 @@ SILKSCREENS = [
     (3500, 1300, "I2C_PCA", 28),
     (3150, 1300, "I2C_EXT", 28),
     (1660,  960, "ST7789 LCD (G 3V SC DA RS DC CS BL)", 26),
+    (710,   980, "PWR_BAK: 5S 5S 5V 3V G G", 24),
+    (2470,  980, "SPARE: 39 TX RX 5S 3V G", 24),
     (280,  2560, "INMP441(3V3)", 28),
     (520,   520, "MAX98357A", 32),
     (110,   550, "AMP_PWR", 28),
@@ -549,16 +564,12 @@ return {{
                 raise RuntimeError(f"Auto-routing did not complete cleanly: {st}")
             break
 
-    # 7. 加粗电源与大电流电机铜线（按净空自动选最高无 DRC 冲突线宽）
+    # 7. 加粗电源与大电流电机铜线（按净空自动选最高无 DRC 冲突线宽；电机线逐段加粗保大电流）
     power_widths = [
         ("5V_SERVO", [25, 20, 16]),
         ("5V_ISO",   [25, 20, 16]),
         ("5V",       [22, 18, 15]),
         ("AMP_VIN",  [22, 18, 15]),
-        ("M_A1",     [25, 20, 16]),
-        ("M_A2",     [25, 20, 16]),
-        ("M_B1",     [25, 20, 16]),
-        ("M_B2",     [25, 20, 16]),
         ("3V3",      [18, 15]),
     ]
     for pnet, widths in power_widths:
@@ -581,6 +592,23 @@ if (applied === 10) {{
 return {{ pnet, segs: ids.length, applied }};
 """)["result"]
         print("Widen:", wres, flush=True)
+
+    for mnet in ("M_A1", "M_A2", "M_B1", "M_B2"):
+        mres = eda_eval(f"""
+const lines = await eda.pcb_PrimitiveLine.getAll({json.dumps(mnet)});
+const ids = (lines || []).map(l => l.getState_PrimitiveId());
+let okCnt = 0;
+for (const pid of ids) {{
+  await eda.pcb_PrimitiveLine.modify(pid, {{ lineWidth: 22 }});
+  if (!(await eda.pcb_Drc.check(false, false, false))) {{
+    await eda.pcb_PrimitiveLine.modify(pid, {{ lineWidth: 10 }});
+  }} else {{
+    okCnt++;
+  }}
+}}
+return {{ net: {json.dumps(mnet)}, total: ids.length, widened22mil: okCnt }};
+""")["result"]
+        print("WidenMotor:", mres, flush=True)
 
     # 8. 顶层+底层 GND 铺铜（严格避开右侧 Wi-Fi 天线净空区 X=2990..3838, Y=1480..2420）+ DRC 终检
     final = eda_eval(f"""

@@ -185,7 +185,7 @@ flowchart LR
   - `main/boards/bread-compact-wifi-lcd/`：板级配置、5 页桌搭 UI（含 `小爱音乐` 环形进度页）、猫娘桌宠引擎、20 个 MCP 工具（含 `self.xiaoai.music`）与 NVS 闹钟/便签/养成
   - `pc_mcp/`：Windows 电脑端无线 MCP 接入点（媒控、音量、锁屏息屏定时关机、软件与网站启动）
   - `scripts/gen_neko_emojis.py`：16 组大猫娘动作 GIF 与 6 色 Q 版小猫生成器
-  - `hardware/pcb/`：嘉立创自动生成脚本（`build_easyeda_v1.py` / `build_easyeda_v2.py` / **`build_easyeda_v3.py` 98×98mm 赛博战车零飞线一体板，含 TB6612 排母 + 4×KF301 电机螺丝端子 + 电源螺丝端子 + EC11 独立净空 + 摄像头 UART 预留，DRC 0 错**）与打样 Gerber
+  - `hardware/pcb/`：嘉立创自动生成脚本（`build_easyeda_v1.py` / `build_easyeda_v2.py` / **`build_easyeda_v3.py` 98×98mm 赛博战车零飞线一体板，41 器件含 TB6612 排母 + 4×KF301 电机螺丝端子 + 电源螺丝端子 + EC11 独立净空 + 摄像头 UART + 万能备用电源/GPIO39 应急口，DRC 0 错**）与打样 Gerber
   - `hardware/tests/`：MicroPython 屏幕与全硬件测试脚本
   - `hardware/ESP32猫娘移动机器人_3D装配与采购可视化.html`：交互式 3D 装配透视、可充电架构与增量采购工作台
   - `README.md`：项目主页说明文档（原上游文档归档为 `README_UPSTREAM.md`）
