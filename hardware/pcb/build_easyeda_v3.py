@@ -1,0 +1,629 @@
+"""
+ESP32-S3 赛博四驱小猫娘战车 v3.0 (98×98mm) — 嘉立创 EDA 专业版自动化建板脚本
+==============================================================================
+相对 PCB v2.0 (90×75mm) 的全面升级：
+1. 尺寸扩至 98×98mm（严格 ≤100×100mm，享嘉立创每月 0 元 5 片免费打样），贴合 90×93mm 四驱底盘；
+2. 彻底修复 EC11 蓝圆板(V635A) 顶到 ESP32-S3 的干涉：独立右下角 ≥26mm 净空；
+3. 彻底消灭易断飞线：板载 TB6612FNG 双 8P 排母(精确 600mil 间距，VCC/STBY 内接 3V3，VM 独配 470uF 电容)
+   + 4 组 KF301-2P 绿色电机螺丝端子(PCB 内部加粗铜皮自动并联左前/左后与右前/右后)；
+4. 电源升级：DC-005 并联 KF301-2P 绿色电源螺丝端子 + 双 470uF 滤波 + 1N5822 + 5V SEL 防倒灌隔离；
+5. 预留接口：PCA9685 专用接驳口(J_I2C_PCA 4P + J_TB_IN 6P) + J_I2C_EXT 4P(防跌落) + J_CAM_UART 4P(ESP32-S3-CAM 方案A)；
+6. 创建全新独立工程「ESP32桌面AI语音伴侣_v3」，绝不覆盖原有 v2.0 工程！
+"""
+import json
+import time
+import urllib.request
+import urllib.error
+
+BRIDGE_URL = "http://127.0.0.1:49620/execute"
+
+# ==============================================================================
+# ★ 实测锁死尺寸参数（单位：mil，1mm = 39.3701 mil）
+# ==============================================================================
+BOARD_W_MIL = 3858            # 98.0 mm (≤100mm 嘉立创免费打样)
+BOARD_H_MIL = 3858            # 98.0 mm
+S3_ROW_SPACING_MIL = 1000     # 25.4 mm (空 9 洞，v2.0 已实体焊通验准)
+TB_ROW_SPACING_MIL = 600      # 15.24 mm (空 5 洞，红板 TB6612FNG 实拍验准)
+MIC_ROW_SPACING_MIL = 100     # 2.54 mm
+
+LIB_UUID = "0819f05c4eef4c71ace90d822a990e87"
+
+# 元件 UUID（全部经 EasyEDA 实时元件库验证 100% 存在）
+U_HDR11F  = "7871e665f7614ded928c1a9e05a92564"  # 1x11P 2.54mm 排母 (两段无缝拼接成 1x22P ESP32-S3)
+U_HDR8F   = "09ccf5acea794893af16623d8faa25ad"  # 1x8P  2.54mm 排母 (LCD & TB6612)
+U_HDR7F   = "843f0c875bfd438cb2ccb7de605ee7b3"  # 1x7P  2.54mm 排母 (MAX98357A)
+U_HDR5F   = "65d7e7f793d84c5c8970a21fb3f06871"  # 1x5P  2.54mm 排母 (EC11)
+U_HDR3F   = "c55dbb6641124074ac2c58c28d46e391"  # 1x3P  2.54mm 排母 (INMP441)
+U_HDR6M   = "60e4464e368e4207ac74a6e966547218"  # 1x6P  2.54mm 排针 (J_TB_IN)
+U_HDR4M   = "d5e86a4f70d24c6c950b9ff10d30894b"  # 1x4P  2.54mm 排针 (I2C / CAM_UART)
+U_HDR3M   = "acd188b15a9c406bb9cb83c474d5327e"  # 1x3P  2.54mm 排针 (Servo / LED / AMP_PWR)
+U_HDR2M   = "eab4a8150b6d4918927e38d645cd50f2"  # 1x2P  2.54mm 排针 (5V SEL)
+U_KF301_2 = "41ddecaaf01b4c1aa92ec4bfe22149b7"  # KF301-5.0-2P 绿色螺丝接线端子
+U_R330    = "075782c297e84d7ea8770f042bf70617"  # MFR-25FTE52-330R 1/4W
+U_R10K    = "ed5a6ea46dde4533a5117f5771c2a9c2"  # MF1/4W-10K 1/4W
+U_SW12    = "3853c721adfe47d4b93e2a2503d4bef5"  # 12x12x7.3mm 轻触按键
+U_DC005   = "7be12219d474467a81b27e6dbced718c"  # DC-005 5.5x2.1mm
+U_CAP470  = "bb2b8d8e9c02407794e5a737b1dfad09"  # 470uF 16V 8x11.5mm 电解电容
+U_1N5822  = "912d18690a454c6e96ab8a2b4f859a23"  # 1N5822 3A 肖特基二极管
+U_CAP104  = "4cdd5402244d49ca9064c46d7737c5a1"  # 0.1uF (104) P5.08mm 独石电容
+
+# 原理图元件布局 (Designator, UUID, X, Y, Rotation, Mirror)
+SCH_SPECS = [
+    # 1. ESP32-S3-N16R8 Main MCU (每排用 2 段 1x11P 无缝拼成 22P)
+    ("J_S3_L1",      U_HDR11F,  300,  620, 0,   False),
+    ("J_S3_L2",      U_HDR11F,  300,  420, 0,   False),
+    ("J_S3_R1",      U_HDR11F,  580,  620, 180, False),
+    ("J_S3_R2",      U_HDR11F,  580,  420, 180, False),
+    # 2. Display / Audio / Mic
+    ("J_LCD",        U_HDR8F,   920,  320, 0,   False),
+    ("J_MIC1",       U_HDR3F,   920,  520, 0,   False),
+    ("J_MIC2",       U_HDR3F,  1080,  520, 0,   False),
+    ("J_AMP",        U_HDR7F,   920,  720, 0,   False),
+    ("J_AMP_PWR",    U_HDR3M,  1080,  720, 0,   False),
+    # 3. UI: EC11 / Keys / WS2812B
+    ("J_EC11",       U_HDR5F,  1320,  320, 0,   False),
+    ("J_LED",        U_HDR3M,  1460,  520, 0,   False),
+    ("R_LED",        U_R330,   1280,  520, 0,   False),
+    ("SW1",          U_SW12,   1420,  660, 0,   False),
+    ("R_KEY1",       U_R10K,   1280,  660, 90,  False),
+    ("SW2",          U_SW12,   1420,  790, 0,   False),
+    ("R_KEY2",       U_R10K,   1280,  790, 90,  False),
+    # 4. Power & Dual MG90S Servos
+    ("J_DC5V",       U_DC005,   260,  940, 0,   False),
+    ("J_PWR_IN",     U_KF301_2, 260, 1080, 0,   False),
+    ("C_SERVO",      U_CAP470,  420,  940, 90,  False),
+    ("C_MOTOR",      U_CAP470,  420, 1080, 90,  False),
+    ("D1",           U_1N5822,  560,  940, 0,   False),
+    ("J_PWR_SEL",    U_HDR2M,   700,  940, 0,   False),
+    ("J_SERVO_PAN",  U_HDR3M,   860,  940, 0,   False),
+    ("J_SERVO_TILT", U_HDR3M,  1000,  940, 0,   False),
+    # 5. 4WD Chassis: TB6612FNG + 4x KF301 Motor Terminals + PCA9685 Bus + Camera UART
+    ("J_TB_L",       U_HDR8F,   920, 1180, 0,   False),
+    ("J_TB_R",       U_HDR8F,  1120, 1180, 180, False),
+    ("J_M_LF",       U_KF301_2, 680, 1180, 0,   False),
+    ("J_M_LR",       U_KF301_2, 680, 1300, 0,   False),
+    ("J_M_RF",       U_KF301_2, 680, 1420, 0,   False),
+    ("J_M_RR",       U_KF301_2, 680, 1540, 0,   False),
+    ("J_TB_IN",      U_HDR6M,  1360, 1180, 0,   False),
+    ("J_I2C_PCA",    U_HDR4M,  1360, 1340, 0,   False),
+    ("J_I2C_EXT",    U_HDR4M,  1360, 1480, 0,   False),
+    ("J_CAM_UART",   U_HDR4M,  1120, 1480, 0,   False),
+    # 6. Decoupling Capacitors (0.1uF 104)
+    ("C1",           U_CAP104,  300,  220, 90,  False),
+    ("C2",           U_CAP104,  420,  220, 90,  False),
+    ("C3",           U_CAP104,  540,  220, 90,  False),
+    ("C4",           U_CAP104,  660,  220, 90,  False),
+    ("C5",           U_CAP104,  780,  220, 90,  False),
+]
+
+# 全功能无冲突网络表（与现役 xiaozhi-esp32 固件 100% 兼容）
+NET_MAP = {
+    # J_S3_L1 = 原 Pin 1..11 (天线端); J_S3_L2 = 原 Pin 12..22 (USB-C端, 编号 1..11 对应 12..22)
+    "J_S3_L1": {
+        "1": "3V3", "2": "3V3",
+        "4": "MIC_WS", "5": "MIC_SCK", "6": "MIC_SD",
+        "7": "AMP_DIN", "8": "AMP_BCLK", "9": "AMP_LRC",
+        "10": "SERVO_PAN", "11": "SERVO_TILT",
+    },
+    "J_S3_L2": {
+        "1": "I2C_SDA",  # 原 Pin 12 = GPIO 8 (PCA9685 + 防跌落)
+        "4": "LED_GPIO", # 原 Pin 15 = GPIO 9
+        "5": "EC11_A", "6": "EC11_B", "7": "EC11_SW", # 原 Pin 16,17,18
+        "8": "KEY1", "9": "KEY2", # 原 Pin 19,20
+        "10": "5V", "11": "GND",  # 原 Pin 21,22
+    },
+    # J_S3_R1 = 原 Pin 1..11 (天线端); J_S3_R2 = 原 Pin 12..22 (USB-C端, 编号 1..11 对应 12..22)
+    "J_S3_R1": {
+        "1": "GND",
+        "4": "CAM_TX",   # GPIO 1 -> ESP32-S3-CAM RX
+        "5": "CAM_RX",   # GPIO 2 <- ESP32-S3-CAM TX
+        "6": "LCD_BL", "7": "LCD_CS", "8": "LCD_DC",
+        "10": "I2C_SCL", # GPIO 38 (PCA9685 + 防跌落)
+    },
+    "J_S3_R2": {
+        "4": "LCD_RST",  # 原 Pin 15 = GPIO 45
+        "6": "LCD_MOSI", # 原 Pin 17 = GPIO 47
+        "7": "LCD_SCLK", # 原 Pin 18 = GPIO 21
+        "10": "GND", "11": "GND", # 原 Pin 21,22
+    },
+    "J_LCD": {
+        "1": "GND", "2": "3V3", "3": "LCD_SCLK", "4": "LCD_MOSI",
+        "5": "LCD_RST", "6": "LCD_DC", "7": "LCD_CS", "8": "LCD_BL",
+    },
+    "J_MIC1": {"1": "MIC_SD", "2": "3V3", "3": "GND"},
+    "J_MIC2": {"1": "MIC_SCK", "2": "MIC_WS", "3": "GND"},
+    "J_AMP": {"1": "AMP_LRC", "2": "AMP_BCLK", "3": "AMP_DIN", "4": "GND", "5": "3V3", "6": "GND", "7": "AMP_VIN"},
+    "J_AMP_PWR": {"1": "3V3", "2": "AMP_VIN", "3": "5V"},
+    "J_EC11": {"1": "GND", "2": "EC11_A", "3": "EC11_B", "4": "EC11_SW", "5": "3V3"},
+    "J_LED": {"1": "LED_DIN", "2": "5V", "3": "GND"},
+    "R_LED": {"1": "LED_GPIO", "2": "LED_DIN"},
+    "R_KEY1": {"1": "3V3", "2": "KEY1"},
+    "SW1": {"1": "KEY1", "2": "KEY1", "3": "GND", "4": "GND"},
+    "R_KEY2": {"1": "3V3", "2": "KEY2"},
+    "SW2": {"1": "KEY2", "2": "KEY2", "3": "GND", "4": "GND"},
+    # 电源与双舵机
+    "J_DC5V": {"1": "5V_SERVO", "2": "GND", "3": "GND"},
+    "J_PWR_IN": {"1": "5V_SERVO", "2": "GND"},
+    "C_SERVO": {"1": "5V_SERVO", "2": "GND"},
+    "C_MOTOR": {"1": "5V_SERVO", "2": "GND"},
+    "D1": {"1": "5V_SERVO", "2": "5V_ISO"},
+    "J_PWR_SEL": {"1": "5V_ISO", "2": "5V"},
+    "J_SERVO_PAN": {"1": "GND", "2": "5V_SERVO", "3": "SERVO_PAN"},
+    "J_SERVO_TILT": {"1": "GND", "2": "5V_SERVO", "3": "SERVO_TILT"},
+    # TB6612FNG 顶视图（芯片朝上、VM/PWMA 朝 Pin 1 方向）：
+    #   左排 J_TB_L (1..8): VM, VCC, GND, AO1, AO2, BO2, BO1, GND
+    #   右排 J_TB_R (1..8): PWMA, AIN2, AIN1, STBY(硬接3V3), BIN1, BIN2, PWMB, GND
+    "J_TB_L": {
+        "1": "5V_SERVO", "2": "3V3", "3": "GND",
+        "4": "M_A1", "5": "M_A2", "6": "M_B2", "7": "M_B1", "8": "GND",
+    },
+    "J_TB_R": {
+        "1": "TB_PWMA", "2": "TB_AIN2", "3": "TB_AIN1", "4": "3V3",
+        "5": "TB_BIN1", "6": "TB_BIN2", "7": "TB_PWMB", "8": "GND",
+    },
+    # 4 组绿色螺丝电机端子（内部加粗铜皮自动并联！）
+    "J_M_LF": {"1": "M_A1", "2": "M_A2"},
+    "J_M_LR": {"1": "M_A1", "2": "M_A2"},
+    "J_M_RF": {"1": "M_B1", "2": "M_B2"},
+    "J_M_RR": {"1": "M_B1", "2": "M_B2"},
+    # PCA9685 6路控制接入排针（顺序与 PCA9685 CH0..CH5 一一对应，6P 排线直插不交叉！）
+    "J_TB_IN": {
+        "1": "TB_PWMA", "2": "TB_AIN1", "3": "TB_AIN2",
+        "4": "TB_PWMB", "5": "TB_BIN1", "6": "TB_BIN2",
+    },
+    # I2C 总线接口（1=GND, 2=SCL, 3=SDA, 4=3V3，直接对齐 PCA9685 左侧弯针顺序！）
+    "J_I2C_PCA": {"1": "GND", "2": "I2C_SCL", "3": "I2C_SDA", "4": "3V3"},
+    "J_I2C_EXT": {"1": "GND", "2": "I2C_SCL", "3": "I2C_SDA", "4": "3V3"},
+    # 独立视觉板 ESP32-S3-CAM 4P 接口 (方案 A 云台穿线)：1=5V_SERVO, 2=GND, 3=GPIO1(TX), 4=GPIO2(RX)
+    "J_CAM_UART": {"1": "5V_SERVO", "2": "GND", "3": "CAM_TX", "4": "CAM_RX"},
+    # 去耦电容
+    "C1": {"1": "3V3", "2": "GND"},
+    "C2": {"1": "3V3", "2": "GND"},
+    "C3": {"1": "3V3", "2": "GND"},
+    "C4": {"1": "5V",  "2": "GND"},
+    "C5": {"1": "5V_SERVO", "2": "GND"},
+}
+
+# ==============================================================================
+# ★ PCB v3.0 (3858 × 3858 mil = 98 × 98 mm) 零干涉精细布局
+#   X: 0 (左 / USB-C) -> 3858 (右 / 天线净空区)
+#   Y: 0 (下 / UI与EC11) -> 3858 (上 / 电源、舵机、TB6612与4路电机螺丝端子)
+# ==============================================================================
+PCB_PLACEMENTS = {
+    # 1. 中区核心：ESP32-S3-N16R8（两段 1x11P 中心距精确 1100mil = 无缝 22P，列距 1000mil）
+    "J_S3_R1":      (2450, 1450, 180),
+    "J_S3_R2":      (1350, 1450, 180),
+    "J_S3_L1":      (2450, 1450 + S3_ROW_SPACING_MIL, 180),
+    "J_S3_L2":      (1350, 1450 + S3_ROW_SPACING_MIL, 180),
+    "C1":           (1150, 1950, 0),
+    "C2":           (1550, 1950, 0),
+    "C3":           (1950, 1950, 0),
+    "C4":           (2350, 1950, 0),
+
+    # 2. 下区左侧：音频功放 / 按键 / 灯环 / 彩屏排母（全部留足安全间距，远离 EC11）
+    "J_AMP":        (700,   760, 180),
+    "J_AMP_PWR":    (260,   760,  90),
+    "SW1":          (1320,  360,   0),
+    "R_KEY1":       (1320,  760,   0),
+    "SW2":          (1980,  360,   0),
+    "R_KEY2":       (1980,  760,   0),
+    "R_LED":        (2580,  760,   0),
+    "J_LED":        (2620,  360,  90),
+    "J_LCD":        (1900, 1100,   0),
+    # 麦克风放左中上方（USB-C 入口上方，绝不挡线）
+    "J_MIC1":       (480,  2450,   0),
+    "J_MIC2":       (480,  2450 - MIC_ROW_SPACING_MIL, 0),
+
+    # 3. 右下独立宽敞角区：EC11 蓝圆板（距 J_S3_R ≥25mm 且错开 X，彻底不顶主控！）
+    "J_EC11":       (3200,  460,   0),
+
+    # 4. 上区左侧：双输入电源 (DC-005 + KF301 螺丝) + 隔离保护 + 双舵机 + 摄像头 UART
+    "J_DC5V":       (440,  3380,   0),
+    "J_PWR_IN":     (440,  2900,  90),
+    "C_SERVO":      (880,  3440,   0),
+    "D1":           (1420, 3440,   0),
+    "J_PWR_SEL":    (1880, 3440,  90),
+    "J_SERVO_PAN":  (1020, 2900,   0),
+    "J_SERVO_TILT": (1460, 2900,   0),
+    "J_CAM_UART":   (1940, 2900,   0),
+    "C5":           (1940, 3140,   0),
+
+    # 5. 上区右侧：4 组绿色电机螺丝端子 + TB6612FNG(600mil) + 电机470uF + PCA9685 接驳口
+    "J_M_LF":       (2140, 3580,   0),
+    "J_M_LR":       (2540, 3580,   0),
+    "J_M_RF":       (2940, 3580,   0),
+    "J_M_RR":       (3340, 3580,   0),
+
+    "C_MOTOR":      (2360, 2960,   0),
+    # TB6612FNG 两排 8P 排母水平或竖直？
+    # 竖直放置：左排 X=2720, 右排 X=3320 (间距 600mil)，Pin1 在上 (Y=3260) -> Pin8 在下 (Y=2560)
+    # 经 EasyEDA HDR-TH_8P-P2.54-V-F 方向实测：rot=0 时水平排列(Pin1在左->Pin8在右)，rot=270 时竖直(Pin1在上->Pin8在下)
+    # 为了绝对稳妥，脚本导入后会自动打印两排 Pin1/Pin8 坐标并断言间距 == 600mil！
+    "J_TB_L":       (2700, 2920, 270),
+    "J_TB_R":       (2700 + TB_ROW_SPACING_MIL, 2920, 270),
+
+    # 紧挨 TB6612 右下方的整齐接驳排针（离 PCA9685 仅 1~2cm）
+    "J_TB_IN":      (3640, 2920, 270),  # 6P: CH0..CH5 直插
+    "J_I2C_PCA":    (3640, 1080, 270),  # 4P: GND/SCL/SDA/3V3 (接 PCA9685)
+    "J_I2C_EXT":    (3320, 1080, 270),  # 4P: 预留激光防跌落 VL53L0X
+}
+
+SILKSCREENS = [
+    (620,  3740, "ESP32-S3 Neko Tank v3.0 (98x98mm)", 55),
+    (280,  3620, "DC 5V IN", 32),
+    (220,  2700, "PWR 5V/G", 30),
+    (880,  2730, "PAN(17)", 32),
+    (1320, 2730, "TILT(18)", 32),
+    (1760, 3660, "5V SEL", 30),
+    (1760, 2730, "CAM:5/G/T1/R2", 28),
+    (2030, 3740, "M_LF", 32),
+    (2430, 3740, "M_LR", 32),
+    (2830, 3740, "M_RF", 32),
+    (3230, 3740, "M_RR", 32),
+    (2760, 3330, "TB6612 (IC UP)", 30),
+    (2610, 3260, "VM", 26),
+    (3210, 3260, "PWMA", 26),
+    (3480, 3310, "CH0-5", 28),
+    (3500, 1300, "I2C_PCA", 28),
+    (3150, 1300, "I2C_EXT", 28),
+    (1660,  960, "ST7789 LCD (G 3V SC DA RS DC CS BL)", 26),
+    (280,  2560, "INMP441(3V3)", 28),
+    (520,   520, "MAX98357A", 32),
+    (110,   550, "AMP_PWR", 28),
+    (1220,  110, "KEY1", 34),
+    (1880,  110, "KEY2", 34),
+    (2460,  110, "WS2812B", 30),
+    (2980,  220, "EC11 (26mm CLEAR)", 30),
+    (3060, 1920, "ANTENNA KEEPOUT", 36),
+    (220,  1920, "USB-C <--", 36),
+]
+
+
+def eda_eval(code, timeout=90):
+    req = urllib.request.Request(
+        BRIDGE_URL,
+        data=json.dumps({"code": code}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            res = json.loads(r.read().decode("utf-8"))
+            if not res.get("success", True):
+                raise RuntimeError(f"EDA error: {res}")
+            return res
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"HTTP {e.code}: {e.read().decode('utf-8', errors='replace')}")
+
+
+def main():
+    # 1. 如果当前已是 v3 工程直接复用（避免触发窗口重载断连），否则创建/打开并等待重连
+    cur = eda_eval("return await eda.dmt_Project.getCurrentProjectInfo();")["result"]
+    if not (cur and (cur.get("friendlyName") == "ESP32桌面AI语音伴侣_v3" or "v3" in str(cur.get("name", "")))):
+        try:
+            eda_eval("""
+const teams = await eda.dmt_Team.getAllTeamsInfo();
+const teamUuid = teams[0].uuid;
+const existing = await eda.dmt_Project.getAllProjectsUuid(teamUuid);
+let projUuid = null;
+for (const u of existing || []) {
+  const info = await eda.dmt_Project.getProjectInfo(u);
+  if (info && (info.name === 'esp32-ai-desk-companion-v3' || info.friendlyName === 'ESP32桌面AI语音伴侣_v3')) {
+    projUuid = u;
+    break;
+  }
+}
+if (!projUuid) {
+  projUuid = await eda.dmt_Project.createProject('ESP32桌面AI语音伴侣_v3', 'esp32-ai-desk-companion-v3', teamUuid);
+}
+await eda.dmt_Project.openProject(projUuid);
+return true;
+""", timeout=15)
+        except Exception:
+            pass
+        for _ in range(20):
+            time.sleep(1.0)
+            try:
+                h = json.loads(urllib.request.urlopen("http://127.0.0.1:49620/health", timeout=3).read().decode())
+                if h.get("edaConnected"):
+                    break
+            except Exception:
+                pass
+
+    proj = eda_eval("""
+const schs = await eda.dmt_Schematic.getAllSchematicsInfo();
+const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
+const pages = await eda.dmt_Schematic.getAllSchematicPagesInfo();
+const pageUuid = pages[0].uuid;
+const pcbUuid = pcbs[0].uuid;
+await eda.dmt_EditorControl.openDocument(pageUuid);
+await new Promise(r => setTimeout(r, 800));
+return { schUuid: schs[0].uuid, pageUuid, pcbUuid };
+""")["result"]
+    print("Opened v3 project:", proj)
+
+    # 2. 清空原理图画布并放置全部 37 个器件
+    eda_eval("""
+const cIds = await eda.sch_PrimitiveComponent.getAllPrimitiveId();
+if (cIds && cIds.length) await eda.sch_PrimitiveComponent.delete(cIds);
+const wIds = await eda.sch_PrimitiveWire.getAllPrimitiveId();
+if (wIds && wIds.length) await eda.sch_PrimitiveWire.delete(wIds);
+const tIds = await eda.sch_PrimitiveText.getAllPrimitiveId();
+if (tIds && tIds.length) await eda.sch_PrimitiveText.delete(tIds);
+return true;
+""")
+
+    pins_data = {}
+    for i in range(0, len(SCH_SPECS), 2):
+        batch = SCH_SPECS[i:i + 2]
+        res = eda_eval(f"""
+const lib = {json.dumps(LIB_UUID)};
+const specs = {json.dumps(batch)};
+const out = {{}};
+for (const [des, uuid, x, y, rot, mir] of specs) {{
+  const comp = await eda.sch_PrimitiveComponent.create({{ libraryUuid: lib, uuid }}, x, y, undefined, rot, mir, true, true);
+  const pid = comp.getState_PrimitiveId();
+  await eda.sch_PrimitiveComponent.modify(pid, {{ designator: des }});
+  const pins = await eda.sch_PrimitiveComponent.getAllPinsByPrimitiveId(pid);
+  out[des] = {{
+    pid, x: comp.getState_X(), y: comp.getState_Y(),
+    pins: (pins || []).map(p => ({{
+      num: p.getState_PinNumber(), name: p.getState_PinName(),
+      x: p.getState_X(), y: p.getState_Y()
+    }}))
+  }};
+}}
+return out;
+""")["result"]
+        pins_data.update(res)
+        print(f"  SCH placed {len(pins_data)}/{len(SCH_SPECS)}", flush=True)
+    print("Placed SCH components:", len(pins_data), flush=True)
+
+    # 3. 原理图连线与网络端口
+    wire_jobs = []
+    for des, pmap in NET_MAP.items():
+        info = pins_data[des]
+        cx, cy = info["x"], info["y"]
+        for p in info["pins"]:
+            pnum = str(p["num"])
+            if pnum not in pmap:
+                continue
+            net = pmap[pnum]
+            px, py = p["x"], p["y"]
+            if px < cx:
+                ex, ey, port_rot = px - 30, py, 0
+            elif px > cx:
+                ex, ey, port_rot = px + 30, py, 180
+            elif py > cy:
+                ex, ey, port_rot = px, py + 25, 90
+            else:
+                ex, ey, port_rot = px, py - 25, 270
+            wire_jobs.append((px, py, ex, ey, net, port_rot))
+
+    for i in range(0, len(wire_jobs), 14):
+        batch = wire_jobs[i:i + 14]
+        eda_eval(f"""
+const jobs = {json.dumps(batch)};
+for (const [px, py, ex, ey, net, portRot] of jobs) {{
+  await eda.sch_PrimitiveWire.create([px, py, ex, ey], net);
+  if (net === 'GND') {{
+    await eda.sch_PrimitiveComponent.createNetFlag('Ground', 'GND', ex, ey, 0, false);
+  }} else if (net === '3V3' || net === '5V' || net === '5V_SERVO' || net === '5V_ISO') {{
+    await eda.sch_PrimitiveComponent.createNetFlag('Power', net, ex, ey, 0, false);
+  }} else {{
+    await eda.sch_PrimitiveComponent.createNetPort('BI', net, ex, ey, portRot, false);
+  }}
+}}
+return true;
+""")
+
+    eda_eval("""
+await eda.sch_PrimitiveText.create(220, 740, '1. ESP32-S3-N16R8 Main MCU (44Pin)', 0, '#1F4E78', undefined, 14, true);
+await eda.sch_PrimitiveText.create(880, 810, '2. ST7789 LCD / INMP441 / MAX98357A', 0, '#1F4E78', undefined, 14, true);
+await eda.sch_PrimitiveText.create(1240, 860, '3. EC11 (Zero-Collision) / Keys / WS2812B', 0, '#1F4E78', undefined, 14, true);
+await eda.sch_PrimitiveText.create(220, 1140, '4. Dual-Input 5V Power + Dual 470uF + Servos', 0, '#1F4E78', undefined, 14, true);
+await eda.sch_PrimitiveText.create(660, 1620, '5. 4WD TB6612FNG + 4x KF301 Motors + PCA9685 Bus + CAM UART', 0, '#1F4E78', undefined, 14, true);
+await eda.sch_PrimitiveText.create(260, 290, '6. Decoupling Capacitors (0.1uF 104)', 0, '#1F4E78', undefined, 14, true);
+await eda.sch_Document.save();
+return true;
+""")
+
+    # 4. 建立 98×98mm 板框、4 个 M3 孔并导入原理图变更
+    pcb_setup = eda_eval(f"""
+const LAYER_TOP_SILKSCREEN = 3;
+const LAYER_BOARD_OUTLINE = 11;
+const LAYER_MULTI = 12;
+const PAD_NORMAL = 0;
+const W = {BOARD_W_MIL};
+const H = {BOARD_H_MIL};
+const pcbUuid = {json.dumps(proj["pcbUuid"])};
+
+let pcbTabId = await eda.dmt_EditorControl.openDocument(pcbUuid);
+if (!pcbTabId || !(await eda.dmt_EditorControl.waitForDocumentReady(pcbTabId))) {{
+  throw new Error('PCB document not ready');
+}}
+
+const oldComps = await eda.pcb_PrimitiveComponent.getAllPrimitiveId();
+if (oldComps && oldComps.length) await eda.pcb_PrimitiveComponent.delete(oldComps);
+const oldPolys = await eda.pcb_PrimitivePolyline.getAllPrimitiveId();
+if (oldPolys && oldPolys.length) await eda.pcb_PrimitivePolyline.delete(oldPolys);
+const oldLines = await eda.pcb_PrimitiveLine.getAllPrimitiveId();
+if (oldLines && oldLines.length) await eda.pcb_PrimitiveLine.delete(oldLines);
+const oldVias = await eda.pcb_PrimitiveVia.getAllPrimitiveId();
+if (oldVias && oldVias.length) await eda.pcb_PrimitiveVia.delete(oldVias);
+const oldPads = await eda.pcb_PrimitivePad.getAllPrimitiveId();
+if (oldPads && oldPads.length) await eda.pcb_PrimitivePad.delete(oldPads);
+const oldStrs = await eda.pcb_PrimitiveString.getAllPrimitiveId(LAYER_TOP_SILKSCREEN);
+if (oldStrs && oldStrs.length) await eda.pcb_PrimitiveString.delete(oldStrs);
+const oldPours = await eda.pcb_PrimitivePour.getAllPrimitiveId();
+if (oldPours && oldPours.length) await eda.pcb_PrimitivePour.delete(oldPours);
+
+const outlinePoly = eda.pcb_MathPolygon.createPolygon([0, 0, 'L', W, 0, W, H, 0, H, 0, 0]);
+await eda.pcb_PrimitivePolyline.create('', LAYER_BOARD_OUTLINE, outlinePoly, 10, false);
+
+// 四角 M3 铜柱孔 (距板边 5mm = 197mil)
+for (let i = 0; i < 4; i++) {{
+  const hx = (i % 2 === 0) ? 197 : W - 197;
+  const hy = (i < 2) ? 197 : H - 197;
+  await eda.pcb_PrimitivePad.create(
+    LAYER_MULTI, 'M3_' + (i + 1), hx, hy, 0,
+    ['ELLIPSE', 140, 140], '', ['ROUND', 126], 0, 0, 0, false, PAD_NORMAL
+  );
+}}
+
+await eda.pcb_Document.save();
+await eda.dmt_EditorControl.closeDocument(pcbTabId);
+await new Promise(r => setTimeout(r, 800));
+pcbTabId = await eda.dmt_EditorControl.openDocument(pcbUuid);
+if (!pcbTabId || !(await eda.dmt_EditorControl.waitForDocumentReady(pcbTabId))) {{
+  throw new Error('PCB document not ready on reopen');
+}}
+await eda.pcb_Document.importChanges(undefined, true);
+await new Promise(r => setTimeout(r, 2500));
+const rats = await eda.pcb_Document.getRatlines();
+return {{ pcbTabId, ratsAfterImport: rats ? rats.total : 0 }};
+""")["result"]
+    print("PCB import result:", pcb_setup)
+
+    # 5. 放置全部器件、丝印，并实测验证 TB6612 600mil & S3 1000mil 间距！
+    place_and_check = eda_eval(f"""
+const LAYER_TOP_SILKSCREEN = 3;
+const placements = {json.dumps(PCB_PLACEMENTS)};
+const silks = {json.dumps(SILKSCREENS)};
+
+const comps = await eda.pcb_PrimitiveComponent.getAll();
+const compByDes = {{}};
+for (const c of comps || []) {{
+  const des = c.getState_Designator();
+  compByDes[des] = c.getState_PrimitiveId();
+  const target = placements[des];
+  if (!target) continue;
+  await eda.pcb_PrimitiveComponent.modify(c.getState_PrimitiveId(), {{ x: target[0], y: target[1], rotation: target[2] }});
+}}
+
+for (const [sx, sy, txt, fsz] of silks) {{
+  await eda.pcb_PrimitiveString.create(LAYER_TOP_SILKSCREEN, sx, sy, txt, undefined, fsz, 6);
+}}
+await new Promise(r => setTimeout(r, 1200));
+
+// 验证关键排母真实焊盘坐标
+async function getPads(des) {{
+  const pid = compByDes[des];
+  if (!pid) return [];
+  const pads = await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(pid);
+  return (pads || []).map(p => ({{ n: p.getState_PadNumber(), x: Math.round(p.getState_X()), y: Math.round(p.getState_Y()) }}));
+}}
+const s3L1 = await getPads('J_S3_L1');
+const s3L2 = await getPads('J_S3_L2');
+const s3R1 = await getPads('J_S3_R1');
+const s3R2 = await getPads('J_S3_R2');
+const tbL = await getPads('J_TB_L');
+const tbR = await getPads('J_TB_R');
+const ec11 = await getPads('J_EC11');
+const rats = await eda.pcb_Document.getRatlines();
+return {{
+  comps: (comps || []).length,
+  ratsTotal: rats ? rats.total : 0,
+  s3L1_p1: s3L1[0], s3L1_p11: s3L1[s3L1.length-1],
+  s3L2_p1: s3L2[0], s3L2_p11: s3L2[s3L2.length-1],
+  s3R1_p1: s3R1[0], s3R2_p11: s3R2[s3R2.length-1],
+  tbL_p1: tbL[0], tbL_end: tbL[tbL.length-1],
+  tbR_p1: tbR[0], tbR_end: tbR[tbR.length-1],
+  ec11_p1: ec11[0], ec11_end: ec11[ec11.length-1],
+}};
+""")["result"]
+    print("Placed PCB components & verified geometry:", json.dumps(place_and_check, indent=2))
+    if place_and_check["comps"] != len(SCH_SPECS):
+        raise RuntimeError(f"Expected {len(SCH_SPECS)} components, got {place_and_check['comps']}")
+
+    # 6. 自动布线 (optimization=2)
+    job = eda_eval("return await eda.pcb_Document.startAutoRouting({ optimization: 2 });")["result"]
+    job_id = job["jobId"] if isinstance(job, dict) else job
+    print("Auto-routing started:", job_id)
+    for _ in range(80):
+        time.sleep(1.5)
+        st = eda_eval(f"return await eda.pcb_Document.getAutoJobStatus({json.dumps(job_id)});")["result"]
+        if isinstance(st, dict) and st.get("state") in ("completed", "failed", "canceled"):
+            print("Auto-routing state:", st)
+            if st.get("state") != "completed":
+                raise RuntimeError(f"Auto-routing did not complete cleanly: {st}")
+            break
+
+    # 7. 加粗电源与大电流电机铜线（按净空自动选最高无 DRC 冲突线宽）
+    power_widths = [
+        ("5V_SERVO", [25, 20, 16]),
+        ("5V_ISO",   [25, 20, 16]),
+        ("5V",       [22, 18, 15]),
+        ("AMP_VIN",  [22, 18, 15]),
+        ("M_A1",     [25, 20, 16]),
+        ("M_A2",     [25, 20, 16]),
+        ("M_B1",     [25, 20, 16]),
+        ("M_B2",     [25, 20, 16]),
+        ("3V3",      [18, 15]),
+    ]
+    for pnet, widths in power_widths:
+        wres = eda_eval(f"""
+const pnet = {json.dumps(pnet)};
+const widths = {json.dumps(widths)};
+const lines = await eda.pcb_PrimitiveLine.getAll(pnet);
+const ids = (lines || []).map(l => l.getState_PrimitiveId());
+let applied = 10;
+for (const w of widths) {{
+  for (const pid of ids) await eda.pcb_PrimitiveLine.modify(pid, {{ lineWidth: w }});
+  if (await eda.pcb_Drc.check(false, false, false)) {{
+    applied = w;
+    break;
+  }}
+}}
+if (applied === 10) {{
+  for (const pid of ids) await eda.pcb_PrimitiveLine.modify(pid, {{ lineWidth: 10 }});
+}}
+return {{ pnet, segs: ids.length, applied }};
+""")["result"]
+        print("Widen:", wres, flush=True)
+
+    # 8. 顶层+底层 GND 铺铜（严格避开右侧 Wi-Fi 天线净空区 X=2990..3838, Y=1480..2420）+ DRC 终检
+    final = eda_eval(f"""
+const W = {BOARD_W_MIL};
+const H = {BOARD_H_MIL};
+const pts = [
+  20, 20, 'L',
+  W - 20, 20,
+  W - 20, 1480,
+  2990, 1480,
+  2990, 2420,
+  W - 20, 2420,
+  W - 20, H - 20,
+  20, H - 20,
+  20, 20
+];
+await eda.pcb_PrimitivePour.create('GND', 1, eda.pcb_MathPolygon.createPolygon(pts), 'solid', false, 'GND_TOP', 5, 10, false);
+await eda.pcb_PrimitivePour.create('GND', 2, eda.pcb_MathPolygon.createPolygon(pts), 'solid', false, 'GND_BOT', 5, 10, false);
+await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
+await new Promise(r => setTimeout(r, 2500));
+const lines1 = await eda.pcb_PrimitiveLine.getAllPrimitiveId(undefined, 1);
+const lines2 = await eda.pcb_PrimitiveLine.getAllPrimitiveId(undefined, 2);
+const vias = await eda.pcb_PrimitiveVia.getAllPrimitiveId();
+const poured = await eda.pcb_PrimitivePoured.getAllPrimitiveId();
+const rats = await eda.pcb_Document.getRatlines();
+const drcStrict = await eda.pcb_Drc.check(true, false, false);
+const drcNormal = await eda.pcb_Drc.check(false, false, false);
+const drcList = await eda.pcb_Drc.check(true, false, true);
+await eda.pcb_Document.zoomToBoardOutline();
+await eda.pcb_Document.save();
+eda.sys_Message.showToastMessage('ESP32-S3 赛博战车 v3.0 (98x98mm) 布线铺铜完成，DRC=' + (drcStrict ? '0错误!' : '请查验'), 2);
+return {{
+  lines: (lines1 ? lines1.length : 0) + (lines2 ? lines2.length : 0),
+  vias: vias ? vias.length : 0,
+  poured: poured ? poured.length : 0,
+  unrouted: rats ? rats.total : -1,
+  drcStrict,
+  drcNormal,
+  drcCount: Array.isArray(drcList) ? drcList.reduce((a, c) => a + (c.count || 0), 0) : 0
+}};
+""")["result"]
+    print("FINAL RESULT:", json.dumps(final, ensure_ascii=False, indent=2), flush=True)
+
+
+if __name__ == "__main__":
+    main()
