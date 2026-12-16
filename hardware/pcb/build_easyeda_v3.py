@@ -195,102 +195,97 @@ NET_MAP = {
 }
 
 # ==============================================================================
-# ★ PCB v3.0 (3858 × 3858 mil = 98 × 98 mm) 零干涉精细布局
+# ★ PCB v3.0 (3858 × 3858 mil = 98 × 98 mm) 零干涉精细布局（经实体包络终审！）
 #   X: 0 (左 / USB-C) -> 3858 (右 / 天线净空区)
 #   Y: 0 (下 / UI与EC11) -> 3858 (上 / 电源、舵机、TB6612与4路电机螺丝端子)
 # ==============================================================================
 PCB_PLACEMENTS = {
-    # 1. 中区核心：ESP32-S3-N16R8（两段 1x11P 中心距精确 1100mil = 无缝 22P，列距 1000mil）
-    "J_S3_R1":      (2450, 1450, 180),
-    "J_S3_R2":      (1350, 1450, 180),
-    "J_S3_L1":      (2450, 1450 + S3_ROW_SPACING_MIL, 180),
-    "J_S3_L2":      (1350, 1450 + S3_ROW_SPACING_MIL, 180),
-    "C1":           (1150, 1950, 0),
-    "C2":           (1550, 1950, 0),
-    "C3":           (1950, 1950, 0),
-    "C4":           (2350, 1950, 0),
+    # 1. 中区核心：ESP32-S3-N16R8（两段 1x11P 无缝拼 22P，列距 1000mil，与上方 TB6612 拉开 ≥8mm 焊盘间距！）
+    "J_S3_R1":      (2450, 1300, 180),
+    "J_S3_R2":      (1350, 1300, 180),
+    "J_S3_L1":      (2450, 1300 + S3_ROW_SPACING_MIL, 180),
+    "J_S3_L2":      (1350, 1300 + S3_ROW_SPACING_MIL, 180),
+    "C1":           (1150, 1800, 0),
+    "C2":           (1550, 1800, 0),
+    "C3":           (1950, 1800, 0),
+    "C4":           (2350, 1800, 0),
 
-    # 2. 下区左侧：音频功放 / 按键 / 灯环 / 彩屏排母（全部留足安全间距，远离 EC11）
-    "J_AMP":        (700,   760, 180),
-    "J_AMP_PWR":    (260,   760,  90),
+    # 2. 下区左侧：音频功放 / 按键 / 灯环 / 彩屏排母 / 备用电源排针（全部远离右下 EC11 蓝圆板区！）
+    "J_AMP":        (680,   740, 180),
+    "J_AMP_PWR":    (240,   740,  90),
     "SW1":          (1320,  360,   0),
-    "R_KEY1":       (1320,  760,   0),
-    "SW2":          (1980,  360,   0),
-    "R_KEY2":       (1980,  760,   0),
-    "R_LED":        (2580,  760,   0),
-    "J_LED":        (2620,  360,  90),
-    "J_LCD":        (1900, 1100,   0),
+    "R_KEY1":       (1320,  740,   0),
+    "SW2":          (1960,  360,   0),
+    "R_KEY2":       (1960,  740,   0),
+    "R_LED":        (2480,  740,   0),
+    "J_LED":        (2500,  360,  90),
+    "J_LCD":        (1760, 1020,   0),
+    "J_PWR_BAK":    (820,  1040,   0),  # 6P 万能备用电源: 5VS/5VS/5V/3V3/G/G
     # 麦克风放左中上方（USB-C 入口上方，绝不挡线）
-    "J_MIC1":       (480,  2450,   0),
-    "J_MIC2":       (480,  2450 - MIC_ROW_SPACING_MIL, 0),
+    "J_MIC1":       (440,  2480,   0),
+    "J_MIC2":       (440,  2480 - MIC_ROW_SPACING_MIL, 0),
 
-    # 3. 右下独立宽敞角区：EC11 蓝圆板（距 J_S3_R ≥25mm 且错开 X，彻底不顶主控！）
-    "J_EC11":       (3200,  460,   0),
+    # 3. 右下独立宽敞角区：EC11 蓝圆板（上方 26mm 直径内彻底清空无任何排针，绝不顶主控/铜柱/排针！）
+    "J_EC11":       (3220,  360,   0),
 
-    # 4. 上区左侧：双输入电源 (DC-005 + KF301 螺丝) + 隔离保护 + 双舵机 + 摄像头 UART
-    "J_DC5V":       (440,  3380,   0),
-    "J_PWR_IN":     (440,  2900,  90),
-    "C_SERVO":      (880,  3440,   0),
-    "D1":           (1420, 3440,   0),
-    "J_PWR_SEL":    (1880, 3440,  90),
-    "J_SERVO_PAN":  (1020, 2900,   0),
-    "J_SERVO_TILT": (1460, 2900,   0),
-    "J_CAM_UART":   (1940, 2900,   0),
-    "C5":           (1940, 3140,   0),
+    # 4. 上区左侧：双输入电源 (DC-005 + KF301 螺丝) + 隔离保护 + 双舵机 + 摄像头 UART + 应急 GPIO/I2C
+    "J_DC5V":       (440,  3440,   0),
+    "J_PWR_IN":     (440,  2940,  90),
+    "C_SERVO":      (880,  3480,   0),
+    "D1":           (1420, 3480,   0),
+    "J_PWR_SEL":    (1880, 3480,  90),
+    "J_SERVO_PAN":  (940,  2940,   0),
+    "J_SERVO_TILT": (1380, 2940,   0),
+    "J_CAM_UART":   (1860, 2940,   0),
+    "C5":           (1860, 3160,   0),
+    "J_SPARE_IO":   (1160, 2600,   0),  # 6P 应急备用口: IO39/TX0/RX0/5VS/3V3/G
+    "J_I2C_EXT":    (1860, 2600,   0),  # 4P 预留激光防跌落 VL53L0X
 
-    # 5. 上区右侧：4 组绿色电机螺丝端子 + TB6612FNG(600mil) + 电机470uF + PCA9685 接驳口
-    "J_M_LF":       (2140, 3580,   0),
-    "J_M_LR":       (2540, 3580,   0),
-    "J_M_RF":       (2940, 3580,   0),
-    "J_M_RR":       (3340, 3580,   0),
+    # 5. 上区右侧：4 组绿色电机螺丝端子 + TB6612FNG(600mil) + 电机470uF + PCA9685 集中接驳口
+    "J_M_LF":       (2120, 3600,   0),
+    "J_M_LR":       (2520, 3600,   0),
+    "J_M_RF":       (2920, 3600,   0),
+    "J_M_RR":       (3320, 3600,   0),
 
-    "C_MOTOR":      (2360, 2960,   0),
-    # TB6612FNG 两排 8P 排母水平或竖直？
-    # 竖直放置：左排 X=2720, 右排 X=3320 (间距 600mil)，Pin1 在上 (Y=3260) -> Pin8 在下 (Y=2560)
-    # 经 EasyEDA HDR-TH_8P-P2.54-V-F 方向实测：rot=0 时水平排列(Pin1在左->Pin8在右)，rot=270 时竖直(Pin1在上->Pin8在下)
-    # 为了绝对稳妥，脚本导入后会自动打印两排 Pin1/Pin8 坐标并断言间距 == 600mil！
-    "J_TB_L":       (2700, 2920, 270),
-    "J_TB_R":       (2700 + TB_ROW_SPACING_MIL, 2920, 270),
+    "C_MOTOR":      (2320, 2960,   0),
+    "J_TB_L":       (2680, 2960, 270),
+    "J_TB_R":       (2680 + TB_ROW_SPACING_MIL, 2960, 270),
 
-    # 紧挨 TB6612 右下方的整齐接驳排针（离 PCA9685 仅 1~2cm）
-    "J_TB_IN":      (3640, 2920, 270),  # 6P: CH0..CH5 直插
-    "J_I2C_PCA":    (3640, 1080, 270),  # 4P: GND/SCL/SDA/3V3 (接 PCA9685)
-    "J_I2C_EXT":    (3320, 1080, 270),  # 4P: 预留激光防跌落 VL53L0X
-    # 6. 非天线区万能备用电源 & 应急空闲 GPIO 排针（位于 J_LCD 左右两侧宽敞空位）
-    "J_PWR_BAK":    (960,  1120,   0),  # 6P: 5VS/5VS/5V/3V3/G/G
-    "J_SPARE_IO":   (2720, 1120,   0),  # 6P: IO39/TX0/RX0/5VS/3V3/G
+    # PCA9685 全部 10 根线从同一角落出线（6P CH0-5 + 4P I2C_PCA，均在天线净空区上方！）
+    "J_TB_IN":      (3640, 2960, 270),  # 6P: CH0..CH5 直插
+    "J_I2C_PCA":    (3520, 2460,   0),  # 4P: GND/SCL/SDA/3V3 (接 PCA9685)
 }
 
 SILKSCREENS = [
-    (620,  3740, "ESP32-S3 Neko Tank v3.0 (98x98mm)", 55),
-    (280,  3620, "DC 5V IN", 32),
-    (220,  2700, "PWR 5V/G", 30),
-    (880,  2730, "PAN(17)", 32),
-    (1320, 2730, "TILT(18)", 32),
-    (1760, 3660, "5V SEL", 30),
-    (1760, 2730, "CAM:5/G/T1/R2", 28),
-    (2030, 3740, "M_LF", 32),
-    (2430, 3740, "M_LR", 32),
-    (2830, 3740, "M_RF", 32),
-    (3230, 3740, "M_RR", 32),
-    (2760, 3330, "TB6612 (IC UP)", 30),
-    (2610, 3260, "VM", 26),
-    (3210, 3260, "PWMA", 26),
-    (3480, 3310, "CH0-5", 28),
-    (3500, 1300, "I2C_PCA", 28),
-    (3150, 1300, "I2C_EXT", 28),
-    (1660,  960, "ST7789 LCD (G 3V SC DA RS DC CS BL)", 26),
-    (710,   980, "PWR_BAK: 5S 5S 5V 3V G G", 24),
-    (2470,  980, "SPARE: 39 TX RX 5S 3V G", 24),
-    (280,  2560, "INMP441(3V3)", 28),
-    (520,   520, "MAX98357A", 32),
-    (110,   550, "AMP_PWR", 28),
+    (600,  3750, "ESP32-S3 Neko Tank v3.0 (98x98mm)", 54),
+    (280,  3660, "DC 5V IN", 30),
+    (210,  2740, "PWR 5V/G", 28),
+    (820,  2780, "PAN(17)", 30),
+    (1250, 2780, "TILT(18)", 30),
+    (1760, 3680, "5V SEL", 30),
+    (1680, 2780, "CAM:5/G/T1/R2", 26),
+    (880,  2460, "SPARE: 39 TX RX 5S 3V G", 24),
+    (1680, 2460, "I2C_EXT: G C D 3V", 24),
+    (2010, 3750, "M_LF", 32),
+    (2410, 3750, "M_LR", 32),
+    (2810, 3750, "M_RF", 32),
+    (3210, 3750, "M_RR", 32),
+    (2730, 3370, "TB6612 (IC UP)", 28),
+    (2590, 3300, "VM", 24),
+    (3190, 3300, "PWMA", 24),
+    (3480, 3340, "CH0-5", 28),
+    (3310, 2340, "I2C_PCA: G C D 3V", 24),
+    (1480,  890, "ST7789 LCD (G 3V SC DA RS DC CS BL)", 24),
+    (560,   900, "PWR_BAK: 5S 5S 5V 3V G G", 24),
+    (240,  2590, "INMP441(3V3)", 26),
+    (480,   520, "MAX98357A", 30),
+    (100,   550, "AMP_PWR", 26),
     (1220,  110, "KEY1", 34),
-    (1880,  110, "KEY2", 34),
-    (2460,  110, "WS2812B", 30),
-    (2980,  220, "EC11 (26mm CLEAR)", 30),
-    (3060, 1920, "ANTENNA KEEPOUT", 36),
-    (220,  1920, "USB-C <--", 36),
+    (1860,  110, "KEY2", 34),
+    (2340,  110, "WS2812B", 28),
+    (2940,  140, "EC11 (26mm CLEAR)", 30),
+    (3060, 1780, "ANTENNA KEEPOUT", 36),
+    (220,  1780, "USB-C <--", 36),
 ]
 
 
@@ -610,17 +605,17 @@ return {{ net: {json.dumps(mnet)}, total: ids.length, widened22mil: okCnt }};
 """)["result"]
         print("WidenMotor:", mres, flush=True)
 
-    # 8. 顶层+底层 GND 铺铜（严格避开右侧 Wi-Fi 天线净空区 X=2990..3838, Y=1480..2420）+ DRC 终检
+    # 8. 顶层+底层 GND 铺铜（严格避开右侧 Wi-Fi 天线净空区 X=2990..3838, Y=1330..2270）+ 清理天线区多余 GND 线 + DRC 终检
     final = eda_eval(f"""
 const W = {BOARD_W_MIL};
 const H = {BOARD_H_MIL};
 const pts = [
   20, 20, 'L',
   W - 20, 20,
-  W - 20, 1480,
-  2990, 1480,
-  2990, 2420,
-  W - 20, 2420,
+  W - 20, 1330,
+  2990, 1330,
+  2990, 2270,
+  W - 20, 2270,
   W - 20, H - 20,
   20, H - 20,
   20, 20
@@ -628,7 +623,23 @@ const pts = [
 await eda.pcb_PrimitivePour.create('GND', 1, eda.pcb_MathPolygon.createPolygon(pts), 'solid', false, 'GND_TOP', 5, 10, false);
 await eda.pcb_PrimitivePour.create('GND', 2, eda.pcb_MathPolygon.createPolygon(pts), 'solid', false, 'GND_BOT', 5, 10, false);
 await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
-await new Promise(r => setTimeout(r, 2500));
+await new Promise(r => setTimeout(r, 2000));
+
+// 清理穿过 Wi-Fi 天线净空区的冗余 GND 走线（由双面完整 GND 铺铜接管，保证天线正下方 0 铜皮 0 走线）
+const gndLines = await eda.pcb_PrimitiveLine.getAll('GND');
+const delGnd = [];
+for (const l of gndLines || []) {{
+  const sx = l.getState_StartX(), sy = l.getState_StartY();
+  const ex = l.getState_EndX(), ey = l.getState_EndY();
+  const inK = (x, y) => x > 2990 && y > 1330 && y < 2270;
+  if (inK(sx, sy) || inK(ex, ey)) delGnd.push(l.getState_PrimitiveId());
+}}
+if (delGnd.length) {{
+  await eda.pcb_PrimitiveLine.delete(delGnd);
+  await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
+  await new Promise(r => setTimeout(r, 1500));
+}}
+
 const lines1 = await eda.pcb_PrimitiveLine.getAllPrimitiveId(undefined, 1);
 const lines2 = await eda.pcb_PrimitiveLine.getAllPrimitiveId(undefined, 2);
 const vias = await eda.pcb_PrimitiveVia.getAllPrimitiveId();
@@ -639,11 +650,12 @@ const drcNormal = await eda.pcb_Drc.check(false, false, false);
 const drcList = await eda.pcb_Drc.check(true, false, true);
 await eda.pcb_Document.zoomToBoardOutline();
 await eda.pcb_Document.save();
-eda.sys_Message.showToastMessage('ESP32-S3 赛博战车 v3.0 (98x98mm) 布线铺铜完成，DRC=' + (drcStrict ? '0错误!' : '请查验'), 2);
+eda.sys_Message.showToastMessage('ESP32-S3 赛博战车 v3.0 实体干涉终审修正完成，DRC=' + (drcStrict ? '0错误!' : '请查验'), 2);
 return {{
   lines: (lines1 ? lines1.length : 0) + (lines2 ? lines2.length : 0),
   vias: vias ? vias.length : 0,
   poured: poured ? poured.length : 0,
+  removedKeepoutGndTracks: delGnd.length,
   unrouted: rats ? rats.total : -1,
   drcStrict,
   drcNormal,
