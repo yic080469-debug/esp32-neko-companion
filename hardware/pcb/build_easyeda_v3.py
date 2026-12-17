@@ -232,8 +232,8 @@ PCB_PLACEMENTS = {
     "J_MIC1":       (440,  2480,   0),
     "J_MIC2":       (440,  2480 - MIC_ROW_SPACING_MIL, 0),
 
-    # 3. 右下独立宽敞角区：EC11 蓝圆板（上方 26mm 直径内彻底清空无任何排针，绝不顶主控/铜柱/排针！）
-    "J_EC11":       (3220,  360,   0),
+    # 3. 右下独立宽敞角区：EC11 蓝圆板（距 ESP32 20.8mm、距右下 M3_2 铜柱 15.5mm，26mm 蓝圆板四面无干涉！）
+    "J_EC11":       (3120,  480,   0),
 
     # 4. 上区左侧：方案 B 真双轨独立电源 (动力 DC/螺丝 + 主控独立 DC + 双路 470uF) + 双舵机 + 摄像头 UART + 应急 GPIO/I2C
     "J_DC_PWR":     (440,  3440,   0),  # 动力 DC 口 (左出插孔，专供电机/舵机/灯环)
@@ -475,9 +475,16 @@ const oldStrs = await eda.pcb_PrimitiveString.getAllPrimitiveId(LAYER_TOP_SILKSC
 if (oldStrs && oldStrs.length) await eda.pcb_PrimitiveString.delete(oldStrs);
 const oldPours = await eda.pcb_PrimitivePour.getAllPrimitiveId();
 if (oldPours && oldPours.length) await eda.pcb_PrimitivePour.delete(oldPours);
+const oldRegions = await eda.pcb_PrimitiveRegion.getAllPrimitiveId();
+if (oldRegions && oldRegions.length) await eda.pcb_PrimitiveRegion.delete(oldRegions);
 
 const outlinePoly = eda.pcb_MathPolygon.createPolygon([0, 0, 'L', W, 0, W, H, 0, H, 0, 0]);
 await eda.pcb_PrimitivePolyline.create('', LAYER_BOARD_OUTLINE, outlinePoly, 10, false);
+
+// Wi-Fi 天线净空禁止布线/禁止铺铜区 (X=3020..3838, Y=1350..2250, 顶层+底层)
+const keepPoly = eda.pcb_MathPolygon.createPolygon([3020, 1350, 'L', W - 20, 1350, W - 20, 2250, 3020, 2250, 3020, 1350]);
+await eda.pcb_PrimitiveRegion.create(1, keepPoly, [5, 7], 'ANTENNA_KEEPOUT_TOP', 10, false);
+await eda.pcb_PrimitiveRegion.create(2, keepPoly, [5, 7], 'ANTENNA_KEEPOUT_BOT', 10, false);
 
 // 四角 M3 铜柱孔 (距板边 5mm = 197mil)
 for (let i = 0; i < 4; i++) {{
