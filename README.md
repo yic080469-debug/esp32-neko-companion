@@ -49,7 +49,7 @@
 - 板级源码：`main/boards/bread-compact-wifi-lcd/`（`config.h`、`compact_wifi_board_lcd.cc`、`neko_desk_display.h`、`neko_desk_state.h`、`xiaoai_music_client.h`、`neko_led_ring.h`、`neko_gimbal.h`、`neko_chassis.h`、`neko_led_web.h`）
 - 电脑端无线 MCP：`pc_mcp/`（基于 `xiaozhi.me` 云端 WebSocket MCP 接入点实现无线电脑切歌/音量/锁屏/定时关机/打开软件与网站，不改动 ESP32 固件，见 [pc_mcp/README.md](pc_mcp/README.md)）
 - 动图生成：`scripts/gen_neko_emojis.py`（可用环境变量 `NEKO_ASSETS_DIR` 指定素材目录）
-- 硬件与 PCB v2.0 / v3.0：`hardware/pcb/`（`build_easyeda_v1.py` / `v2.py` / **`v3.py` 98×98mm 四驱战车零飞线一体板，41 器件含 TB6612 排母 + 4×KF301 电机端子 + EC11 独立净空 + 方案 A 摄像头口 + 双备用口，手工防连焊优化 ≥3.84mm、DRC 0 错，支持嘉立创免费沉金打样**）、`hardware/tests/`（MicroPython 硬件测试脚本）、`hardware/ESP32桌面AI语音伴侣采购与路线清单.md`
+- 硬件与 PCB v2.0 / v3.0：`hardware/pcb/`（`build_easyeda_v1.py` / `v2.py` / **`v3.py` 98×98mm 方案 B 真双轨物理隔离四驱战车零飞线一体板：42 器件含双 DC-005 独立供电 + 3×470uF + J_LED_PWR 3P 跳线 + TB6612 排母 + 4×KF301 电机端子 + EC11 独立净空 + 方案 A 摄像头干净 5V 口 + 双备用口，动力/电机线加粗 30/24 mil，手焊间距 ≥4.44mm、严格 DRC 0 错**）、`hardware/tests/`（MicroPython 硬件测试脚本）、`hardware/ESP32桌面AI语音伴侣采购与路线清单.md`
 
 ```powershell
 # 仅修改 C++ 代码时（有线，保留 NVS 与资源）：

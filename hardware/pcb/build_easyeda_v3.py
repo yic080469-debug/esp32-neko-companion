@@ -6,7 +6,11 @@ ESP32-S3 赛博四驱小猫娘战车 v3.0 (98×98mm) — 嘉立创 EDA 专业版
 2. 彻底修复 EC11 蓝圆板(V635A) 顶到 ESP32-S3 的干涉：独立右下角 ≥26mm 净空；
 3. 彻底消灭易断飞线：板载 TB6612FNG 双 8P 排母(精确 600mil 间距，VCC/STBY 内接 3V3，VM 独配 470uF 电容)
    + 4 组 KF301-2P 绿色电机螺丝端子(PCB 内部加粗铜皮自动并联左前/左后与右前/右后)；
-4. 电源升级：DC-005 并联 KF301-2P 绿色电源螺丝端子 + 双 470uF 滤波 + 1N5822 + 5V SEL 防倒灌隔离；
+4. 电源升级 (方案 B · 真双轨彻底物理隔离)：
+   - 动力轨 5V_SERVO: J_DC_PWR (DC-005) 并联 J_PWR_IN (KF301-2P) + 双 470uF 滤波，专供 4×N20 电机 / 双 MG90S 舵机 / 9珠 WS2812B 灯环；
+   - 主控轨 5V: 独立 J_DC_MCU (DC-005) + C_MCU (470uF 蓄水电容)，专供 ESP32-S3 / 屏幕麦克风 / 未来摄像头 J_CAM_UART；
+   - 取消原 D1 二极管与 5V SEL 并联跳线，两路 5V 正极物理断开只共地 GND，100% 杜绝双电源反灌与二极管 0.4V 压降；
+   - 新增 J_LED_PWR (3P 跳线：5V_SERVO / LED_VCC / 3V3)，双供电模式下灯环默认吃 5V_SERVO 满血全亮，纯 USB 调试可拨 3V3；
 5. 预留接口：PCA9685 专用接驳口(J_I2C_PCA 4P + J_TB_IN 6P) + J_I2C_EXT 4P(防跌落) + J_CAM_UART 4P(ESP32-S3-CAM 方案A)；
 6. 创建全新独立工程「ESP32桌面AI语音伴侣_v3」，绝不覆盖原有 v2.0 工程！
 """
@@ -60,23 +64,24 @@ SCH_SPECS = [
     ("J_MIC2",       U_HDR3F,  1080,  520, 0,   False),
     ("J_AMP",        U_HDR7F,   920,  720, 0,   False),
     ("J_AMP_PWR",    U_HDR3M,  1080,  720, 0,   False),
-    # 3. UI: EC11 / Keys / WS2812B
+    # 3. UI: EC11 / Keys / WS2812B (含 3P 供电选择跳线 J_LED_PWR)
     ("J_EC11",       U_HDR5F,  1320,  320, 0,   False),
     ("J_LED",        U_HDR3M,  1460,  520, 0,   False),
+    ("J_LED_PWR",    U_HDR3M,  1460,  400, 0,   False),
     ("R_LED",        U_R330,   1280,  520, 0,   False),
     ("SW1",          U_SW12,   1420,  660, 0,   False),
     ("R_KEY1",       U_R10K,   1280,  660, 90,  False),
     ("SW2",          U_SW12,   1420,  790, 0,   False),
     ("R_KEY2",       U_R10K,   1280,  790, 90,  False),
-    # 4. Power & Dual MG90S Servos
-    ("J_DC5V",       U_DC005,   260,  940, 0,   False),
+    # 4. Dual-Rail Isolated Power (动力轨 5V_SERVO 与主控轨 5V 正极彻底物理隔离，仅共地 GND) & Dual MG90S Servos
+    ("J_DC_PWR",     U_DC005,   260,  940, 0,   False),
     ("J_PWR_IN",     U_KF301_2, 260, 1080, 0,   False),
     ("C_SERVO",      U_CAP470,  420,  940, 90,  False),
     ("C_MOTOR",      U_CAP470,  420, 1080, 90,  False),
-    ("D1",           U_1N5822,  560,  940, 0,   False),
-    ("J_PWR_SEL",    U_HDR2M,   700,  940, 0,   False),
-    ("J_SERVO_PAN",  U_HDR3M,   860,  940, 0,   False),
-    ("J_SERVO_TILT", U_HDR3M,  1000,  940, 0,   False),
+    ("J_DC_MCU",     U_DC005,   580,  940, 0,   False),
+    ("C_MCU",        U_CAP470,  720,  940, 90,  False),
+    ("J_SERVO_PAN",  U_HDR3M,   880,  940, 0,   False),
+    ("J_SERVO_TILT", U_HDR3M,  1020,  940, 0,   False),
     # 5. 4WD Chassis: TB6612FNG + 4x KF301 Motor Terminals + PCA9685 Bus + Camera UART
     ("J_TB_L",       U_HDR8F,   920, 1180, 0,   False),
     ("J_TB_R",       U_HDR8F,  1120, 1180, 180, False),
@@ -141,19 +146,20 @@ NET_MAP = {
     "J_AMP": {"1": "AMP_LRC", "2": "AMP_BCLK", "3": "AMP_DIN", "4": "GND", "5": "3V3", "6": "GND", "7": "AMP_VIN"},
     "J_AMP_PWR": {"1": "3V3", "2": "AMP_VIN", "3": "5V"},
     "J_EC11": {"1": "GND", "2": "EC11_A", "3": "EC11_B", "4": "EC11_SW", "5": "3V3"},
-    "J_LED": {"1": "LED_DIN", "2": "5V", "3": "GND"},
+    "J_LED": {"1": "LED_DIN", "2": "LED_VCC", "3": "GND"},
+    "J_LED_PWR": {"1": "5V_SERVO", "2": "LED_VCC", "3": "3V3"},
     "R_LED": {"1": "LED_GPIO", "2": "LED_DIN"},
     "R_KEY1": {"1": "3V3", "2": "KEY1"},
     "SW1": {"1": "KEY1", "2": "KEY1", "3": "GND", "4": "GND"},
     "R_KEY2": {"1": "3V3", "2": "KEY2"},
     "SW2": {"1": "KEY2", "2": "KEY2", "3": "GND", "4": "GND"},
-    # 电源与双舵机
-    "J_DC5V": {"1": "5V_SERVO", "2": "GND", "3": "GND"},
+    # 方案 B 真双轨独立电源（动力 5V_SERVO 与主控 5V 正极彻底物理隔离，无并联跳线，零反灌风险）
+    "J_DC_PWR": {"1": "5V_SERVO", "2": "GND", "3": "GND"},
     "J_PWR_IN": {"1": "5V_SERVO", "2": "GND"},
     "C_SERVO": {"1": "5V_SERVO", "2": "GND"},
     "C_MOTOR": {"1": "5V_SERVO", "2": "GND"},
-    "D1": {"1": "5V_SERVO", "2": "5V_ISO"},
-    "J_PWR_SEL": {"1": "5V_ISO", "2": "5V"},
+    "J_DC_MCU": {"1": "5V", "2": "GND", "3": "GND"},
+    "C_MCU": {"1": "5V", "2": "GND"},
     "J_SERVO_PAN": {"1": "GND", "2": "5V_SERVO", "3": "SERVO_PAN"},
     "J_SERVO_TILT": {"1": "GND", "2": "5V_SERVO", "3": "SERVO_TILT"},
     # TB6612FNG 顶视图（芯片朝上、VM/PWMA 朝 Pin 1 方向）：
@@ -180,8 +186,8 @@ NET_MAP = {
     # I2C 总线接口（1=GND, 2=SCL, 3=SDA, 4=3V3，直接对齐 PCA9685 左侧弯针顺序！）
     "J_I2C_PCA": {"1": "GND", "2": "I2C_SCL", "3": "I2C_SDA", "4": "3V3"},
     "J_I2C_EXT": {"1": "GND", "2": "I2C_SCL", "3": "I2C_SDA", "4": "3V3"},
-    # 独立视觉板 ESP32-S3-CAM 4P 接口 (方案 A 云台穿线)：1=5V_SERVO, 2=GND, 3=GPIO1(TX), 4=GPIO2(RX)
-    "J_CAM_UART": {"1": "5V_SERVO", "2": "GND", "3": "CAM_TX", "4": "CAM_RX"},
+    # 独立视觉板 ESP32-S3-CAM 4P 接口 (方案 A 云台穿线)：改走干净主控 5V 轨，防电机起步拉重启摄像头！
+    "J_CAM_UART": {"1": "5V", "2": "GND", "3": "CAM_TX", "4": "CAM_RX"},
     # 万能备用电源排针 (6P): 5V_SERVO×2 / 5V / 3V3 / GND×2
     "J_PWR_BAK": {"1": "5V_SERVO", "2": "5V_SERVO", "3": "5V", "4": "3V3", "5": "GND", "6": "GND"},
     # 应急备用 GPIO + 串口排针 (6P): GPIO39 / TX0 / RX0 / 5V_SERVO / 3V3 / GND
@@ -210,17 +216,18 @@ PCB_PLACEMENTS = {
     "C3":           (1950, 1800, 0),
     "C4":           (2350, 1800, 0),
 
-    # 2. 下区左侧：音频功放 / 按键 / 灯环 / 彩屏排母 / 备用电源排针（拉大手焊防连锡间距 ≥4.5mm！）
+    # 2. 下区左侧：音频功放 / 按键 / 灯环+3P电源选择 / 彩屏排母 / 备用电源排针（拉大手焊防连锡间距 ≥4.4mm！）
     "J_AMP":        (680,   740, 180),
     "J_AMP_PWR":    (200,   740,  90),
-    "SW1":          (1300,  360,   0),
-    "R_KEY1":       (1440,  760,   0),
-    "SW2":          (2000,  360,   0),
-    "R_KEY2":       (2060,  760,   0),
-    "R_LED":        (2640,  760,  90),
-    "J_LED":        (2500,  360,  90),
+    "SW1":          (1220,  360,   0),
+    "R_KEY1":       (1440,  740,   0),
+    "SW2":          (1940,  360,   0),
+    "R_KEY2":       (2060,  740,   0),
+    "J_LED":        (2480,  360,  90),
+    "R_LED":        (2680,  680,  90),
+    "J_LED_PWR":    (2480, 1040,   0),  # 3P 灯环供电跳线: 1=5V_SERVO(默认) / 2=LED_VCC / 3=3V3
     "J_LCD":        (1760, 1040,   0),
-    "J_PWR_BAK":    (820,  1040,   0),  # 6P 万能备用电源: 5VS/5VS/5V/3V3/G/G
+    "J_PWR_BAK":    (820,  1040,   0),  # 6P 万能备用电源: 5VS/5VS/5V/3V3/G/G (也可直接从 V8 5V 排针喂主控)
     # 麦克风放左中上方（USB-C 入口上方，绝不挡线）
     "J_MIC1":       (440,  2480,   0),
     "J_MIC2":       (440,  2480 - MIC_ROW_SPACING_MIL, 0),
@@ -228,16 +235,16 @@ PCB_PLACEMENTS = {
     # 3. 右下独立宽敞角区：EC11 蓝圆板（上方 26mm 直径内彻底清空无任何排针，绝不顶主控/铜柱/排针！）
     "J_EC11":       (3220,  360,   0),
 
-    # 4. 上区左侧：双输入电源 (DC-005 + KF301 螺丝) + 隔离保护 + 双舵机 + 摄像头 UART + 应急 GPIO/I2C
-    "J_DC5V":       (440,  3440,   0),
-    "J_PWR_IN":     (440,  2940,  90),
-    "C_SERVO":      (860,  3480,   0),
-    "D1":           (1380, 3480,   0),
-    "J_PWR_SEL":    (1840, 3360,  90),
+    # 4. 上区左侧：方案 B 真双轨独立电源 (动力 DC/螺丝 + 主控独立 DC + 双路 470uF) + 双舵机 + 摄像头 UART + 应急 GPIO/I2C
+    "J_DC_PWR":     (440,  3440,   0),  # 动力 DC 口 (左出插孔，专供电机/舵机/灯环)
+    "J_PWR_IN":     (440,  2940,  90),  # 动力螺丝端子 (并联 5V_SERVO)
+    "C_SERVO":      (880,  3480,   0),  # 动力轨 470uF
+    "C5":           (880,  3180,   0),  # 动力轨 0.1uF 去耦
+    "J_DC_MCU":     (1460, 3480, 270),  # 主控独立 DC 口 (上出插孔，专供 ESP32/屏幕/音频/摄像头，零反灌！)
+    "C_MCU":        (1840, 3380,   0),  # 主控轨 470uF 蓄水大电容
     "J_SERVO_PAN":  (940,  2940,   0),
     "J_SERVO_TILT": (1380, 2940,   0),
     "J_CAM_UART":   (1860, 2940,   0),
-    "C5":           (1860, 3160,   0),
     "J_SPARE_IO":   (1160, 2600,   0),  # 6P 应急备用口: IO39/TX0/RX0/5VS/3V3/G
     "J_I2C_EXT":    (1860, 2600,   0),  # 4P 预留激光防跌落 VL53L0X
 
@@ -257,13 +264,13 @@ PCB_PLACEMENTS = {
 }
 
 SILKSCREENS = [
-    (600,  3750, "ESP32-S3 Neko Tank v3.0 (98x98mm)", 54),
-    (280,  3660, "DC 5V IN", 30),
+    (520,  3750, "ESP32-S3 Neko Tank v3.0B (Dual-Rail 98x98mm)", 46),
+    (220,  3660, "PWR DC 5V", 28),
     (210,  2740, "PWR 5V/G", 28),
+    (1280, 3750, "MCU DC 5V", 28),
     (820,  2780, "PAN(17)", 30),
     (1250, 2780, "TILT(18)", 30),
-    (1710, 3550, "5V SEL", 28),
-    (1680, 2780, "CAM:5/G/T1/R2", 26),
+    (1680, 2780, "CAM:5V/G/T1/R2", 26),
     (880,  2460, "SPARE: 39 TX RX 5S 3V G", 24),
     (1680, 2460, "I2C_EXT: G C D 3V", 24),
     (2010, 3750, "M_LF", 32),
@@ -275,14 +282,15 @@ SILKSCREENS = [
     (3190, 3300, "PWMA", 24),
     (3480, 3340, "CH0-5", 28),
     (3310, 2340, "I2C_PCA: G C D 3V", 24),
-    (1480,  890, "ST7789 LCD (G 3V SC DA RS DC CS BL)", 24),
+    (1440,  890, "ST7789 LCD (G 3V SC DA RS DC CS BL)", 24),
+    (2260, 1140, "LED:5S-V-3V", 24),
     (560,   900, "PWR_BAK: 5S 5S 5V 3V G G", 24),
     (240,  2590, "INMP441(3V3)", 26),
     (480,   520, "MAX98357A", 30),
     (100,   550, "AMP_PWR", 26),
-    (1220,  110, "KEY1", 34),
-    (1860,  110, "KEY2", 34),
-    (2340,  110, "WS2812B", 28),
+    (1140,  110, "KEY1", 34),
+    (1840,  110, "KEY2", 34),
+    (2320,  110, "WS2812B", 28),
     (2940,  140, "EC11 (26mm CLEAR)", 30),
     (3060, 1780, "ANTENNA KEEPOUT", 36),
     (220,  1780, "USB-C <--", 36),
@@ -418,7 +426,7 @@ for (const [px, py, ex, ey, net, portRot] of jobs) {{
   await eda.sch_PrimitiveWire.create([px, py, ex, ey], net);
   if (net === 'GND') {{
     await eda.sch_PrimitiveComponent.createNetFlag('Ground', 'GND', ex, ey, 0, false);
-  }} else if (net === '3V3' || net === '5V' || net === '5V_SERVO' || net === '5V_ISO') {{
+  }} else if (net === '3V3' || net === '5V' || net === '5V_SERVO' || net === 'LED_VCC') {{
     await eda.sch_PrimitiveComponent.createNetFlag('Power', net, ex, ey, 0, false);
   }} else {{
     await eda.sch_PrimitiveComponent.createNetPort('BI', net, ex, ey, portRot, false);
@@ -530,6 +538,8 @@ const s3R2 = await getPads('J_S3_R2');
 const tbL = await getPads('J_TB_L');
 const tbR = await getPads('J_TB_R');
 const ec11 = await getPads('J_EC11');
+const dcPwr = await getPads('J_DC_PWR');
+const dcMcu = await getPads('J_DC_MCU');
 const rats = await eda.pcb_Document.getRatlines();
 return {{
   comps: (comps || []).length,
@@ -540,6 +550,7 @@ return {{
   tbL_p1: tbL[0], tbL_end: tbL[tbL.length-1],
   tbR_p1: tbR[0], tbR_end: tbR[tbR.length-1],
   ec11_p1: ec11[0], ec11_end: ec11[ec11.length-1],
+  dcPwr, dcMcu,
 }};
 """)["result"]
     print("Placed PCB components & verified geometry:", json.dumps(place_and_check, indent=2))
@@ -559,54 +570,56 @@ return {{
                 raise RuntimeError(f"Auto-routing did not complete cleanly: {st}")
             break
 
-    # 7. 加粗电源与大电流电机铜线（按净空自动选最高无 DRC 冲突线宽；电机线逐段加粗保大电流）
-    power_widths = [
-        ("5V_SERVO", [25, 20, 16]),
-        ("5V_ISO",   [25, 20, 16]),
-        ("5V",       [22, 18, 15]),
-        ("AMP_VIN",  [22, 18, 15]),
-        ("3V3",      [18, 15]),
-    ]
-    for pnet, widths in power_widths:
-        wres = eda_eval(f"""
-const pnet = {json.dumps(pnet)};
-const widths = {json.dumps(widths)};
-const lines = await eda.pcb_PrimitiveLine.getAll(pnet);
-const ids = (lines || []).map(l => l.getState_PrimitiveId());
-let applied = 10;
-for (const w of widths) {{
-  for (const pid of ids) await eda.pcb_PrimitiveLine.modify(pid, {{ lineWidth: w }});
-  if (await eda.pcb_Drc.check(false, false, false)) {{
-    applied = w;
-    break;
+    # 7. 1-shot DRC 导向极速加粗电源与电机铜线（单次仅 1 次 DRC，绝不超时）
+    for net, widths in (
+        ("5V_SERVO", [30, 22, 16]),
+        ("5V",       [24, 18, 14]),
+        ("LED_VCC",  [24, 18, 14]),
+        ("AMP_VIN",  [22, 16]),
+        ("3V3",      [16, 13]),
+        ("M_A1",     [24, 18]),
+        ("M_A2",     [24, 18]),
+        ("M_B1",     [24, 18]),
+        ("M_B2",     [24, 18]),
+    ):
+        stats = {}
+        all_ids = eda_eval(f"""
+const ls = await eda.pcb_PrimitiveLine.getAll({json.dumps(net)});
+return (ls || []).map(l => l.getState_PrimitiveId());
+""")["result"]
+        candidates = list(all_ids)
+        for w in widths:
+            if not candidates:
+                break
+            offenders = eda_eval(f"""
+const cand = {json.dumps(candidates)};
+const candSet = new Set(cand);
+await Promise.all(cand.map(pid => eda.pcb_PrimitiveLine.modify(pid, {{ lineWidth: {w} }})));
+const dList = await eda.pcb_Drc.check(false, false, true);
+if (!Array.isArray(dList)) throw new Error('DRC returned non-array');
+const bad = new Set();
+for (const grp of dList) {{
+  for (const sub of grp.list || []) {{
+    for (const item of sub.list || []) {{
+      for (const oid of item.objs || []) {{
+        if (candSet.has(oid)) bad.add(oid);
+      }}
+    }}
   }}
 }}
-if (applied === 10) {{
-  for (const pid of ids) await eda.pcb_PrimitiveLine.modify(pid, {{ lineWidth: 10 }});
+const badArr = Array.from(bad);
+if (badArr.length) {{
+  await Promise.all(badArr.map(pid => eda.pcb_PrimitiveLine.modify(pid, {{ lineWidth: 10 }})));
 }}
-return {{ pnet, segs: ids.length, applied }};
+return badArr;
 """)["result"]
-        print("Widen:", wres, flush=True)
+            stats[f"{w}mil"] = len(candidates) - len(offenders)
+            candidates = offenders
+        stats["10mil"] = len(candidates)
+        print(f"Widen {net:9s} (total={len(all_ids):3d}): {stats}", flush=True)
 
-    for mnet in ("M_A1", "M_A2", "M_B1", "M_B2"):
-        mres = eda_eval(f"""
-const lines = await eda.pcb_PrimitiveLine.getAll({json.dumps(mnet)});
-const ids = (lines || []).map(l => l.getState_PrimitiveId());
-let okCnt = 0;
-for (const pid of ids) {{
-  await eda.pcb_PrimitiveLine.modify(pid, {{ lineWidth: 22 }});
-  if (!(await eda.pcb_Drc.check(false, false, false))) {{
-    await eda.pcb_PrimitiveLine.modify(pid, {{ lineWidth: 10 }});
-  }} else {{
-    okCnt++;
-  }}
-}}
-return {{ net: {json.dumps(mnet)}, total: ids.length, widened22mil: okCnt }};
-""")["result"]
-        print("WidenMotor:", mres, flush=True)
-
-    # 8. 顶层+底层 GND 铺铜（严格避开右侧 Wi-Fi 天线净空区 X=2990..3838, Y=1330..2270）+ 清理天线区多余 GND 线 + DRC 终检
-    final = eda_eval(f"""
+    # 8. 顶层+底层 GND 铺铜（避开右侧 Wi-Fi 天线净空区 X=2990..3838, Y=1330..2270）+ 清理天线区 GND 线/孔 + 严格 DRC 终检
+    eda_eval(f"""
 const W = {BOARD_W_MIL};
 const H = {BOARD_H_MIL};
 const pts = [
@@ -623,44 +636,44 @@ const pts = [
 await eda.pcb_PrimitivePour.create('GND', 1, eda.pcb_MathPolygon.createPolygon(pts), 'solid', false, 'GND_TOP', 5, 10, false);
 await eda.pcb_PrimitivePour.create('GND', 2, eda.pcb_MathPolygon.createPolygon(pts), 'solid', false, 'GND_BOT', 5, 10, false);
 await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
-await new Promise(r => setTimeout(r, 2000));
-
-// 清理穿过 Wi-Fi 天线净空区的冗余 GND 走线（由双面完整 GND 铺铜接管，保证天线正下方 0 铜皮 0 走线）
-const gndLines = await eda.pcb_PrimitiveLine.getAll('GND');
-const delGnd = [];
-for (const l of gndLines || []) {{
-  const sx = l.getState_StartX(), sy = l.getState_StartY();
-  const ex = l.getState_EndX(), ey = l.getState_EndY();
-  const inK = (x, y) => x > 2990 && y > 1330 && y < 2270;
-  if (inK(sx, sy) || inK(ex, ey)) delGnd.push(l.getState_PrimitiveId());
-}}
-if (delGnd.length) {{
-  await eda.pcb_PrimitiveLine.delete(delGnd);
+await new Promise(r => setTimeout(r, 1500));
+return true;
+""")
+    eda_eval("""
+const inK = (x, y) => x > 2990 && y > 1330 && y < 2270;
+const delGnd = (await eda.pcb_PrimitiveLine.getAll('GND') || [])
+  .filter(l => inK(l.getState_StartX(), l.getState_StartY()) || inK(l.getState_EndX(), l.getState_EndY()))
+  .map(l => l.getState_PrimitiveId());
+const delVias = (await eda.pcb_PrimitiveVia.getAll('GND') || [])
+  .filter(v => inK(v.getState_X(), v.getState_Y()))
+  .map(v => v.getState_PrimitiveId());
+if (delGnd.length) await eda.pcb_PrimitiveLine.delete(delGnd);
+if (delVias.length) await eda.pcb_PrimitiveVia.delete(delVias);
+if (delGnd.length || delVias.length) {
   await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
-  await new Promise(r => setTimeout(r, 1500));
-}}
-
+  await new Promise(r => setTimeout(r, 1200));
+}
+return { delGnd: delGnd.length, delVias: delVias.length };
+""")
+    final = eda_eval("""
 const lines1 = await eda.pcb_PrimitiveLine.getAllPrimitiveId(undefined, 1);
 const lines2 = await eda.pcb_PrimitiveLine.getAllPrimitiveId(undefined, 2);
 const vias = await eda.pcb_PrimitiveVia.getAllPrimitiveId();
 const poured = await eda.pcb_PrimitivePoured.getAllPrimitiveId();
 const rats = await eda.pcb_Document.getRatlines();
 const drcStrict = await eda.pcb_Drc.check(true, false, false);
-const drcNormal = await eda.pcb_Drc.check(false, false, false);
 const drcList = await eda.pcb_Drc.check(true, false, true);
 await eda.pcb_Document.zoomToBoardOutline();
 await eda.pcb_Document.save();
-eda.sys_Message.showToastMessage('ESP32-S3 赛博战车 v3.0 实体干涉终审修正完成，DRC=' + (drcStrict ? '0错误!' : '请查验'), 2);
-return {{
+eda.sys_Message.showToastMessage('PCB v3.0 方案B 双轨隔离版完成，严格DRC=' + (drcStrict === true ? '0错误!' : '请查验'), 2);
+return {
   lines: (lines1 ? lines1.length : 0) + (lines2 ? lines2.length : 0),
   vias: vias ? vias.length : 0,
   poured: poured ? poured.length : 0,
-  removedKeepoutGndTracks: delGnd.length,
   unrouted: rats ? rats.total : -1,
   drcStrict,
-  drcNormal,
-  drcCount: Array.isArray(drcList) ? drcList.reduce((a, c) => a + (c.count || 0), 0) : 0
-}};
+  drcCount: Array.isArray(drcList) ? drcList.reduce((a, c) => a + (c.count || 0), 0) : -1
+};
 """)["result"]
     print("FINAL RESULT:", json.dumps(final, ensure_ascii=False, indent=2), flush=True)
 
