@@ -182,10 +182,10 @@ flowchart LR
 - **个人 GitHub 仓库（Private 私有）**：[yic080469-debug/esp32-neko-companion](https://github.com/yic080469-debug/esp32-neko-companion)
 - **本地仓库目录**：`D:\03_DevEnvironments\xiaozhi-esp32`（`origin` 指向个人仓库，`upstream` 保留官方 `78/xiaozhi-esp32`）
 - **仓库核心目录**：
-  - `main/boards/bread-compact-wifi-lcd/`：板级配置、5 页桌搭 UI（含 `小爱音乐` 环形进度页）、猫娘桌宠引擎、20 个 MCP 工具（含 `self.xiaoai.music`）与 NVS 闹钟/便签/养成
+  - `main/boards/bread-compact-wifi-lcd/`：板级配置、5 页桌搭 UI（含 `小爱音乐` 环形进度页）、猫娘桌宠引擎、9 珠 WS2812B 灯环 (`neko_led_ring.h`)、双轴舵机云台 (`neko_gimbal.h`)、四驱战车底盘 (`neko_chassis.h`)、板载 `:8080` Web 控制台与无线 OTA (`neko_led_web.h`)、23 个 MCP 工具与 NVS 持久化
   - `pc_mcp/`：Windows 电脑端无线 MCP 接入点（媒控、音量、锁屏息屏定时关机、软件与网站启动）
   - `scripts/gen_neko_emojis.py`：16 组大猫娘动作 GIF 与 6 色 Q 版小猫生成器
-  - `hardware/pcb/`：嘉立创自动生成脚本（`build_easyeda_v1.py` / `build_easyeda_v2.py` / **`build_easyeda_v3.py` 98×98mm 赛博战车零飞线一体板，41 器件含 TB6612 排母 + 4×KF301 电机螺丝端子 + 电源螺丝端子 + EC11 独立净空 + 摄像头 UART + 万能备用电源/GPIO39 应急口，DRC 0 错**）与打样 Gerber
+  - `hardware/pcb/`：嘉立创自动生成脚本（`build_easyeda_v1.py` / `build_easyeda_v2.py` / **`build_easyeda_v3.py` 98×98mm 赛博四驱战车零飞线一体板：41 器件含 TB6612 排母 + 4×KF301 电机螺丝端子 + 电源螺丝端子 + EC11 独立净空 + 方案 A 摄像头 UART + 万能备用电源/GPIO39 应急口，手工防连焊间距全检 ≥3.84mm、DRC 0 错，支持嘉立创免费沉金打样**）与打样 Gerber
   - `hardware/tests/`：MicroPython 屏幕与全硬件测试脚本
   - `hardware/ESP32猫娘移动机器人_3D装配与采购可视化.html`：交互式 3D 装配透视、可充电架构与增量采购工作台
   - `README.md`：项目主页说明文档（原上游文档归档为 `README_UPSTREAM.md`）
@@ -225,3 +225,25 @@ flowchart LR
 * **PCB v2.0 扩展口（零改板）**：`GPIO 17 / 18`（板载 `PAN/TILT` 舵机，已有）；`GPIO 8 (SDA) / GPIO 38 (SCL)`（I2C 接 `PCA9685` + `TB6612` + `VL53L0X`）；`GPIO 1 (TX) / GPIO 2 (RX)`（UART1 预留给第 4 步离线视觉板）。
 * **蓝牙手柄兼容（必看）**：ESP32-S3 仅支持低功耗 BLE 5.0、不支持经典蓝牙，因此固件内置轻量遥控页通过 HTML5 **`Gamepad API`**（手机/电脑浏览器 → WebSocket ~20ms 延迟）实现 **Xbox / PS4 / PS5 / Switch / 国产蓝牙手柄 100% 通吃**，并可选 `esp_hidh` BLE 直连及语音 MCP 控制。
 * **3D 可视化交互工作台**：[ESP32猫娘移动机器人_3D装配与采购可视化.html](file:///d:/a%20--%20Gemini/实验/桌面AI语音伴侣项目/ESP32猫娘移动机器人_3D装配与采购可视化.html)（支持 360° 旋转、爆炸图、X 光透视、13 步逐件装机与采购打卡）。
+
+---
+
+## 八、2026-12 最新实装定稿：赛博四驱小猫娘战车 & PCB v3.0 零飞线沉金板
+
+> 本节记录最新实装方案（替代旧版 2WD 预案）：已采购 **`90×93mm` 四驱不锈钢 `N20 6V 95RPM` 底盘 + `PCA9685` + `TB6612FNG` + 双 `MG90S 180°` 云台**，并完成四驱固件无线 OTA 上线验通与 **PCB v3.0 (`98×98mm`) 零飞线一体板** 建板与防连焊审核。
+
+### 1. PCB v3.0 核心升级点（独立工程 `ESP32桌面AI语音伴侣_v3`，脚本 `build_easyeda_v3.py`）
+- **0 背面飞线 + 0 空中拧线**：板载 **`TB6612FNG` 双 8P 排母**（实测精确 `600 mil` 间距，`VCC/STBY` 板内直连 `3V3`，`VM` 独配 `470uF 16V` 电容）+ **4 组 `KF301-5.0-2P` 绿螺丝端子**（左前/左后自动并联至 `M_A1/M_A2`，右前/右后自动并联至 `M_B1/M_B2`，主干走线加粗至 `22 mil`）+ **1 组 `KF301-5.0-2P` 电源端子**（与 `DC-005` 并联）+ **`J_I2C_PCA (4P)` / `J_TB_IN (6P)` / `J_I2C_EXT (4P)`** 顶部排针组。
+- **彻底解决 EC11 顶主控**：`EC11 (V635A)` 迁至右下独立角区（垂直净空 `≥ 23.88 mm`，26 mm 外径无遮挡）。
+- **摄像头方案 A 与应急备用口**：预留 **`J_CAM_UART`（4P: `5V / GND / GPIO1 / GPIO2`）** 供未来云台头部安装 `ESP32-S3-N16R8-CAM + OV3660`；非天线安全区新增 **`J_PWR_BAK`（6P: `5VS×2/5V/3V3/G×2`）** 与 **`J_SPARE_IO`（6P: `GPIO39/TX0/RX0/5VS/3V3/G`）** 双备用救场口，Wi-Fi `ANTENNA KEEPOUT` 净空区零铺铜零走线。
+- **手工防连焊全检 + 严检 0 错**：`41/41` 器件、`119/119` 飞线全通、`drcStrict = True / drcCount = 0`；全板跨元件不同网络焊盘间距 **0 处 `< 3.8 mm`**（最近为 `C_SERVO↔D1 3.84 mm`、`J_LED↔R_LED 4.27 mm`，其余 `4.32 ~ 5.08 mm+`）。
+
+### 2. 打样、补购与焊接实操提示
+1. **嘉立创免费沉金打样（2026-12-15 新规）**：嘉立创已**取消 1–4 层免费沉金券的题库考试要求**，导出 `ESP32桌面AI语音伴侣_v3` Gerber 后直接领券选 **「沉金」** 免费打样 5 片（焊盘平整更好焊、抗氧化、可选黑金/绿金）。
+2. **仅剩待补小料**：
+   - 必买：**5× `KF301-5.0-2P` 绿色螺丝端子**（买 10 个约 ¥2~3）+ **新的 `18650` 电池盒/5V 电源模块**（原 V8 电池盒已坏）。
+   - 可选防松升级：**`KF2510-4P`（严格 `2.54 mm` 间距，带防呆卡扣）直针座 + 4P 端子线**，可直接焊在 `J_I2C_PCA` 上替代杜邦线，彻底防插拔松脱。
+   - 后续视觉扩展（第 4 步）：`ESP32-S3-N16R8-CAM + OV3660`。
+3. **旧板临时止损 & 新板焊接顺序**：
+   - 等 v3.0 期间，旧绿板 v2.0 背面那 4 根 I2C 飞线可用 **热熔胶或电工胶带在距焊点 5~8 mm 处粘死板边/铜柱** 做应力消除，防拉断焊盘。
+   - v3.0 焊接按 **从矮到高** 顺序（电阻 → `1N5822` → `104` → 按键 → 排针排母 → `470uF` / `DC-005` / `KF301`），**通电前务必用万用表蜂鸣档测 `3V3`、`5V`、`5V_SERVO` 分别对 `GND` 无短路再插模块上电**。

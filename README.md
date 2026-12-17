@@ -1,6 +1,6 @@
 # ESP32-S3 Gemini Neko AI 语音桌宠伴侣 (`xiaozhi-esp32`)
 
-基于 `xiaozhi-esp32` v2.6.0 深度定制的 **ESP32-S3-N16R8** 桌面 AI 猫娘语音伴侣，融合 **16 组猫娘动态表情/日常动作**、**6 色限时串门小猫分身**、**3 分钟慵懒桌宠节奏**、**猫娘主动语音叫醒闹钟**、**NVS 持久化便签**、**5 页桌搭 UI（含小爱音乐环形进度页）**、**EC11 上下文交互**、**局域网语音点歌联动小爱音箱**，以及配套 **PCB v2.0 开源硬件方案**。
+基于 `xiaozhi-esp32` v2.6.0 深度定制的 **ESP32-S3-N16R8** 桌面 AI 猫娘语音伴侣 / 赛博四驱战车，融合 **16 组猫娘动态表情/日常动作**、**6 色限时串门小猫分身**、**3 分钟慵懒桌宠节奏**、**猫娘主动语音叫醒闹钟**、**NVS 持久化便签**、**5 页桌搭 UI（含小爱音乐环形进度页）**、**9 珠 WS2812B 氛围灯环**、**双 MG90S 180° 云台**、**PCA9685 + TB6612 四驱战车底盘**、**板载 `:8080` Web 控制台与无线局域网 OTA**、**EC11 上下文交互**、**局域网/云端语音点歌联动小爱音箱**，以及配套 **PCB v2.0 / v3.0 零飞线一体板** 开源硬件方案。
 
 ---
 
@@ -19,12 +19,14 @@
 4. **5 页桌搭 UI + EC11 旋钮编码器交互**
    - 页面：`AI猫娘` / `大字时钟` / `番茄钟` / `便签闹钟` / `小爱音乐`（番茄钟同款环形进度页：外圈歌曲进度弧、状态与歌单名、长歌名横向平滑滚动、实时 `MM:SS / MM:SS`，后台 FreeRTOS 异步拉取进度，语音点歌时不打断猫娘聊天页，语音切页或双击可查看）
    - EC11：短按对话或启停番茄、双击切页、长按摸摸猫娘/切换主题/重置番茄、旋转调音量/亮度/分钟。
-5. **20 个模型可见 MCP 工具**
+5. **23 个模型可见 MCP 工具 + 板载 `:8080` 网页控制台（含无线 OTA）**
    - 桌面与番茄钟：`self.desk.switch_page`、`self.desk.night_mode`、`self.pomodoro.start/stop/get_status`
    - 闹钟与便签：`self.alarm.set`、`self.alarm.set_countdown`、`self.alarm.manage`、`self.memo.manage`
    - 猫娘互动与分身：`self.neko.pat`、`self.neko.feed`、`self.neko.status`、`self.neko.emote`、`self.neko.activity`、`self.neko.kittens`
-   - 小爱音箱联动：`self.xiaoai.music`（直连局域网 `XiaoMusic` 服务端，支持语音点歌、放歌单、切歌、停播、切播放模式、调小爱音量、查当前播放、列歌单与 NVS 配置服务地址）
+   - 硬件声光电与战车：`self.led_ring.control`（9 珠 WS2812B 8 种光效）、`self.gimbal.control`（双轴舵机摇头/点头/撒娇）、`self.chassis.control`（四驱战车前进/后退/转向/急停）
+   - 小爱音箱联动：`self.xiaoai.music`（对接 `XiaoMusic` 服务端，支持语音点歌、放歌单、切歌、停播、切播放模式、安全音量锁 ≤15、查当前播放与列歌单）
    - 系统内置：`self.get_device_status`、`self.audio_speaker.set_volume`、`self.screen.set_brightness`、`self.screen.set_theme`
+   - 板载 Web (`:8080`)：灯环逐珠涂色、云台摇杆、**`🚗 战车` 虚拟摇杆 / 键盘 WASD / 蓝牙手柄 `Gamepad API` / 单轮测试与 NVS 校准**，以及 `POST /api/ota/upload` 无线局域网固件升级。
 
 ---
 
@@ -36,21 +38,26 @@
 | `INMP441` 麦克风 | `WS/SCK/SD` | `4 / 5 / 6` | I2S RX，`L/R→GND` |
 | `MAX98357A` 功放 | `DIN/BCLK/LRC` | `7 / 15 / 16` | I2S TX，`I2S_STD_SLOT_BOTH` |
 | `EC11` 旋转编码器 | `A/B/KEY` | `10 / 11 / 12` | `3V3` 供电（禁 5V） |
-| 预留扩展 | `WS2812B` / `SW1,SW2` / 双舵机 | `9` / `13,14` / `17,18` | 已预留 PCB 接口 |
+| `WS2812B` / 按键 / 双舵机 | `DIN` / `SW1,SW2` / `PAN,TILT` | `9` / `13,14` / `17,18` | 灯环串 `330Ω`，舵机独立 `5V_SERVO` |
+| 四驱底盘 I2C 总线 | `SDA / SCL` | `8 / 38` | `PCA9685 (0x40)` → `TB6612FNG` + 预留 `ToF` |
+| 视觉与应急扩展 | `CAM_TX/RX` / `SPARE_IO` | `1 / 2` / `39` | 预留方案 A `ESP32-S3-CAM` UART1 与备用 IO |
 
 ---
 
 ## 目录与编译烧录
 
-- 板级源码：`main/boards/bread-compact-wifi-lcd/`（`config.h`、`compact_wifi_board_lcd.cc`、`neko_desk_display.h`、`neko_desk_state.h`、`xiaoai_music_client.h`）
+- 板级源码：`main/boards/bread-compact-wifi-lcd/`（`config.h`、`compact_wifi_board_lcd.cc`、`neko_desk_display.h`、`neko_desk_state.h`、`xiaoai_music_client.h`、`neko_led_ring.h`、`neko_gimbal.h`、`neko_chassis.h`、`neko_led_web.h`）
 - 电脑端无线 MCP：`pc_mcp/`（基于 `xiaozhi.me` 云端 WebSocket MCP 接入点实现无线电脑切歌/音量/锁屏/定时关机/打开软件与网站，不改动 ESP32 固件，见 [pc_mcp/README.md](pc_mcp/README.md)）
 - 动图生成：`scripts/gen_neko_emojis.py`（可用环境变量 `NEKO_ASSETS_DIR` 指定素材目录）
-- 硬件与 PCB v2.0：`hardware/pcb/`（嘉立创 API 脚本与 Gerber）、`hardware/tests/`（MicroPython 硬件测试脚本）、`hardware/ESP32桌面AI语音伴侣采购与路线清单.md`
+- 硬件与 PCB v2.0 / v3.0：`hardware/pcb/`（`build_easyeda_v1.py` / `v2.py` / **`v3.py` 98×98mm 四驱战车零飞线一体板，41 器件含 TB6612 排母 + 4×KF301 电机端子 + EC11 独立净空 + 方案 A 摄像头口 + 双备用口，手工防连焊优化 ≥3.84mm、DRC 0 错，支持嘉立创免费沉金打样**）、`hardware/tests/`（MicroPython 硬件测试脚本）、`hardware/ESP32桌面AI语音伴侣采购与路线清单.md`
 
 ```powershell
-# 仅修改 C++ 代码时（保留 NVS 与资源）：
+# 仅修改 C++ 代码时（有线，保留 NVS 与资源）：
 idf.py build
 idf.py -p COM7 app-flash
+
+# 局域网无线 OTA 升级（免插数据线）：
+curl.exe -X POST --data-binary "@build\xiaozhi.bin" "http://<ESP32_IP>:8080/api/ota/upload"
 
 # 更新了 neko_emojis GIF 资源时（保留 NVS）：
 idf.py build
