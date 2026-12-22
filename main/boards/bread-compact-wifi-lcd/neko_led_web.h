@@ -1178,15 +1178,15 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
         <div class="joy-wrap">
           <div class="joy-pad" id="joyPad"><div class="joy-knob" id="joyKnob"></div></div>
           <div class="hint" id="carTelemetry">左轮 0% · 右轮 0% · 松手自动急停</div>
-          <div class="dpad">
+          <div class="dpad" style="touch-action:none;user-select:none;-webkit-user-select:none">
             <div></div>
-            <button class="btn pri" onpointerdown="carHold(100,0)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">⬆️</button>
+            <button class="btn pri" style="touch-action:none" onpointerdown="event.preventDefault();carHold(100,0)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">⬆️</button>
             <div></div>
-            <button class="btn pri" onpointerdown="carHold(0,-85)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">⬅️</button>
-            <button class="btn err" onclick="carStop(true)">🛑</button>
-            <button class="btn pri" onpointerdown="carHold(0,85)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">➡️</button>
+            <button class="btn pri" style="touch-action:none" onpointerdown="event.preventDefault();carHold(0,-85)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">⬅️</button>
+            <button class="btn err" style="touch-action:none" onclick="carStop(true)">🛑</button>
+            <button class="btn pri" style="touch-action:none" onpointerdown="event.preventDefault();carHold(0,85)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">➡️</button>
             <div></div>
-            <button class="btn pri" onpointerdown="carHold(-100,0)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">⬇️</button>
+            <button class="btn pri" style="touch-action:none" onpointerdown="event.preventDefault();carHold(-100,0)" onpointerup="carRelease()" onpointerleave="carRelease()" onpointercancel="carRelease()">⬇️</button>
             <div></div>
           </div>
         </div>
@@ -1377,8 +1377,9 @@ async function loadDesk(){
   }catch(e){}
 }
 
-/* 4WD Car Joystick, D-Pad, Keyboard & Gamepad */
+/* 4WD Car Joystick, D-Pad, Keyboard & Gamepad (Single-Flight Low-Latency Engine) */
 let carHoldTimer=null, carSendAt=0, carDriving=false, carMaxDragging=false, gpPan=90, gpTilt=90, gpActive=false;
+let carInFlight=false, carPending=null, carLastRtt=0;
 function syncCarUi(c){
   if(!c) return;
   const tag=$('carPcaTag');
@@ -1392,29 +1393,50 @@ function syncCarUi(c){
   if(typeof c.invert_left==='boolean') $('chkInvL').checked=c.invert_left;
   if(typeof c.invert_right==='boolean') $('chkInvR').checked=c.invert_right;
   if(typeof c.swap_lr==='boolean') $('chkSwapLR').checked=c.swap_lr;
-  if(typeof c.left==='number') $('carTelemetry').textContent=`左轮 ${c.left}% · 右轮 ${c.right}% · 状态: ${c.action||'idle'}`;
+  if(typeof c.left==='number'){
+    const rttTxt = carLastRtt > 0 ? ` · ${carLastRtt}ms` : '';
+    $('carTelemetry').textContent=`左轮 ${c.left}% · 右轮 ${c.right}% · ${c.action||'idle'}${rttTxt}`;
+  }
 }
-async function carSendDrive(throttle, steer, force){
+async function carFlushQueue(){
+  if(carInFlight || !carPending) return;
+  carInFlight=true;
+  while(carPending){
+    const job=carPending;
+    carPending=null;
+    const t0=performance.now();
+    try{
+      const r=await fetch('/api/desk/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(job.payload)});
+      const d=await r.json();
+      carLastRtt=Math.round(performance.now()-t0);
+      if(job.notify) showToast(job.notify);
+      if(!carPending && d && typeof d.left==='number') syncCarUi(d);
+    }catch(e){}
+  }
+  carInFlight=false;
+}
+function carSendDrive(throttle, steer, force){
   const now=Date.now();
-  if(!force && now-carSendAt<80) return;
+  if(!force && now-carSendAt<45) return;
   carSendAt=now;
-  $('carTelemetry').textContent=`油门 ${throttle}% · 转向 ${steer}%`;
-  const d = await deskCmd({cmd:'car_drive',throttle,steer});
-  if(d && typeof d.left==='number') syncCarUi(d);
+  $('carTelemetry').textContent=`油门 ${throttle}% · 转向 ${steer}%${carLastRtt>0?' · '+carLastRtt+'ms':''}`;
+  carPending={payload:{cmd:'car_drive',throttle,steer}};
+  carFlushQueue();
 }
-async function carStop(notify){
+function carStop(notify){
   clearInterval(carHoldTimer); carHoldTimer=null; carDriving=false;
   const k=$('joyKnob'); if(k) k.style.transform='translate(-50%,-50%)';
-  const d = await deskCmd({cmd:'car_stop'}, notify?'🛑 战车已急停':'');
-  if(d) syncCarUi(d);
+  carPending={payload:{cmd:'car_stop'}, notify:notify?'🛑 战车已急停':''};
+  carFlushQueue();
 }
 function carHold(th,st){
   clearInterval(carHoldTimer);
+  carDriving=true;
   carSendDrive(th,st,true);
-  carHoldTimer=setInterval(()=>carSendDrive(th,st,true), 200);
+  carHoldTimer=setInterval(()=>carSendDrive(th,st,true), 280);
 }
 function carRelease(){
-  if(carHoldTimer){ clearInterval(carHoldTimer); carHoldTimer=null; carStop(false); }
+  if(carHoldTimer || carDriving){ clearInterval(carHoldTimer); carHoldTimer=null; carStop(false); }
 }
 async function carAct(action, msg){
   const d = await deskCmd({cmd:'car_action',action}, msg);
@@ -1572,7 +1594,8 @@ function syncUi(){
   $('sysState').textContent = state.device_state || '--';
 }
 async function pollState(){
-  if(dragging||audioDragging) return;
+  if(dragging||audioDragging||carDriving||carInFlight||carHoldTimer) return;
+  if($('pane-car') && $('pane-car').classList.contains('active')) return;
   try{
     const r = await fetch('/api/led/state');
     if(r.ok){state=await r.json();$('connPill').classList.remove('off');$('connTxt').textContent=`${state.ip||'在线'} (${state.rssi||'--'}dBm)`;syncUi();}
@@ -1621,7 +1644,7 @@ function init(){
   initCarControls();
   pollState();
   loadAudio(false);
-  setInterval(pollState, 400);
+  setInterval(pollState, 1500);
 }
 init();
 </script>

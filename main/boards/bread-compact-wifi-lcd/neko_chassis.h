@@ -10,6 +10,7 @@
 #include <driver/i2c_master.h>
 #include <esp_log.h>
 #include <esp_timer.h>
+#include <esp_wifi.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <mutex>
@@ -35,7 +36,7 @@ public:
     static constexpr int kDefaultMaxSpeed = 75;
     static constexpr int kMinMaxSpeed = 25;
     static constexpr int kMaxMaxSpeed = 100;
-    static constexpr int64_t kDriveWatchdogUs = 650 * 1000;
+    static constexpr int64_t kDriveWatchdogUs = 750 * 1000;
 
     NekoChassis(gpio_num_t sda_gpio, gpio_num_t scl_gpio, uint8_t pca_addr = 0x40)
         : sda_gpio_(sda_gpio), scl_gpio_(scl_gpio), pca_addr_(pca_addr) {}
@@ -64,7 +65,7 @@ public:
         i2c_device_config_t dev_cfg = {};
         dev_cfg.dev_addr_length = I2C_ADDR_BIT_LEN_7;
         dev_cfg.device_address = pca_addr_;
-        dev_cfg.scl_speed_hz = 100000;
+        dev_cfg.scl_speed_hz = 200000;
         err = i2c_master_bus_add_device(bus_handle_, &dev_cfg, &dev_handle_);
         if (err != ESP_OK) {
             ESP_LOGE(kTag, "I2C add PCA9685 device 0x%02X failed: %s", pca_addr_, esp_err_to_name(err));
@@ -92,47 +93,59 @@ public:
     // 连续摇杆/手柄控制：throttle [-100,100]（正=前进），steer [-100,100]（正=右转）
     void Drive(int throttle, int steer) {
         if (!initialized_) return;
-        std::lock_guard<std::mutex> lock(mutex_);
-        EnsurePcaLocked();
-        queue_.clear();
-        int th = std::clamp(throttle, -100, 100);
-        int st = std::clamp(steer, -100, 100);
-        int l = std::clamp(th + st, -100, 100);
-        int r = std::clamp(th - st, -100, 100);
-        target_left_ = (l / 100.0f) * (max_speed_ / 100.0f);
-        target_right_ = (r / 100.0f) * (max_speed_ / 100.0f);
-        active_until_us_ = (l == 0 && r == 0) ? 0 : (esp_timer_get_time() + kDriveWatchdogUs);
-        last_action_ = (l == 0 && r == 0) ? "stop" : "drive";
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            BoostWifiLocked();
+            EnsurePcaLocked();
+            queue_.clear();
+            int th = std::clamp(throttle, -100, 100);
+            int st = std::clamp(steer, -100, 100);
+            int l = std::clamp(th + st, -100, 100);
+            int r = std::clamp(th - st, -100, 100);
+            target_left_ = (l / 100.0f) * (max_speed_ / 100.0f);
+            target_right_ = (r / 100.0f) * (max_speed_ / 100.0f);
+            active_until_us_ = (l == 0 && r == 0) ? 0 : (esp_timer_get_time() + kDriveWatchdogUs);
+            last_action_ = (l == 0 && r == 0) ? "stop" : "drive";
+        }
+        WakeControlTask();
     }
 
     // 直接左右轮控制（-100..100）
     void SetTank(int left_pct, int right_pct, int duration_ms = 650) {
         if (!initialized_) return;
-        std::lock_guard<std::mutex> lock(mutex_);
-        EnsurePcaLocked();
-        queue_.clear();
-        int l = std::clamp(left_pct, -100, 100);
-        int r = std::clamp(right_pct, -100, 100);
-        int dur = std::clamp(duration_ms, 100, 5000);
-        target_left_ = (l / 100.0f) * (max_speed_ / 100.0f);
-        target_right_ = (r / 100.0f) * (max_speed_ / 100.0f);
-        active_until_us_ = (l == 0 && r == 0) ? 0 : (esp_timer_get_time() + static_cast<int64_t>(dur) * 1000);
-        last_action_ = (l == 0 && r == 0) ? "stop" : "tank";
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            BoostWifiLocked();
+            EnsurePcaLocked();
+            queue_.clear();
+            int l = std::clamp(left_pct, -100, 100);
+            int r = std::clamp(right_pct, -100, 100);
+            int dur = std::clamp(duration_ms, 100, 5000);
+            target_left_ = (l / 100.0f) * (max_speed_ / 100.0f);
+            target_right_ = (r / 100.0f) * (max_speed_ / 100.0f);
+            active_until_us_ = (l == 0 && r == 0) ? 0 : (esp_timer_get_time() + static_cast<int64_t>(dur) * 1000);
+            last_action_ = (l == 0 && r == 0) ? "stop" : "tank";
+        }
+        WakeControlTask();
     }
 
     void Stop() {
         if (!initialized_) return;
-        std::lock_guard<std::mutex> lock(mutex_);
-        queue_.clear();
-        target_left_ = 0.0f;
-        target_right_ = 0.0f;
-        cur_left_ = 0.0f;
-        cur_right_ = 0.0f;
-        active_until_us_ = 0;
-        last_action_ = "stop";
-        if (pca_online_) {
-            ApplyMotorsLocked(0.0f, 0.0f);
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            last_cmd_us_ = esp_timer_get_time();
+            queue_.clear();
+            target_left_ = 0.0f;
+            target_right_ = 0.0f;
+            cur_left_ = 0.0f;
+            cur_right_ = 0.0f;
+            active_until_us_ = 0;
+            last_action_ = "stop";
+            if (pca_online_) {
+                ApplyMotorsLocked(0.0f, 0.0f);
+            }
         }
+        WakeControlTask();
     }
 
     bool RunAction(const std::string& action, int speed_pct = -1, int duration_ms = -1) {
@@ -142,55 +155,59 @@ public:
             return true;
         }
 
-        std::lock_guard<std::mutex> lock(mutex_);
-        EnsurePcaLocked();
-        int spd = (speed_pct > 0) ? std::clamp(speed_pct, 25, 100) : max_speed_;
-        float s = spd / 100.0f;
-        std::vector<Step> seq;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            BoostWifiLocked();
+            EnsurePcaLocked();
+            int spd = (speed_pct > 0) ? std::clamp(speed_pct, 25, 100) : max_speed_;
+            float s = spd / 100.0f;
+            std::vector<Step> seq;
 
-        if (action == "forward" || action == "go" || action == "ahead") {
-            int dur = (duration_ms > 0) ? std::clamp(duration_ms, 150, 5000) : 900;
-            seq = {{s, s, dur}};
-        } else if (action == "backward" || action == "back" || action == "reverse") {
-            int dur = (duration_ms > 0) ? std::clamp(duration_ms, 150, 5000) : 900;
-            seq = {{-s, -s, dur}};
-        } else if (action == "left" || action == "turn_left") {
-            int dur = (duration_ms > 0) ? std::clamp(duration_ms, 150, 5000) : 550;
-            seq = {{-s * 0.85f, s * 0.85f, dur}};
-        } else if (action == "right" || action == "turn_right") {
-            int dur = (duration_ms > 0) ? std::clamp(duration_ms, 150, 5000) : 550;
-            seq = {{s * 0.85f, -s * 0.85f, dur}};
-        } else if (action == "spin_left") {
-            int dur = (duration_ms > 0) ? std::clamp(duration_ms, 200, 5000) : 1200;
-            seq = {{-s, s, dur}};
-        } else if (action == "spin_right") {
-            int dur = (duration_ms > 0) ? std::clamp(duration_ms, 200, 5000) : 1200;
-            seq = {{s, -s, dur}};
-        } else if (action == "wiggle" || action == "dance" || action == "happy") {
-            float w = std::min(0.75f, s);
-            seq = {
-                {-w, w, 240},
-                {w, -w, 260},
-                {-w, w, 260},
-                {w, -w, 240},
-                {w * 0.8f, w * 0.8f, 220},
-                {-w * 0.8f, -w * 0.8f, 220},
-            };
-        } else if (action == "test_left") {
-            int dur = (duration_ms > 0) ? std::clamp(duration_ms, 200, 3000) : 850;
-            float ts = std::min(0.55f, s);
-            seq = {{ts, 0.0f, dur}};
-        } else if (action == "test_right") {
-            int dur = (duration_ms > 0) ? std::clamp(duration_ms, 200, 3000) : 850;
-            float ts = std::min(0.55f, s);
-            seq = {{0.0f, ts, dur}};
-        } else {
-            return false;
+            if (action == "forward" || action == "go" || action == "ahead") {
+                int dur = (duration_ms > 0) ? std::clamp(duration_ms, 150, 5000) : 900;
+                seq = {{s, s, dur}};
+            } else if (action == "backward" || action == "back" || action == "reverse") {
+                int dur = (duration_ms > 0) ? std::clamp(duration_ms, 150, 5000) : 900;
+                seq = {{-s, -s, dur}};
+            } else if (action == "left" || action == "turn_left") {
+                int dur = (duration_ms > 0) ? std::clamp(duration_ms, 150, 5000) : 550;
+                seq = {{-s * 0.85f, s * 0.85f, dur}};
+            } else if (action == "right" || action == "turn_right") {
+                int dur = (duration_ms > 0) ? std::clamp(duration_ms, 150, 5000) : 550;
+                seq = {{s * 0.85f, -s * 0.85f, dur}};
+            } else if (action == "spin_left") {
+                int dur = (duration_ms > 0) ? std::clamp(duration_ms, 200, 5000) : 1200;
+                seq = {{-s, s, dur}};
+            } else if (action == "spin_right") {
+                int dur = (duration_ms > 0) ? std::clamp(duration_ms, 200, 5000) : 1200;
+                seq = {{s, -s, dur}};
+            } else if (action == "wiggle" || action == "dance" || action == "happy") {
+                float w = std::min(0.75f, s);
+                seq = {
+                    {-w, w, 240},
+                    {w, -w, 260},
+                    {-w, w, 260},
+                    {w, -w, 240},
+                    {w * 0.8f, w * 0.8f, 220},
+                    {-w * 0.8f, -w * 0.8f, 220},
+                };
+            } else if (action == "test_left") {
+                int dur = (duration_ms > 0) ? std::clamp(duration_ms, 200, 3000) : 850;
+                float ts = std::min(0.55f, s);
+                seq = {{ts, 0.0f, dur}};
+            } else if (action == "test_right") {
+                int dur = (duration_ms > 0) ? std::clamp(duration_ms, 200, 3000) : 850;
+                float ts = std::min(0.55f, s);
+                seq = {{0.0f, ts, dur}};
+            } else {
+                return false;
+            }
+
+            queue_ = std::move(seq);
+            last_action_ = action;
+            PopNextStepLocked();
         }
-
-        queue_ = std::move(seq);
-        last_action_ = action;
-        PopNextStepLocked();
+        WakeControlTask();
         return true;
     }
 
@@ -255,8 +272,9 @@ private:
     };
 
     static constexpr const char* kTag = "NekoChassis";
-    static constexpr int kTickMs = 25;
-    static constexpr float kRampPerSec = 4.5f; // ~220ms 软启动，防止四电机同时起步瞬间拉低 5V
+    static constexpr int kTickMs = 15;
+    static constexpr float kRampPerSec = 14.0f; // ~70ms 极速软启动，响应跟手且防 5V 瞬间跌落
+    static constexpr int64_t kWifiBoostIdleUs = 15LL * 1000 * 1000; // 开车 15 秒无操作后恢复 Wi-Fi 省电
 
     gpio_num_t sda_gpio_;
     gpio_num_t scl_gpio_;
@@ -266,7 +284,9 @@ private:
     i2c_master_dev_handle_t dev_handle_ = nullptr;
     bool initialized_ = false;
     bool pca_online_ = false;
+    bool wifi_low_latency_ = false;
     int64_t last_probe_us_ = 0;
+    int64_t last_cmd_us_ = 0;
 
     bool invert_left_ = false;
     bool invert_right_ = false;
@@ -437,6 +457,22 @@ private:
         return cur + (diff > 0.0f ? max_step : -max_step);
     }
 
+    void WakeControlTask() {
+        if (task_handle_ != nullptr) {
+            xTaskNotifyGive(task_handle_);
+        }
+    }
+
+    void BoostWifiLocked() {
+        last_cmd_us_ = esp_timer_get_time();
+        if (!wifi_low_latency_) {
+            if (esp_wifi_set_ps(WIFI_PS_NONE) == ESP_OK) {
+                wifi_low_latency_ = true;
+                ESP_LOGI(kTag, "Wi-Fi PS -> NONE (low-latency driving mode)");
+            }
+        }
+    }
+
     static void ControlTask(void* arg) {
         auto* self = static_cast<NekoChassis*>(arg);
         const float max_step = kRampPerSec * (kTickMs / 1000.0f);
@@ -465,9 +501,16 @@ private:
                         self->cur_right_ = next_r;
                         self->ApplyMotorsLocked(self->cur_left_, self->cur_right_);
                     }
+
+                    if (self->wifi_low_latency_ && self->active_until_us_ == 0 && self->queue_.empty() &&
+                        self->last_cmd_us_ > 0 && (now - self->last_cmd_us_) > kWifiBoostIdleUs) {
+                        esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+                        self->wifi_low_latency_ = false;
+                        ESP_LOGI(kTag, "Wi-Fi PS -> MIN_MODEM (idle restored)");
+                    }
                 }
             }
-            vTaskDelay(pdMS_TO_TICKS(kTickMs));
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(kTickMs));
         }
     }
 };
