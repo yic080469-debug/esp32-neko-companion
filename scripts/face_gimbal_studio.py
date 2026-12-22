@@ -33,6 +33,7 @@ BASE_DIR = Path(__file__).resolve().parent
 ZOO_DIR = BASE_DIR / "opencv_zoo"
 YUNET_PATH = ZOO_DIR / "face_detection_yunet_2023mar.onnx"
 SFACE_PATH = ZOO_DIR / "face_recognition_sface_2021dec.onnx"
+POSE_MODEL_PATH = BASE_DIR / "yolo11n-pose.pt"
 MASTER_DB_PATH = BASE_DIR / "master_face.npy"
 
 PAN_MIN, PAN_MAX, PAN_CENTER = 15.0, 165.0, 90.0
@@ -46,7 +47,7 @@ def clamp(v: float, lo: float, hi: float) -> float:
 class Esp32GimbalClient:
     """异步限流 + HTTP Keep-Alive 向 ESP32 :8080/api/desk/cmd 推送云台角度与四驱底盘指令。"""
 
-    def __init__(self, min_interval: float = 0.09, min_delta: int = 2) -> None:
+    def __init__(self, min_interval: float = 0.045, min_delta: int = 1) -> None:
         self.base_url = "http://192.168.1.8:8080"
         self.enabled = False
         self.min_interval = min_interval
@@ -279,6 +280,32 @@ class TrackerEngine:
         self._frame_cond = threading.Condition(self._lock)
         self._stop = threading.Event()
 
+        # 优先加载 YOLO11n-Pose（RTX GPU / CPU 骨骼关键点追手，彻底免疫木门/墙壁等肤色背景误识别！）
+        self._pose_model = None
+        self._pose_device: Any = "cpu"
+        self._pose_half = False
+        self.hand_engine = "肤色+运动(降级)"
+        if POSE_MODEL_PATH.exists():
+            try:
+                import torch
+                from ultralytics import YOLO
+
+                self._pose_model = YOLO(str(POSE_MODEL_PATH))
+                if torch.cuda.is_available():
+                    self._pose_device = 0
+                    self._pose_half = True
+                    self.hand_engine = f"YOLO11-Pose CUDA ({torch.cuda.get_device_name(0)})"
+                else:
+                    self._pose_device = "cpu"
+                    self._pose_half = False
+                    self.hand_engine = "YOLO11-Pose CPU"
+                dummy = np.zeros((320, 320, 3), dtype=np.uint8)
+                self._pose_model.predict(dummy, imgsz=320, device=self._pose_device, verbose=False)
+                print(f"[HandTracker] Loaded {self.hand_engine}")
+            except Exception as exc:
+                print(f"[HandTracker] YOLO11-Pose unavailable, falling back to skin+motion: {exc}")
+                self._pose_model = None
+
         # 配置参数
         self.tracking_enabled = True
         self.track_mode = "hand"       # "face" | "hand" | "auto" (伸手追手·放手看脸)
@@ -288,9 +315,9 @@ class TrackerEngine:
         self.invert_pan = False
         self.invert_tilt = False
         self.auto_search = False
-        self.deadzone = 0.05
-        self.kp_pan = 14.0
-        self.kp_tilt = 10.0
+        self.deadzone = 0.03
+        self.kp_pan = 18.0
+        self.kp_tilt = 14.0
         self.match_thresh = 0.38
         self.score_thresh = 0.75
 
@@ -328,6 +355,7 @@ class TrackerEngine:
         self._lost_since: Optional[float] = None
         self._search_dir = 1.0
         self._prev_gray: Optional[np.ndarray] = None
+        self._prev_wrists: dict[str, tuple[float, float]] = {}
         self._hand_ema: Optional[tuple[float, float]] = None
         self._hand_seen_at: float = 0.0
 
@@ -354,6 +382,7 @@ class TrackerEngine:
                 "track_mode": self.track_mode,
                 "direct_map": self.direct_map,
                 "target_kind": self.target_kind,
+                "hand_engine": self.hand_engine,
                 "master_only": self.master_only,
                 "mirror_view": self.mirror_view,
                 "invert_pan": self.invert_pan,
@@ -499,10 +528,121 @@ class TrackerEngine:
                 self._frame_cond.wait(timeout=timeout)
             return self._latest_frame_id, self._latest_jpeg
 
-    def _detect_hand(
-        self, frame: np.ndarray, face_boxes: list[tuple[int, int, int, int]], now: float
+    def _detect_hand_pose(
+        self, frame: np.ndarray, track_mode: str, now: float
     ) -> Optional[dict[str, Any]]:
-        """零外网依赖高速追手检测：YCrCb 肤色分割 + 扣除 YuNet 人脸/脖子区域 + 运动加权 + EMA 平滑。"""
+        """基于 YOLO11n-Pose 人体骨骼关键点的精准追手：彻底免疫木门/墙壁/衣物背景，精准锁手掌！"""
+        h, w = frame.shape[:2]
+        results = self._pose_model.predict(
+            frame, imgsz=320, conf=0.28, device=self._pose_device, verbose=False
+        )
+        if not results or results[0].keypoints is None or len(results[0].keypoints.data) == 0:
+            if (now - self._hand_seen_at) > 0.65:
+                self._hand_ema = None
+            return None
+
+        kpts_all = results[0].keypoints.data.cpu().numpy()  # (N, 17, 3) -> x, y, conf
+        boxes = results[0].boxes.xyxy.cpu().numpy() if results[0].boxes is not None else None
+
+        # 选画面中面积最大的人（即镜头前的主人）
+        person_idx = 0
+        if boxes is not None and len(boxes) > 1:
+            areas = [(b[2] - b[0]) * (b[3] - b[1]) for b in boxes]
+            person_idx = int(np.argmax(areas))
+        kpts = kpts_all[person_idx]
+
+        # 估算躯干尺度用于绘制合适大小的手部框
+        l_sh, r_sh = kpts[5], kpts[6]
+        if l_sh[2] > 0.35 and r_sh[2] > 0.35:
+            torso = math.hypot(float(l_sh[0] - r_sh[0]), float(l_sh[1] - r_sh[1]))
+        elif boxes is not None and len(boxes) > person_idx:
+            torso = float(boxes[person_idx][2] - boxes[person_idx][0]) * 0.55
+        else:
+            torso = w * 0.25
+        box_r = int(clamp(torso * 0.24, 30.0, 72.0))
+
+        # 评估左右手：COCO 索引 (肩=5,肘=7,腕=9) 与 (肩=6,肘=8,腕=10)
+        candidates = []
+        new_wrists: dict[str, tuple[float, float]] = {}
+        for side, sh_i, el_i, wr_i in (("L", 5, 7, 9), ("R", 6, 8, 10)):
+            wx, wy, wconf = float(kpts[wr_i][0]), float(kpts[wr_i][1]), float(kpts[wr_i][2])
+            if wconf < 0.34 or wx <= 2 or wx >= w - 2 or wy <= 2 or wy >= h - 2:
+                continue
+            ex, ey, econf = float(kpts[el_i][0]), float(kpts[el_i][1]), float(kpts[el_i][2])
+            sx_s, sy_s, sconf = float(kpts[sh_i][0]), float(kpts[sh_i][1]), float(kpts[sh_i][2])
+
+            # 沿「肘→腕」方向外推 26% 落在掌心位置，比手腕更贴合指尖/手掌！
+            if econf >= 0.30:
+                px = clamp(wx + (wx - ex) * 0.26, 8.0, w - 8.0)
+                py = clamp(wy + (wy - ey) * 0.26, 8.0, h - 8.0)
+            else:
+                px, py = wx, wy
+
+            new_wrists[side] = (px, py)
+            speed_px = 0.0
+            if side in self._prev_wrists:
+                prev_x, prev_y = self._prev_wrists[side]
+                speed_px = math.hypot(px - prev_x, py - prev_y)
+
+            # 逗猫(手优先)模式下：垂在画面最底边且静止的手忽略，让小车自然抬头看你脸
+            if track_mode == "auto":
+                below_shoulder = (sconf >= 0.35 and py > sy_s + torso * 0.45)
+                if (py > h * 0.88 or below_shoulder) and speed_px < 12.0:
+                    continue
+
+            # 综合评分：举得越高分越高 + 正在挥动加高分 + 靠近上次锁定手防左右跳变
+            height_score = (1.0 - py / h) * 1.6
+            motion_score = min(2.2, speed_px / 18.0)
+            prox_score = 0.0
+            if self._hand_ema is not None and (now - self._hand_seen_at) < 1.0:
+                dist_n = math.hypot((px - self._hand_ema[0]) / w, (py - self._hand_ema[1]) / h)
+                if dist_n < 0.24:
+                    prox_score = 0.85
+            score = wconf + height_score + motion_score + prox_score
+            skel = (int(ex), int(ey), int(wx), int(wy)) if econf >= 0.30 else None
+            candidates.append((score, side, px, py, wconf, skel))
+
+        self._prev_wrists = new_wrists
+        if not candidates:
+            if (now - self._hand_seen_at) > 0.65:
+                self._hand_ema = None
+            return None
+
+        candidates.sort(key=lambda item: item[0], reverse=True)
+        _, side, px, py, wconf, skel = candidates[0]
+
+        # 自适应防抖滤波：快速挥手瞬间跟上(alpha=0.76)，悬停静止稳如泰山(alpha=0.28)
+        if self._hand_ema is None:
+            sx, sy = px, py
+        else:
+            move_px = math.hypot(px - self._hand_ema[0], py - self._hand_ema[1])
+            alpha = clamp(0.28 + (move_px / 40.0) * 0.50, 0.28, 0.78)
+            sx = self._hand_ema[0] * (1.0 - alpha) + px * alpha
+            sy = self._hand_ema[1] * (1.0 - alpha) + py * alpha
+        self._hand_ema = (sx, sy)
+        self._hand_seen_at = now
+
+        bx = int(clamp(sx - box_r, 0, w - 2))
+        by = int(clamp(sy - box_r, 0, h - 2))
+        bw = int(min(w - bx, box_r * 2))
+        bh = int(min(h - by, box_r * 2))
+        return {
+            "kind": "hand",
+            "bbox": (bx, by, bw, bh),
+            "center": (float(sx), float(sy)),
+            "area": float(bw * bh),
+            "conf": wconf,
+            "side": side,
+            "skeleton": skel,
+            "is_master": False,
+        }
+
+    def _detect_hand(
+        self, frame: np.ndarray, face_boxes: list[tuple[int, int, int, int]], track_mode: str, now: float
+    ) -> Optional[dict[str, Any]]:
+        if self._pose_model is not None:
+            return self._detect_hand_pose(frame, track_mode, now)
+        """降级方案：YCrCb 肤色分割 + 扣除 YuNet 人脸/脖子区域 + 运动加权 + EMA 平滑。"""
         h, w = frame.shape[:2]
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         gray_blur = cv2.GaussianBlur(gray, (9, 9), 0)
@@ -720,12 +860,14 @@ class TrackerEngine:
                         masters = [c for c in candidates if c["is_master"]]
                         face_target = max(masters, key=lambda c: c["area"]) if masters else max(candidates, key=lambda c: c["area"])
 
-                # 按模式检测手部（扣除人脸区域，防把脸当手！）
+                # 按模式检测手部（优先 YOLO11n-Pose GPU 骨骼追手，彻底免疫木门/墙壁！）
                 now = time.perf_counter()
                 hand_target = None
                 if track_mode in ("hand", "auto"):
                     face_boxes = [c["bbox"] for c in candidates]
-                    hand_target = self._detect_hand(frame, face_boxes, now)
+                    t_hand0 = time.perf_counter()
+                    hand_target = self._detect_hand(frame, face_boxes, track_mode, now)
+                    inf_ms += (time.perf_counter() - t_hand0) * 1000.0
 
                 if track_mode == "hand":
                     target = hand_target
@@ -762,16 +904,16 @@ class TrackerEngine:
                             pan_sign = 1.0 if inv_pan else -1.0
                             tilt_sign = 1.0 if inv_tilt else -1.0
                             if direct_map:
-                                # 固定电脑摄像头：画面坐标直接平滑映射成云台角度（手在哪，猫头就指向哪，绝不卡死在 165°！）
-                                eff_dx = 0.0 if abs(dx_norm) < dz else dx_norm
-                                eff_dy = 0.0 if abs(dy_norm) < dz else dy_norm
-                                gain_p = clamp(kp_p / 14.0, 0.45, 1.35)
-                                gain_t = clamp(kp_t / 10.0, 0.45, 1.35)
-                                goal_pan = clamp(PAN_CENTER + pan_sign * eff_dx * 62.0 * gain_p, PAN_MIN, PAN_MAX)
-                                goal_tilt = clamp(TILT_CENTER + tilt_sign * eff_dy * 42.0 * gain_t, TILT_MIN, TILT_MAX)
-                                self.pan = self.pan * 0.58 + goal_pan * 0.42
-                                self.tilt = self.tilt * 0.58 + goal_tilt * 0.42
-                                self.esp32.send_move(self.pan, self.tilt, speed=260)
+                                # 固定电脑摄像头大行程丝滑直映：手在画面舒服范围移动就能带满 15°~165° / 45°~140° 全幅摆头！
+                                eff_dx = 0.0 if abs(dx_norm) < dz else math.copysign((abs(dx_norm) - dz) / max(0.2, 1.0 - dz), dx_norm)
+                                eff_dy = 0.0 if abs(dy_norm) < dz else math.copysign((abs(dy_norm) - dz) / max(0.2, 1.0 - dz), dy_norm)
+                                gain_p = clamp(kp_p / 14.0, 0.45, 2.2)
+                                gain_t = clamp(kp_t / 10.0, 0.45, 2.2)
+                                goal_pan = clamp(PAN_CENTER + pan_sign * eff_dx * 92.0 * gain_p, PAN_MIN, PAN_MAX)
+                                goal_tilt = clamp(TILT_CENTER + tilt_sign * eff_dy * 68.0 * gain_t, TILT_MIN, TILT_MAX)
+                                self.pan = self.pan * 0.38 + goal_pan * 0.62
+                                self.tilt = self.tilt * 0.38 + goal_tilt * 0.62
+                                self.esp32.send_move(self.pan, self.tilt, speed=420)
                             else:
                                 # 车载闭环模式：增量控制直到目标回到画面中心
                                 eff_dx = 0.0 if abs(dx_norm) < dz else math.copysign(abs(dx_norm) - dz, dx_norm)
@@ -816,8 +958,15 @@ class TrackerEngine:
                         cv2.circle(frame, (int(tx), int(ty)), 7, line_col, -1, cv2.LINE_AA)
                         if hand_target is not None:
                             hx, hy, hw, hh = hand_target["bbox"]
+                            skel = hand_target.get("skeleton")
+                            if skel is not None:
+                                ex, ey, wx, wy = skel
+                                cv2.line(frame, (ex, ey), (wx, wy), (180, 120, 255), 3, cv2.LINE_AA)
+                                cv2.line(frame, (wx, wy), (int(tx), int(ty)), (255, 180, 255), 3, cv2.LINE_AA)
+                                cv2.circle(frame, (wx, wy), 5, (255, 220, 120), -1, cv2.LINE_AA)
                             cv2.rectangle(frame, (hx, hy), (hx + hw, hy + hh), (255, 110, 220), 3)
-                            cv2.putText(frame, "HAND LOCKED", (hx, max(20, hy - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (255, 130, 235), 2, cv2.LINE_AA)
+                            side_tag = f" {hand_target.get('side', '')}" if hand_target.get("side") else ""
+                            cv2.putText(frame, f"HAND{side_tag} LOCKED", (hx, max(20, hy - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (255, 130, 235), 2, cv2.LINE_AA)
                     else:
                         if self._lost_since is None:
                             self._lost_since = now
@@ -1220,16 +1369,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
           <button class="btn" style="padding:6px 8px;font-size:12px;" onclick="resetParams()">↺ 恢复默认手感</button>
         </div>
         <div class="slider-item">
-          <div class="hd"><span>抗抖死区（中心多大范围内不动）</span><b id="lblDz">7%</b></div>
-          <input type="range" id="rngDz" min="2" max="20" step="1" value="7" oninput="lblDz.textContent=this.value+'%';pushCfg({deadzone:this.value/100})" />
+          <div class="hd"><span>抗抖死区（中心多大范围内不动）</span><b id="lblDz">3%</b></div>
+          <input type="range" id="rngDz" min="1" max="15" step="1" value="3" oninput="lblDz.textContent=this.value+'%';pushCfg({deadzone:this.value/100})" />
         </div>
         <div class="slider-item">
-          <div class="hd"><span>水平跟手灵敏度 Kp_PAN</span><b id="lblKpP">14</b></div>
-          <input type="range" id="rngKpP" min="4" max="30" step="1" value="14" oninput="lblKpP.textContent=this.value;pushCfg({kp_pan:+this.value})" />
+          <div class="hd"><span>水平摆动幅度 / 灵敏度 (PAN)</span><b id="lblKpP">18</b></div>
+          <input type="range" id="rngKpP" min="6" max="32" step="1" value="18" oninput="lblKpP.textContent=this.value;pushCfg({kp_pan:+this.value})" />
         </div>
         <div class="slider-item" style="margin-bottom:0;">
-          <div class="hd"><span>俯仰跟手灵敏度 Kp_TILT</span><b id="lblKpT">10</b></div>
-          <input type="range" id="rngKpT" min="4" max="25" step="1" value="10" oninput="lblKpT.textContent=this.value;pushCfg({kp_tilt:+this.value})" />
+          <div class="hd"><span>俯仰摆动幅度 / 灵敏度 (TILT)</span><b id="lblKpT">14</b></div>
+          <input type="range" id="rngKpT" min="5" max="26" step="1" value="14" oninput="lblKpT.textContent=this.value;pushCfg({kp_tilt:+this.value})" />
         </div>
       </div>
 
@@ -1330,13 +1479,13 @@ window.addEventListener('keydown', e => {
 });
 
 function resetParams() {
-  document.getElementById('rngDz').value = 7;
-  document.getElementById('lblDz').textContent = '7%';
-  document.getElementById('rngKpP').value = 14;
-  document.getElementById('lblKpP').textContent = '14';
-  document.getElementById('rngKpT').value = 10;
-  document.getElementById('lblKpT').textContent = '10';
-  pushCfg({ deadzone: 0.07, kp_pan: 14, kp_tilt: 10, invert_pan: false, invert_tilt: false, mirror_view: true });
+  document.getElementById('rngDz').value = 3;
+  document.getElementById('lblDz').textContent = '3%';
+  document.getElementById('rngKpP').value = 18;
+  document.getElementById('lblKpP').textContent = '18';
+  document.getElementById('rngKpT').value = 14;
+  document.getElementById('lblKpT').textContent = '14';
+  pushCfg({ deadzone: 0.03, kp_pan: 18, kp_tilt: 14, invert_pan: false, invert_tilt: false, mirror_view: true });
 }
 
 function renderState(s) {
