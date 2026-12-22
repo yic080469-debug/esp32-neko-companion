@@ -281,12 +281,14 @@ class TrackerEngine:
 
         # 配置参数
         self.tracking_enabled = True
+        self.track_mode = "hand"       # "face" | "hand" | "auto" (伸手追手·放手看脸)
+        self.direct_map = True         # True=固定电脑摄像头绝对位置直映(不卡死165°!) / False=摄像头装在云台上增量闭环
         self.master_only = False
         self.mirror_view = True
         self.invert_pan = False
         self.invert_tilt = False
         self.auto_search = False
-        self.deadzone = 0.07
+        self.deadzone = 0.05
         self.kp_pan = 14.0
         self.kp_tilt = 10.0
         self.match_thresh = 0.38
@@ -309,6 +311,7 @@ class TrackerEngine:
         self.car_throttle = 0
         self.car_steer = 0
         self.car_status = "待机（未开启底盘跟随）"
+        self.target_kind = "none"      # "hand" | "face" | "none"
         self.fps = 0.0
         self.inf_ms = 0.0
         self.faces_count = 0
@@ -317,13 +320,16 @@ class TrackerEngine:
         self.best_sim = 0.0
         self.camera_ok = False
         self.camera_error = ""
-        self.last_toast = "已就绪：纯电脑摄像头 + 虚拟云台模式"
+        self.last_toast = "👋 已进入「追手模式」+ 固定摄像头直映：在镜头前挥手，云台立刻跟着你看！"
 
         self._latest_jpeg: Optional[bytes] = None
         self._latest_frame_id = 0
         self._pending_enroll = False
         self._lost_since: Optional[float] = None
         self._search_dir = 1.0
+        self._prev_gray: Optional[np.ndarray] = None
+        self._hand_ema: Optional[tuple[float, float]] = None
+        self._hand_seen_at: float = 0.0
 
         self._thread = threading.Thread(target=self._run_loop, daemon=True)
         self._thread.start()
@@ -345,6 +351,9 @@ class TrackerEngine:
                 "dx": round(self.dx_norm, 3),
                 "dy": round(self.dy_norm, 3),
                 "tracking_enabled": self.tracking_enabled,
+                "track_mode": self.track_mode,
+                "direct_map": self.direct_map,
+                "target_kind": self.target_kind,
                 "master_only": self.master_only,
                 "mirror_view": self.mirror_view,
                 "invert_pan": self.invert_pan,
@@ -378,6 +387,14 @@ class TrackerEngine:
         with self._lock:
             if "tracking_enabled" in cfg:
                 self.tracking_enabled = bool(cfg["tracking_enabled"])
+            if "track_mode" in cfg and str(cfg["track_mode"]) in ("face", "hand", "auto"):
+                self.track_mode = str(cfg["track_mode"])
+                self._hand_ema = None
+                names = {"face": "👤 追脸模式", "hand": "👋 追手模式（伸手就跟！）", "auto": "🐱 智能猫猫（伸手追手·放手看脸）"}
+                self.last_toast = f"已切换为：{names[self.track_mode]}"
+            if "direct_map" in cfg:
+                self.direct_map = bool(cfg["direct_map"])
+                self.last_toast = "已切换为：固定电脑摄像头直映（指哪看哪）" if self.direct_map else "已切换为：云台车载闭环增量追踪"
             if "master_only" in cfg:
                 self.master_only = bool(cfg["master_only"])
             if "mirror_view" in cfg:
@@ -482,6 +499,91 @@ class TrackerEngine:
                 self._frame_cond.wait(timeout=timeout)
             return self._latest_frame_id, self._latest_jpeg
 
+    def _detect_hand(
+        self, frame: np.ndarray, face_boxes: list[tuple[int, int, int, int]], now: float
+    ) -> Optional[dict[str, Any]]:
+        """零外网依赖高速追手检测：YCrCb 肤色分割 + 扣除 YuNet 人脸/脖子区域 + 运动加权 + EMA 平滑。"""
+        h, w = frame.shape[:2]
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        gray_blur = cv2.GaussianBlur(gray, (9, 9), 0)
+        motion_mask = np.zeros((h, w), dtype=np.uint8)
+        if self._prev_gray is not None and self._prev_gray.shape == gray_blur.shape:
+            diff = cv2.absdiff(gray_blur, self._prev_gray)
+            _, motion_mask = cv2.threshold(diff, 16, 255, cv2.THRESH_BINARY)
+            motion_mask = cv2.dilate(motion_mask, np.ones((15, 15), np.uint8), iterations=1)
+        self._prev_gray = gray_blur
+
+        ycrcb = cv2.cvtColor(frame, cv2.COLOR_BGR2YCrCb)
+        skin = cv2.inRange(ycrcb, np.array([45, 133, 78], dtype=np.uint8), np.array([255, 176, 128], dtype=np.uint8))
+
+        # 扣除所有检测到的人脸及颈部，防止把手误认成脸！
+        for fx, fy, fw, fh in face_boxes:
+            x1 = max(0, int(fx - fw * 0.25))
+            y1 = max(0, int(fy - fh * 0.35))
+            x2 = min(w, int(fx + fw * 1.25))
+            y2 = min(h, int(fy + fh * 1.75))
+            skin[y1:y2, x1:x2] = 0
+
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+        skin = cv2.morphologyEx(skin, cv2.MORPH_OPEN, kernel, iterations=1)
+        skin = cv2.morphologyEx(skin, cv2.MORPH_CLOSE, kernel, iterations=2)
+
+        contours, _ = cv2.findContours(skin, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        min_area = max(1400.0, (w * h) * 0.005)
+        max_area = (w * h) * 0.38
+        best = None
+        best_rank = 0.0
+
+        for cnt in contours:
+            area = cv2.contourArea(cnt)
+            if area < min_area or area > max_area:
+                continue
+            bx, by, bw, bh = cv2.boundingRect(cnt)
+            aspect = bw / max(1.0, float(bh))
+            if aspect > 3.2 or aspect < 0.25:
+                continue
+            # 统计区域内运动像素占比（晃动的手得分远高于静止背景！）
+            roi_m = motion_mask[by : by + bh, bx : bx + bw]
+            motion_ratio = float(np.count_nonzero(roi_m)) / max(1.0, float(bw * bh))
+            # 如果最近 1.2 秒内锁定过手，给靠近上次手位置的轮廓加分防跳变
+            cx_c = bx + bw * 0.5
+            cy_c = by + bh * 0.45
+            prox_boost = 1.0
+            if self._hand_ema is not None and (now - self._hand_seen_at) < 1.2:
+                dist_n = math.hypot((cx_c - self._hand_ema[0]) / w, (cy_c - self._hand_ema[1]) / h)
+                if dist_n < 0.28:
+                    prox_boost = 2.2
+            # 没锁定过时要求有一定面积或运动，避免误锁静态黄色桌面
+            if prox_boost == 1.0 and motion_ratio < 0.03 and area < (w * h) * 0.018:
+                continue
+            rank = area * (1.0 + 4.0 * motion_ratio) * prox_boost
+            if rank > best_rank:
+                best_rank = rank
+                best = (bx, by, bw, bh, cx_c, cy_c, area, motion_ratio)
+
+        if best is None:
+            if (now - self._hand_seen_at) > 0.8:
+                self._hand_ema = None
+            return None
+
+        bx, by, bw, bh, cx_c, cy_c, area, motion_ratio = best
+        if self._hand_ema is None:
+            sx, sy = cx_c, cy_c
+        else:
+            alpha = 0.48
+            sx = self._hand_ema[0] * (1.0 - alpha) + cx_c * alpha
+            sy = self._hand_ema[1] * (1.0 - alpha) + cy_c * alpha
+        self._hand_ema = (sx, sy)
+        self._hand_seen_at = now
+        return {
+            "kind": "hand",
+            "bbox": (int(bx), int(by), int(bw), int(bh)),
+            "center": (float(sx), float(sy)),
+            "area": float(area),
+            "motion": motion_ratio,
+            "is_master": False,
+        }
+
     def _open_capture(self, src: str) -> cv2.VideoCapture:
         if src.isdigit():
             idx = int(src)
@@ -540,6 +642,8 @@ class TrackerEngine:
                 with self._lock:
                     mirror = self.mirror_view
                     track_en = self.tracking_enabled
+                    track_mode = self.track_mode
+                    direct_map = self.direct_map
                     master_only = self.master_only
                     inv_pan = self.invert_pan
                     inv_tilt = self.invert_tilt
@@ -606,15 +710,36 @@ class TrackerEngine:
                         "is_master": is_master,
                     })
 
-                target = None
+                face_target = None
                 if candidates:
                     if master_only and has_master:
                         masters = [c for c in candidates if c["is_master"]]
                         if masters:
-                            target = max(masters, key=lambda c: c["sim"])
+                            face_target = max(masters, key=lambda c: c["sim"])
                     else:
                         masters = [c for c in candidates if c["is_master"]]
-                        target = max(masters, key=lambda c: c["area"]) if masters else max(candidates, key=lambda c: c["area"])
+                        face_target = max(masters, key=lambda c: c["area"]) if masters else max(candidates, key=lambda c: c["area"])
+
+                # 按模式检测手部（扣除人脸区域，防把脸当手！）
+                now = time.perf_counter()
+                hand_target = None
+                if track_mode in ("hand", "auto"):
+                    face_boxes = [c["bbox"] for c in candidates]
+                    hand_target = self._detect_hand(frame, face_boxes, now)
+
+                if track_mode == "hand":
+                    target = hand_target
+                    t_kind = "hand" if target is not None else "none"
+                elif track_mode == "auto":
+                    if hand_target is not None:
+                        target = hand_target
+                        t_kind = "hand"
+                    else:
+                        target = face_target
+                        t_kind = "face" if target is not None else "none"
+                else:
+                    target = face_target
+                    t_kind = "face" if target is not None else "none"
 
                 # 绘制中心准星和死区框
                 cx0, cy0 = w // 2, h // 2
@@ -622,7 +747,6 @@ class TrackerEngine:
                 cv2.rectangle(frame, (cx0 - dz_w, cy0 - dz_h), (cx0 + dz_w, cy0 + dz_h), (88, 118, 150), 1)
                 cv2.drawMarker(frame, (cx0, cy0), (130, 175, 220), cv2.MARKER_CROSS, 16, 1)
 
-                now = time.perf_counter()
                 dx_norm, dy_norm, face_ratio = 0.0, 0.0, 0.0
                 car_th, car_st = 0, 0
                 car_stat = "待机（未开启底盘跟随）"
@@ -635,23 +759,34 @@ class TrackerEngine:
                         dy_norm = (ty - cy0) / (h * 0.5)
                         face_ratio = target["bbox"][2] / max(1.0, float(w))
                         if track_en:
-                            eff_dx = 0.0 if abs(dx_norm) < dz else math.copysign(abs(dx_norm) - dz, dx_norm)
-                            eff_dy = 0.0 if abs(dy_norm) < dz else math.copysign(abs(dy_norm) - dz, dy_norm)
                             pan_sign = 1.0 if inv_pan else -1.0
                             tilt_sign = 1.0 if inv_tilt else -1.0
-                            self.pan = clamp(self.pan + pan_sign * eff_dx * kp_p * 0.25, PAN_MIN, PAN_MAX)
-                            self.tilt = clamp(self.tilt + tilt_sign * eff_dy * kp_t * 0.25, TILT_MIN, TILT_MAX)
-                            self.esp32.send_move(self.pan, self.tilt)
+                            if direct_map:
+                                # 固定电脑摄像头：画面坐标直接平滑映射成云台角度（手在哪，猫头就指向哪，绝不卡死在 165°！）
+                                eff_dx = 0.0 if abs(dx_norm) < dz else dx_norm
+                                eff_dy = 0.0 if abs(dy_norm) < dz else dy_norm
+                                gain_p = clamp(kp_p / 14.0, 0.45, 1.35)
+                                gain_t = clamp(kp_t / 10.0, 0.45, 1.35)
+                                goal_pan = clamp(PAN_CENTER + pan_sign * eff_dx * 62.0 * gain_p, PAN_MIN, PAN_MAX)
+                                goal_tilt = clamp(TILT_CENTER + tilt_sign * eff_dy * 42.0 * gain_t, TILT_MIN, TILT_MAX)
+                                self.pan = self.pan * 0.58 + goal_pan * 0.42
+                                self.tilt = self.tilt * 0.58 + goal_tilt * 0.42
+                                self.esp32.send_move(self.pan, self.tilt, speed=260)
+                            else:
+                                # 车载闭环模式：增量控制直到目标回到画面中心
+                                eff_dx = 0.0 if abs(dx_norm) < dz else math.copysign(abs(dx_norm) - dz, dx_norm)
+                                eff_dy = 0.0 if abs(dy_norm) < dz else math.copysign(abs(dy_norm) - dz, dy_norm)
+                                self.pan = clamp(self.pan + pan_sign * eff_dx * kp_p * 0.25, PAN_MIN, PAN_MAX)
+                                self.tilt = clamp(self.tilt + tilt_sign * eff_dy * kp_t * 0.25, TILT_MIN, TILT_MAX)
+                                self.esp32.send_move(self.pan, self.tilt)
 
                             # 四驱底盘联动跟随计算
                             if car_follow:
-                                # 1. 左右转向（超过底盘死区即平滑转向对准）
                                 if abs(dx_norm) > car_dz:
                                     mag = (abs(dx_norm) - car_dz) / max(0.15, 1.0 - car_dz)
                                     st_val = int(round(clamp(30 + mag * (car_max - 30), 28, car_max)))
                                     st_sign = -1 if car_inv_st else 1
                                     car_st = st_sign * (st_val if dx_norm > 0 else -st_val)
-                                # 2. 前后追距（仅在勾选允许前后追距时启用，默认关防掉桌！）
                                 if car_fwd:
                                     err_r = car_tgt_r - face_ratio
                                     if err_r > 0.045:
@@ -665,26 +800,31 @@ class TrackerEngine:
                                     self.esp32.send_car_drive(car_th, car_st)
                                     parts = []
                                     if car_th > 0:
-                                        parts.append(f"前进追人 {car_th}%")
+                                        parts.append(f"前进追 {car_th}%")
                                     elif car_th < 0:
                                         parts.append(f"太近后退 {car_th}%")
                                     if car_st > 0:
-                                        parts.append(f"右转对准 {car_st}%")
+                                        parts.append(f"右转 {car_st}%")
                                     elif car_st < 0:
-                                        parts.append(f"左转对准 {car_st}%")
+                                        parts.append(f"左转 {car_st}%")
                                     car_stat = " + ".join(parts)
                                 else:
                                     self.esp32.send_car_stop(force=False)
                                     car_stat = "已对准目标（停稳）"
-                        cv2.line(frame, (cx0, cy0), (int(tx), int(ty)), (0, 225, 255), 2, cv2.LINE_AA)
-                        cv2.circle(frame, (int(tx), int(ty)), 5, (0, 225, 255), -1, cv2.LINE_AA)
+                        line_col = (80, 140, 255) if t_kind == "hand" else (0, 225, 255)
+                        cv2.line(frame, (cx0, cy0), (int(tx), int(ty)), line_col, 2, cv2.LINE_AA)
+                        cv2.circle(frame, (int(tx), int(ty)), 7, line_col, -1, cv2.LINE_AA)
+                        if hand_target is not None:
+                            hx, hy, hw, hh = hand_target["bbox"]
+                            cv2.rectangle(frame, (hx, hy), (hx + hw, hy + hh), (255, 110, 220), 3)
+                            cv2.putText(frame, "HAND LOCKED", (hx, max(20, hy - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (255, 130, 235), 2, cv2.LINE_AA)
                     else:
                         if self._lost_since is None:
                             self._lost_since = now
                         if car_follow:
                             if now - self._lost_since > 0.40:
                                 self.esp32.send_car_stop(force=False)
-                                car_stat = "丢脸保护急停"
+                                car_stat = "丢目标保护急停"
                             else:
                                 car_stat = "目标暂失..."
                         if track_en and auto_search and now - self._lost_since > 2.0:
@@ -730,7 +870,8 @@ class TrackerEngine:
                     self.inf_ms = inf_ms
                     self.faces_count = len(candidates)
                     self.locked = target is not None
-                    self.target_is_master = bool(target and target["is_master"])
+                    self.target_kind = t_kind
+                    self.target_is_master = bool(target and target.get("is_master"))
                     self.best_sim = best_sim
                     self.dx_norm = dx_norm
                     self.dy_norm = dy_norm
@@ -1003,12 +1144,21 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     <!-- 右侧：虚拟云台 + 认主 + 调参 + ESP32 联动 -->
     <div>
-      <!-- 1. 虚拟双轴云台 -->
+      <!-- 1. 追踪目标模式（追手 / 追脸 / 逗猫智能）+ 虚拟云台 -->
       <div class="card">
         <div class="card-hd">
-          <div class="card-title">🤖 虚拟双轴云台仪表盘</div>
-          <div class="card-sub">可点击左图手动指哪转哪</div>
+          <div class="card-title">👋 追踪目标 & 虚拟双轴云台</div>
+          <div class="card-sub">挥手即追 · 可点雷达手动指哪看哪</div>
         </div>
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button class="btn" id="btnModeHand" onclick="pushCfg({track_mode:'hand'})">👋 追手模式</button>
+          <button class="btn" id="btnModeAuto" onclick="pushCfg({track_mode:'auto'})">🐱 逗猫(手优先)</button>
+          <button class="btn" id="btnModeFace" onclick="pushCfg({track_mode:'face'})">👤 追脸模式</button>
+        </div>
+        <label class="toggle-item" style="margin-bottom:10px;border-color:rgba(56,189,248,0.35);">
+          <span>🖥️ 固定电脑摄像头直映（手在哪云台就指向哪，不卡死边角）</span>
+          <input type="checkbox" id="chkDirectMap" checked onchange="pushCfg({direct_map:this.checked})" />
+        </label>
         <div class="gimbal-grid">
           <div class="radar" id="radarBox" title="点击或拖动可手动设定云台目标角度">
             <span class="radar-label top">抬头 140°</span>
@@ -1201,7 +1351,7 @@ function renderState(s) {
     pillTrack.querySelector('span').textContent = '追踪已暂停';
   } else if (s.locked) {
     pillTrack.className = 'pill ok';
-    pillTrack.querySelector('span').textContent = s.target_is_master ? '已锁定主人' : '已锁定人脸';
+    pillTrack.querySelector('span').textContent = s.target_kind === 'hand' ? '👋 已锁定你的手' : (s.target_is_master ? '已锁定主人' : '已锁定人脸');
   } else {
     pillTrack.className = 'pill';
     pillTrack.querySelector('span').textContent = '搜寻目标中';
@@ -1260,6 +1410,11 @@ function renderState(s) {
   document.getElementById('chkMirror').checked = s.mirror_view;
   document.getElementById('chkInvPan').checked = s.invert_pan;
   document.getElementById('chkInvTilt').checked = s.invert_tilt;
+  document.getElementById('chkDirectMap').checked = !!s.direct_map;
+
+  document.getElementById('btnModeHand').className = 'btn' + (s.track_mode === 'hand' ? ' pink' : '');
+  document.getElementById('btnModeAuto').className = 'btn' + (s.track_mode === 'auto' ? ' primary' : '');
+  document.getElementById('btnModeFace').className = 'btn' + (s.track_mode === 'face' ? ' green' : '');
 
   document.getElementById('chkCarFollow').checked = !!s.car_follow_enabled;
   document.getElementById('chkCarFwd').checked = !!s.car_drive_forward;
