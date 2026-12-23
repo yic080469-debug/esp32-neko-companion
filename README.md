@@ -49,7 +49,24 @@
 - 板级源码：`main/boards/bread-compact-wifi-lcd/`（`config.h`、`compact_wifi_board_lcd.cc`、`neko_desk_display.h`、`neko_desk_state.h`、`xiaoai_music_client.h`、`neko_led_ring.h`、`neko_gimbal.h`、`neko_chassis.h`、`neko_led_web.h`）
 - 电脑端无线 MCP：`pc_mcp/`（基于 `xiaozhi.me` 云端 WebSocket MCP 接入点实现无线电脑切歌/音量/锁屏/定时关机/打开软件与网站，不改动 ESP32 固件，见 [pc_mcp/README.md](pc_mcp/README.md)）
 - 动图生成：`scripts/gen_neko_emojis.py`（可用环境变量 `NEKO_ASSETS_DIR` 指定素材目录）
-- 硬件与 PCB v2.0 / v3.0：`hardware/pcb/`（`build_easyeda_v1.py` / `v2.py` / **`v3.py` 98×98mm 方案 B 真双轨物理隔离四驱战车零飞线一体板：42 器件含双 DC-005 独立供电 + 3×470uF + J_LED_PWR 3P 跳线 + TB6612 排母 + 4×KF301 电机端子 + EC11 独立净空 + 方案 A 摄像头干净 5V 口 + 双备用口，动力/电机线加粗 30/24 mil，手焊间距 ≥4.44mm、严格 DRC 0 错**）、`hardware/tests/`（MicroPython 硬件测试脚本）、`hardware/ESP32桌面AI语音伴侣采购与路线清单.md`
+- 硬件与 PCB v2.0 / v3.0：`hardware/pcb/`（`build_easyeda_v1.py` / `v2.py` / **`v3.py` 98×98mm 方案 B 真双轨物理隔离四驱战车零飞线一体板：42 器件含双 DC-005 独立供电 + 3×470uF + J_LED_PWR 3P 跳线 + TB6612 排母 + 4×KF301 电机端子 + EC11 独立净空 + 方案 A 摄像头干净 5V 口 + 双备用口，动力/电机线加粗 30/24 mil，手焊间距 ≥4.44mm、严格 DRC 0 错**，含已验证投板 `Gerber_ESP32_AI_Companion_v3.0B.zip`）、`hardware/photos/`（PCB v3.0B 焊装与四驱战车实拍图鉴）、`hardware/tests/`（MicroPython 硬件测试脚本）、`hardware/ESP32桌面AI语音伴侣采购与路线清单.md`
+- PC 端视觉追踪控制台：`scripts/face_gimbal_studio.py`（`YuNet` + `SFace` 认主 + **`YOLO11n-Pose` CUDA GPU 骨骼追手**，支持追手 / 逗猫手优先 / 追脸、固定摄像头大行程直映云台与四驱底盘联动）
+
+---
+
+## 硬件实拍与接线图鉴（PCB v3.0B 赛博四驱战车）
+
+| PCB v3.0B 主控与器件焊装 | 4 组 KF301 电机端子与排母特写 |
+| :---: | :---: |
+| ![PCB v3.0B 焊装实拍](hardware/photos/pcb_v3b_soldered_board.jpg) | ![4 组电机端子特写](hardware/photos/pcb_v3b_motor_terminals.jpg) |
+
+| 四驱 4 轮对应 8 孔绿端子接线图 | TB6612 + PCA9685 + 双舵机接线标注 |
+| :---: | :---: |
+| ![四驱电机端子标注](hardware/photos/chassis_4wd_motor_wiring_guide.jpg) | ![TB6612 与 PCA9685 标注](hardware/photos/pca9685_tb6612_wiring_guide.jpg) |
+
+| 全车模块合体实拍 | 18650 双 DC 真双轨隔离无线供电首航 |
+| :---: | :---: |
+| ![全车模块合体](hardware/photos/tank_full_assembly.jpg) | ![双 DC 电池供电首航](hardware/photos/tank_dual_dc_battery_run.jpg) |
 
 ```powershell
 # 仅修改 C++ 代码时（有线，保留 NVS 与资源）：
