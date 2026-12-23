@@ -414,6 +414,113 @@ def transform_local_to_world(verts: np.ndarray, pose: str, origin: Tuple[float, 
     raise ValueError(pose)
 
 
+def write_colored_glb(
+    path: Path,
+    named_meshes: Sequence[Tuple[str, Tuple[float, float, float, float], np.ndarray, np.ndarray]],
+) -> int:
+    """纯标准库导出 glTF 2.0 二进制 .glb（带独立可点击零件节点 + PBR 真实颜色 + 亚克力半透明材质）"""
+    bin_chunks: List[bytes] = []
+    buffer_views: List[dict] = []
+    accessors: List[dict] = []
+    materials: List[dict] = []
+    meshes_gltf: List[dict] = []
+    nodes: List[dict] = []
+
+    def append_bytes(data: bytes) -> Tuple[int, int]:
+        offset = sum(len(c) for c in bin_chunks)
+        pad = (4 - (len(data) % 4)) % 4
+        bin_chunks.append(data + (b"\x00" * pad))
+        return offset, len(data)
+
+    for idx, (name, rgba, verts, faces) in enumerate(named_meshes):
+        # glTF 标准 Y-up，而我们 CAD 是 Z-up -> 映射 (x, y, z) -> (x, z, -y) 单位转米(或保持mm并缩放0.001)
+        # 保持 mm 坐标数值与 STL 一致，但旋转至 Y-up 方便默认视角端正朝前
+        v_yup = np.column_stack([verts[:, 0], verts[:, 2], -verts[:, 1]]).astype(np.float32)
+        f_u32 = faces.astype(np.uint32).reshape(-1)
+
+        # 计算逐面平滑法线（按顶点累计归一化）
+        p0, p1, p2 = v_yup[faces[:, 0]], v_yup[faces[:, 1]], v_yup[faces[:, 2]]
+        fn = np.cross(p1 - p0, p2 - p0)
+        v_norm = np.zeros_like(v_yup)
+        np.add.at(v_norm, faces[:, 0], fn)
+        np.add.at(v_norm, faces[:, 1], fn)
+        np.add.at(v_norm, faces[:, 2], fn)
+        nl = np.linalg.norm(v_norm, axis=1, keepdims=True)
+        v_norm = (v_norm / np.where(nl < 1e-9, 1.0, nl)).astype(np.float32)
+
+        v_off, v_len = append_bytes(v_yup.tobytes())
+        bv_pos = len(buffer_views)
+        buffer_views.append({"buffer": 0, "byteOffset": v_off, "byteLength": v_len, "target": 34962})
+        acc_pos = len(accessors)
+        accessors.append({
+            "bufferView": bv_pos, "componentType": 5126, "count": len(v_yup), "type": "VEC3",
+            "min": v_yup.min(axis=0).tolist(), "max": v_yup.max(axis=0).tolist(),
+        })
+
+        n_off, n_len = append_bytes(v_norm.tobytes())
+        bv_norm = len(buffer_views)
+        buffer_views.append({"buffer": 0, "byteOffset": n_off, "byteLength": n_len, "target": 34962})
+        acc_norm = len(accessors)
+        accessors.append({"bufferView": bv_norm, "componentType": 5126, "count": len(v_norm), "type": "VEC3"})
+
+        i_off, i_len = append_bytes(f_u32.tobytes())
+        bv_idx = len(buffer_views)
+        buffer_views.append({"buffer": 0, "byteOffset": i_off, "byteLength": i_len, "target": 34963})
+        acc_idx = len(accessors)
+        accessors.append({"bufferView": bv_idx, "componentType": 5125, "count": len(f_u32), "type": "SCALAR"})
+
+        r, g, b, a = rgba
+        mat: dict = {
+            "name": f"Mat_{name}",
+            "pbrMetallicRoughness": {
+                "baseColorFactor": [float(r), float(g), float(b), float(a)],
+                "metallicFactor": 0.12 if a > 0.8 else 0.05,
+                "roughnessFactor": 0.45 if a > 0.8 else 0.18,
+            },
+            "doubleSided": True,
+        }
+        if a < 0.95:
+            mat["alphaMode"] = "BLEND"
+        mat_idx = len(materials)
+        materials.append(mat)
+
+        mesh_idx = len(meshes_gltf)
+        meshes_gltf.append({
+            "name": name,
+            "primitives": [{
+                "attributes": {"POSITION": acc_pos, "NORMAL": acc_norm},
+                "indices": acc_idx,
+                "material": mat_idx,
+            }],
+        })
+        nodes.append({"name": name, "mesh": mesh_idx})
+
+    bin_blob = b"".join(bin_chunks)
+    gltf = {
+        "asset": {"version": "2.0", "generator": "ESP32 Neko Tank v3.1 Parametric CNC"},
+        "scene": 0,
+        "scenes": [{"name": "Neko_Tank_v3.1", "nodes": list(range(len(nodes)))}],
+        "nodes": nodes,
+        "meshes": meshes_gltf,
+        "materials": materials,
+        "accessors": accessors,
+        "bufferViews": buffer_views,
+        "buffers": [{"byteLength": len(bin_blob)}],
+    }
+    json_bytes = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    json_pad = (4 - (len(json_bytes) % 4)) % 4
+    json_bytes += b" " * json_pad
+
+    total_len = 12 + 8 + len(json_bytes) + 8 + len(bin_blob)
+    with path.open("wb") as fp:
+        fp.write(struct.pack("<III", 0x46546C67, 2, total_len))
+        fp.write(struct.pack("<II", len(json_bytes), 0x4E4F534A))
+        fp.write(json_bytes)
+        fp.write(struct.pack("<II", len(bin_blob), 0x004E4942))
+        fp.write(bin_blob)
+    return len(nodes)
+
+
 def write_binary_stl(path: Path, meshes: Sequence[Tuple[np.ndarray, np.ndarray]], header_text: str = "ESP32 Neko Tank v3.1 CNC") -> int:
     total_tris = sum(len(f) for _, f in meshes)
     header = header_text.encode("ascii", errors="ignore")[:80].ljust(80, b"\x00")
@@ -1522,6 +1629,18 @@ def main() -> None:
     full_stl_meshes = [(v, f) for layer, _, _, v, f in hw_meshes if layer != "REF_WIFI_ANTENNA"] + all_stl_meshes
     full_stl_path = out_dir / "ESP32猫娘战车v3_完整装配_3D.stl"
     write_binary_stl(full_stl_path, full_stl_meshes, "ESP32 Neko Tank v3.1 Full Assembly")
+
+    # 导出彩色半透明多零件 .GLB (供 CAD Viewport 直接分颜色、半透明、按零件树开关审图!)
+    glb_items: List[Tuple[str, Tuple[float, float, float, float], np.ndarray, np.ndarray]] = []
+    for layer, label, rgba, v, f in hw_meshes:
+        if layer == "REF_WIFI_ANTENNA":
+            continue
+        glb_items.append((label, rgba, v, f))
+    for part, v, f in part_world_meshes:
+        glb_items.append((f"{part.code}_{part.name}", part.color_rgba, v, f))
+    glb_path = out_dir / "ESP32猫娘战车v3_彩色半透明总装.glb"
+    glb_nodes = write_colored_glb(glb_path, glb_items)
+    print(f"  Colored Transparent GLB: {glb_nodes} named parts -> {glb_path.name}")
 
     _, sheet_dxf, layout_positions = export_all_dxf(out_dir, parts)
     export_autocad_3d_assembly_dxf(out_dir, part_world_meshes, hw_meshes)
